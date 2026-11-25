@@ -499,16 +499,20 @@
   beta 1.31, WACC 10.64%, $316.66 (WACC C34-C37). "Use Yahoo's beta instead of the industry's" under "WACC and rates"
   brings back the old beta (Adobe 1.38 and $305.60; others the adjusted Yahoo beta), and is part of the shareable link
   (`yahoo_beta=1`). The WACC table names the source. Page tests that check the workbook's Yahoo-beta cells tick that box.
-- Done (in the open pull request): `engine.py`, part 1 of 2. The steps between the figures and the page (forecast assumptions,
+- Done (merged, PR 98): `engine.py`, part 1 of 2. The steps between the figures and the page (forecast assumptions,
   fast-grower plan, beta choice, cost of debt, DCF inputs, DCF and multiples, model WACC, overview, last twelve months,
   quality numbers, one-off adjustment, checks) moved out of `app.py` word for word; no maths changed and no Streamlit in the
   engine. `test_engine.py` (8 tests): Adobe $316.66 with the industry beta, $305.60 with Yahoo's, the five multiples prices.
   All 477 page tests unchanged; 1,391 tests pass.
-- Done (in the open pull request): `engine.py`, part 2 of 2. `value_company` returns every number for one company in one call;
+- Done (merged, PR 98): `engine.py`, part 2 of 2. `value_company` returns every number for one company in one call;
   its two halves, `value_dcf` (DCF, multiples, the model's WACC, or the reason a DCF cannot be built) and `overview_numbers`
   (the Overview on the last fiscal year, the last twelve months and the quality numbers), are what the page and the Compare tab
   now call. No maths changed. 4 new tests; 1,395 tests pass.
-- Next: the keep-awake job, then the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
+- Done (in the open pull request): the keep-awake job (written 25 Nov 2026). `.github/workflows/keep-awake.yml` visits the
+  live app every 6 hours (minute 17 UTC) in a hidden browser, clicks "Yes, get this app back up!" if the app is asleep, and
+  passes only when it sees the app's footer. Playwright 1.65.2 is installed inside the GitHub job only. It also runs once on
+  the pull request that adds it.
+- Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
