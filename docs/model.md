@@ -222,7 +222,7 @@ How the page uses them (companies other than Adobe; Adobe keeps its four peers a
 Three screening rules tell the reader when the peer comparison may mislead. They are rules of
 thumb, not valuation maths, so they have no cell in the workbook. They flag, and never remove, a
 peer: a flagged peer still counts in the medians, and the reader can leave it out by removing it
-from the Peers box.
+from the peer box at the top of the peers tab.
 - **Margins far apart.** If the company's operating margin is more than 10 percentage points above
   or below the middle of its peers' margins, a yellow warning says so. Multiples, EV/Sales most of
   all, compare badly between companies with different margins, so lean more on EV/EBITDA and P/E.

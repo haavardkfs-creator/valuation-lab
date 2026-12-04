@@ -1155,3 +1155,14 @@ page changes yet; the Multiples section is the next pull request.
 football field. The deals give Adobe $759 to $1,913 a share, three to seven times the market price, so the bar would
 stretch the chart's axis and shrink every other bar to about a quarter of its width. Haavard chose to keep the chart as it
 is; the "What buyers paid" section on the Multiples tab shows the deals and explains the gap.
+
+**4 Dec 2026 — Peers are chosen in a box at the top of the peers tab.** Haavard said the peers were hidden: they sat in a
+small "Peers" popover beside the sliders, and Adobe could not change its peers at all. Of three mockups he picked A: a
+bordered box at the top of the "What do peers say?" tab with one removable tag per peer (`st.multiselect` with
+`accept_new_options`, up to `MAX_TYPED_PEERS`), a "Back to suggested" button, and the peer table just below, inside the
+box. Because the prices are worked out before the tabs are drawn, `choose_peers` reads the box's value from the session
+first (the suggested peers the first time) and `draw_peer_box` draws the box later under the same key. Adobe's peers are
+editable too (Haavard's choice): the box starts with the Excel model's four, and while they are unchanged their snapshot
+figures are used, so every Excel test still holds. The page's address leaves Adobe's own four out and writes any other
+peers as text, as before. The tags are outlined in brass, not filled, so a row of them stays calm. No valuation maths
+changed, no new dependency, no new file.

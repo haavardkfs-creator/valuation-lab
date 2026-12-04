@@ -77,6 +77,9 @@ READING_NOTES_KEY_PREFIX = "reading_notes_"
 MULTIPLE_PRICES_KEY = "multiple_prices"
 WACC_TABLE_KEY = "table_wacc"
 PEER_TABLE_KEY = "table_peers"
+# The bordered peer box at the top of the peers tab (app.py's draw_peer_box): its tags are outlined in brass, not filled,
+# so six of them in a row stay calm.
+PEER_BOX_KEY = "peer_box"
 
 CARD_CSS = f"""
 <style>
@@ -185,6 +188,9 @@ CARD_CSS = f"""
     border-bottom: 1px solid {GREY};
 }}
 .st-key-{PEER_TABLE_KEY} tbody tr:first-child > * {{ color: {ACCENT}; }}
+/* The peer box's tags: a thin brass outline and cream text on the box's own background, not Streamlit's solid fill. */
+.st-key-{PEER_BOX_KEY} [data-testid="stMultiSelect"] [data-tag] {{ background: transparent; border: 1px solid {ACCENT}; color: {TEXT}; }}
+.st-key-{PEER_BOX_KEY} [data-testid="stMultiSelect"] [data-tag] span, .st-key-{PEER_BOX_KEY} [data-testid="stMultiSelect"] [data-tag] button {{ color: {TEXT}; }}
 /* Long captions and notes under charts stay narrow enough to read in one go. */
 [data-testid="stCaptionContainer"] p {{ max-width: 52rem; line-height: 1.25rem; }}
 
