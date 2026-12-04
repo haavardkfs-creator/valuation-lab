@@ -599,7 +599,7 @@ def dcf_figures(share, wacc):
     """Just the figures terminal_value_cautions reads, with the terminal value at this share of
     an enterprise value of 1,000.
     """
-    return {"pv_of_terminal_value": share * 1000, "enterprise_value": 1000, "wacc": wacc}
+    return {"pv_of_terminal_value": share * 1000, "enterprise_value": 1000, "wacc": wacc, "free_cash_flows": [0.0] * 5}
 
 
 def test_no_caution_when_both_checks_are_within_their_limits():
@@ -4861,3 +4861,106 @@ def test_the_deal_table_lists_the_five_deals_oldest_first_with_the_median_last()
 def test_what_buyers_paid_is_not_shown_for_other_companies(monkeypatch):
     page = run_page(monkeypatch, ticker="MSFT")
     assert "What buyers paid" not in texts(page.subheader)
+
+
+# ---------------------------------------------------------------------------
+# Fast growers: ten forecast years and a margin target (docs/model.md, "Fast growers")
+# ---------------------------------------------------------------------------
+
+def amd_like(**changes):
+    """AMD's FY2025 growth and margin (starting point rows 87-89), with Adobe's other ratios, as the page's figures."""
+    figures = dict(
+        ticker="AMD", company_name="Advanced Micro Devices", revenue=34639, prior_year_revenue=25785, ebit=3694,
+        income_tax=380, income_before_tax=4000, depreciation_and_amortisation=1200, capex=900,
+        cash_from_working_capital=-500, peer_operating_margin=[0.20, 0.25, 0.30], industry="Semiconductors",
+    )
+    figures.update(changes)
+    return figures
+
+
+def test_number_word_and_year_labels():
+    assert app.number_word(5) == "five" and app.number_word(10) == "ten" and app.number_word(12) == "12"
+    assert app.forecast_year_labels({"ticker": "AMD"}, 10)[-1] == "Year 10"
+    assert app.forecast_year_labels({"ticker": "AMD"}, 5) == assumptions.GENERIC_YEAR_LABELS
+    assert app.forecast_year_labels({"ticker": "ADBE"}, 5) == assumptions.FORECAST_YEAR_LABELS
+
+
+def test_adobe_and_slow_growers_have_no_fast_grower_plan():
+    assert app.fast_grower_plan(amd_like(ticker="ADBE")) is None                       # Adobe keeps its own forecast
+    assert app.fast_grower_plan(amd_like(revenue=28000)) is None                       # 8.6% growth: not a fast grower
+    assert app.fast_grower_plan(amd_like(revenue=25785 * 1.15)) is None                # exactly 15%: not "more than"
+
+
+def test_amd_gets_ten_years_and_the_sheets_margin_path():
+    plan = app.fast_grower_plan(amd_like())
+    assert plan["years"] == 10
+    assert plan["peer_median_margin"] == pytest.approx(0.25)
+    assert plan["industry_margin_cap"] == pytest.approx(0.3533)
+    assert plan["target_margin"] == pytest.approx(0.25)                                # starting point C97
+    base = app.forecast_assumptions(amd_like())
+    assert len(base["growth_rates"]) == 10 and base["growth_rates"][-1] == pytest.approx(0.025)
+    assert base["operating_margins"][:5] == pytest.approx(                              # starting point D102:H102
+        [0.13531424117324403, 0.16398568087993304, 0.19265712058662204, 0.22132856029331105, 0.25]
+    )
+    assert base["operating_margins"][5:] == pytest.approx([0.25] * 5)                   # held to year 10
+
+
+def test_the_margin_target_is_capped_raise_only_and_needs_peers():
+    capped = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
+    assert capped["target_margin"] == pytest.approx(0.3533)                             # Damodaran's semiconductors
+    uncapped = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60], industry="Widgets"))
+    assert uncapped["target_margin"] == pytest.approx(0.50)                             # industry not in the table
+    above = app.fast_grower_plan(amd_like(ebit=34639 * 0.6))
+    assert above["target_margin"] == pytest.approx(0.6)                                 # raise only: never pulled down
+    no_peers = app.fast_grower_plan(amd_like(peer_operating_margin=[0.3]))
+    assert no_peers["peer_median_margin"] is None and no_peers["target_margin"] == pytest.approx(3694 / 34639)
+
+
+def test_the_starting_point_note_explains_a_fast_growers_forecast():
+    note = app.starting_point_note(amd_like())
+    assert note.startswith("Starting point, not a forecast: Advanced Micro Devices grew 34.3% last year")
+    assert "over ten years instead of five" in note
+    assert "rises from 10.7% to 25.0% by year 5 (its peers' median, below its industry's 35.3% (Damodaran, January 2026))" in note
+    capped = app.starting_point_note(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
+    assert "to 35.3% by year 5 (capped at its industry's 35.3% (Damodaran, January 2026))" in capped
+    no_cap = app.starting_point_note(amd_like(industry=None))
+    assert "there is no industry figure to cap it" in no_cap
+    assert "already at or above its peers'" in app.starting_point_note(amd_like(ebit=34639 * 0.6))
+    assert "too few peers to compare with" in app.starting_point_note(amd_like(peer_operating_margin=[]))
+    plain = app.starting_point_note(amd_like(revenue=28000))
+    assert plain.startswith("Starting point, not a forecast: this holds Advanced Micro Devices's last reported margins flat.")
+
+
+def test_sentences_and_the_waterfall_count_ten_years():
+    assert "for the next ten years" in app.price_story("AMD", 0.18, 0.22, 163.0, -0.6, 403.0, 10)
+    assert "over the ten forecast years" in app.implied_margin_sentence(403.0, ANSWER, None, 10)
+    dcf = dict(DCF_RESULT, free_cash_flows=[1.0] * 10)
+    assert app.valuation_waterfall(dcf).data[0].x[0] == "Years 1-10"
+
+
+def fast_grower_company():
+    """A stand-in for Yahoo's reply about a company that grew like AMD (34.3%), with Adobe's other lines."""
+    income = dict(ADOBE_YAHOO_INCOME, **{"Total Revenue": (34639e6, 25785e6), "Operating Income": (3694e6, 1900e6)})
+    return fake_statements_ticker(income=income, info=dict(ADOBE_YAHOO_INFO, longName="Fast Corp"))
+
+
+def test_a_fast_grower_gets_ten_years_everywhere_on_the_page(monkeypatch):
+    page = run_page(monkeypatch, ticker="fast", yahoo=fast_grower_company())
+    assert_footer_and_no_crash(page)
+    [note] = texts(page.info)
+    assert "over ten years instead of five" in note
+    assert "too few peers to compare with" in note                  # the fake Yahoo suggests no peers
+    table = assumptions_on(page)
+    assert list(table.index) == [f"Year {n}" for n in range(1, 11)]
+    assert table["Revenue growth"].tolist()[-1] == "2.50%"
+    assert "for the next ten years" in story_of(page)
+    assert any("over the ten forecast years" in caption for caption in texts(page.caption))
+    assert any("plus everything after year 10" in caption for caption in texts(page.caption))
+
+
+def test_the_charts_and_cautions_name_year_ten_for_a_fast_grower():
+    dcf = dict(DCF_RESULT, free_cash_flows=[1000.0] * 10)
+    assert app.cash_flow_headline(dcf, None) == "Free cash flow is forecast to reach $1.0B in year 10."
+    assert list(app.terminal_value_donut(dcf).data[0].labels) == ["Years 1-10", "Terminal value"]
+    tall = dict(dcf, pv_of_terminal_value=90.0, enterprise_value=100.0, wacc=0.12)
+    assert any("comes from after year 10" in caution for caution in app.terminal_value_cautions(tall, 0.025))

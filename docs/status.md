@@ -470,6 +470,9 @@
   margin, never lowered) by year 5; tests match the sheet cell by cell. Nothing on the page yet. Next: step 2, the page
   (charts, heatmaps and reverse DCF wording for ten years, a note for fast growers), and a browser check that the ticker
   box and the page stay in sync.
+- Done: fast growers, step 2 of 2 (4 Dec 2026). The page gives a fast grower ten forecast years and the margin target,
+  with a note under the title saying why; every "five years" and "year 5" on the page now counts the forecast's own
+  years. Adobe unchanged at $305.60. The ticker box and the page were checked to stay in step in a browser.
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
