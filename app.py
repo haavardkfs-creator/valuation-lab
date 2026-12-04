@@ -185,7 +185,7 @@ def fast_grower_plan(company):
         return None
     margin = valuation.operating_margin(company["ebit"], company["revenue"])
     peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
-    cap = assumptions.INDUSTRY_MARGIN_CAPS.get(company.get("industry"))
+    cap = industry_margin_cap(company.get("industry"))
     return {
         "growth": growth,
         "years": valuation.forecast_years(
@@ -198,12 +198,25 @@ def fast_grower_plan(company):
     }
 
 
-def add_industry(company):
-    """Add the company's Yahoo industry to its figures when it is a fast grower, because its margin cap depends on it.
-    Other companies are returned as they are, so they cost no extra request. If Yahoo cannot give the profile, the
-    industry is left out and the margin target has no cap.
+def industry_margin_cap(industry):
+    """Look up the industry's margin cap in INDUSTRY_MARGIN_CAPS, ignoring capitals and spaces at the ends, because Yahoo
+    and Financial Modeling Prep can write the same name slightly differently. Returns None for an unknown or missing industry.
     """
-    if is_base_case(company) or "industry" in company:
+    if not industry:
+        return None
+    wanted = industry.strip().casefold()
+    for name, cap in assumptions.INDUSTRY_MARGIN_CAPS.items():
+        if name.casefold() == wanted:
+            return cap
+    return None
+
+
+def add_industry(company):
+    """Add the company's industry to its figures when it is a fast grower, because its margin cap depends on it.
+    Figures from Financial Modeling Prep already carry it; otherwise it is read from Yahoo's profile. Other companies
+    are returned as they are, so they cost no extra request. If neither can give it, the margin target has no cap.
+    """
+    if is_base_case(company) or company.get("industry"):
         return company
     growth = last_year_growth(company)
     if growth is None or not valuation.is_fast_grower(growth, assumptions.FAST_GROWER_THRESHOLD):

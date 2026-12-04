@@ -473,6 +473,8 @@
 - Done: fast growers, step 2 of 2 (4 Dec 2026). The page gives a fast grower ten forecast years and the margin target,
   with a note under the title saying why; every "five years" and "year 5" on the page now counts the forecast's own
   years. Adobe unchanged at $305.60. The ticker box and the page were checked to stay in step in a browser.
+- Fixed (4 Dec 2026): the live AMD page had no industry cap (57.9% margin target) because Yahoo was blocked and the
+  industry was read only from Yahoo's profile. Financial Modeling Prep's figures now carry the industry.
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
