@@ -702,6 +702,106 @@ def test_starting_point_assumptions_fit_straight_into_run_full_dcf():
 
 
 # ---------------------------------------------------------------------------
+# Fast growers: a longer forecast and a margin target (starting point sheet, rows 86-102, AMD FY2025)
+# ---------------------------------------------------------------------------
+
+AMD_REVENUE = 34639                 # starting point C87: AMD Q4 and FY2025 results, 3 Feb 2026
+AMD_PRIOR_REVENUE = 25785           # C88: AMD 10-K FY2024
+AMD_EBIT = 3694                     # C89: GAAP operating income FY2025
+AMD_GROWTH = 0.3433779329067288     # C90
+AMD_MARGIN = 0.10664280146655504    # C91
+FAST_GROWER_THRESHOLD = 0.15        # C92
+AMD_PEER_MEDIAN_MARGIN = 0.25       # C95: typed for the example
+SEMICONDUCTOR_MARGIN_CAP = 0.3533   # C96: Damodaran, Jan 2026
+
+AMD_GROWTH_TEN_YEARS = [            # starting point D101:M101
+    0.3115401396160559, 0.27970234632538304, 0.24786455303471017, 0.2160267597440373, 0.1841889664533644,
+    0.15235117316269153, 0.12051337987201866, 0.08867558658134578, 0.0568377932906729, 0.025000000000000022,
+]
+AMD_MARGINS_TEN_YEARS = [           # starting point D102:M102
+    0.13531424117324403, 0.16398568087993304, 0.19265712058662204, 0.22132856029331105, 0.25,
+    0.25, 0.25, 0.25, 0.25, 0.25,
+]
+
+
+def test_amd_growth_and_margin_match_the_sheet():
+    assert AMD_REVENUE / AMD_PRIOR_REVENUE - 1 == close(AMD_GROWTH)
+    assert v.operating_margin(AMD_EBIT, AMD_REVENUE) == close(AMD_MARGIN)
+
+
+def test_amd_is_a_fast_grower_and_gets_ten_years():
+    assert v.is_fast_grower(AMD_GROWTH, FAST_GROWER_THRESHOLD) is True                  # C93
+    assert v.forecast_years(AMD_GROWTH, FAST_GROWER_THRESHOLD, 5, 10) == 10             # C94
+
+
+def test_growth_at_the_threshold_or_below_keeps_five_years():
+    assert v.forecast_years(0.15, FAST_GROWER_THRESHOLD, 5, 10) == 5                    # "more than", not "at least"
+    assert v.forecast_years(STARTING_POINT_RATIOS["revenue_growth"], FAST_GROWER_THRESHOLD, 5, 10) == 5   # Adobe
+
+
+def test_amd_target_margin_matches_the_sheet():
+    assert v.target_margin(AMD_MARGIN, AMD_PEER_MEDIAN_MARGIN, SEMICONDUCTOR_MARGIN_CAP) == close(0.25)   # C97
+
+
+def test_target_margin_is_capped_by_the_industry():
+    assert v.target_margin(0.10, 0.50, SEMICONDUCTOR_MARGIN_CAP) == close(0.3533)
+
+
+def test_target_margin_never_lowers_a_margin_raise_only():
+    # Haavard's choice (4 Dec 2026): a company already above its peers keeps its own margin.
+    assert v.target_margin(0.60, 0.25, SEMICONDUCTOR_MARGIN_CAP) == close(0.60)
+
+
+def test_target_margin_without_peers_or_cap():
+    assert v.target_margin(0.10, None, 0.3533) == close(0.10)       # nothing to move towards
+    assert v.target_margin(0.10, 0.40, None) == close(0.40)         # no industry cap known
+
+
+def test_amd_ten_year_growth_fade_matches_row_101():
+    assert v.fade_growth_rates(AMD_GROWTH, TERMINAL_GROWTH_RATE, 10) == [close(x) for x in AMD_GROWTH_TEN_YEARS]
+
+
+def test_amd_margin_fade_matches_row_102():
+    assert v.fade_margins(AMD_MARGIN, 0.25, 5, 10) == [close(x) for x in AMD_MARGINS_TEN_YEARS]
+
+
+def test_a_margin_already_at_its_target_stays_flat():
+    assert v.fade_margins(0.30, 0.30, 5, 10) == [close(0.30)] * 10
+
+
+def test_fade_margins_need_at_least_one_year_to_the_target():
+    with pytest.raises(ValueError, match="at least one year"):
+        v.fade_margins(0.10, 0.25, 0, 10)
+
+
+def test_starting_point_with_a_margin_target_gives_ten_years_of_amd_rows():
+    ratios = dict(STARTING_POINT_RATIOS, revenue_growth=AMD_GROWTH, operating_margin=AMD_MARGIN)
+    result = v.starting_point_assumptions(ratios, TERMINAL_GROWTH_RATE, 10, margin_target=0.25, years_to_target=5)
+    assert result["growth_rates"] == [close(x) for x in AMD_GROWTH_TEN_YEARS]
+    assert result["operating_margins"] == [close(x) for x in AMD_MARGINS_TEN_YEARS]
+    for key in ("da_pcts", "capex_pcts", "wc_pcts"):
+        assert len(result[key]) == 10
+    assert result["wc_pcts"][-1] == pytest.approx(0.0, abs=1e-12)    # working capital still reaches zero in the last year
+
+
+def test_ten_forecast_years_run_through_the_whole_dcf():
+    ratios = dict(STARTING_POINT_RATIOS, revenue_growth=AMD_GROWTH, operating_margin=AMD_MARGIN)
+    ten = v.starting_point_assumptions(ratios, TERMINAL_GROWTH_RATE, 10, margin_target=0.25, years_to_target=5)
+    five = v.starting_point_assumptions(ratios, TERMINAL_GROWTH_RATE, 5)
+    inputs = dict(BASE_DCF_INPUTS, base_revenue=AMD_REVENUE)
+    long_run = v.run_full_dcf(**dict(inputs, **ten), terminal_growth_rate=TERMINAL_GROWTH_RATE)
+    short_run = v.run_full_dcf(**dict(inputs, **five), terminal_growth_rate=TERMINAL_GROWTH_RATE)
+    assert len(long_run["revenues"]) == 10
+    assert long_run["implied_share_price"] > short_run["implied_share_price"]
+
+
+def test_starting_point_without_a_target_is_unchanged():
+    # Adobe-style call with no margin target: the margin stays flat, exactly as before this change.
+    result = v.starting_point_assumptions(STARTING_POINT_RATIOS, TERMINAL_GROWTH_RATE, 5)
+    assert result["operating_margins"] == [close(0.36627540073204595)] * 5
+
+
+# ---------------------------------------------------------------------------
 # Cost of debt for other companies (starting point sheet, rows 24-27)
 # ---------------------------------------------------------------------------
 

@@ -542,6 +542,26 @@ For Yahoo-sourced companies, all financial figures and the share price are conve
 Cost of debt is estimated as interest expense divided by total debt. This gives the company's implied pre-tax borrowing rate based on its most recent financials.
 If a company has no debt, the cost of debt is set to 0 because there are no borrowing costs to estimate.
 
+### Fast growers: a longer forecast and a margin target
+
+(workbook: `starting point` rows 86-102, AMD FY2025.) Fading 34% growth to 2.5% in five years, with the margin held at
+last year's level, made AMD look worth about $58 against a market price of about $403. A fast grower's growth usually
+slows over many years, and a young company's margin usually rises towards its industry's. So for any company except
+Adobe that grew faster than the threshold last year:
+
+- Fast grower = last year's revenue growth > 15% (`FAST_GROWER_THRESHOLD`, C92, C93). Exactly 15% is not a fast grower.
+- Years in the forecast = 10 for a fast grower, otherwise the usual 5 (`FAST_GROWER_YEARS`, C94). Growth fades in
+  equal steps to terminal growth over all ten years, with the same formula as above; capex and working capital fade
+  over ten years too.
+- Target margin = MAX(last year's margin, MIN(peers' median operating margin, industry margin)) (C97). The industry
+  margin is Damodaran's pre-tax unadjusted operating margin, January 2026 data (Semiconductor 35.33%, C96;
+  `INDUSTRY_MARGIN_CAPS`). The MAX is "raise only" (Haavard, 4 Dec 2026): a margin already above the target stays
+  where it is. No peer median: the margin stays flat. Industry not in the table: no cap.
+- Margin in year t = MIN(margin in year t−1 + (target − last year's margin) ÷ 5, target) (row 102). It reaches the
+  target in year 5 (`YEARS_TO_TARGET_MARGIN`, C98) and holds it to year 10.
+- AMD test case: growth 34.34%, 31.15%, 27.97% … 2.50% (row 101); margin 10.66%, 13.53%, 16.40%, 19.27%, 22.13%,
+  then 25.00% from year 5 (row 102, with a typed peer median of 25%).
+
 Fallback when there is no interest expense (workbook: `starting point` rows 34-37). Some
 companies, Apple for one, have no interest expense line that the data source can read, so the
 estimate above cannot be made. The fallback is a market-based estimate:
