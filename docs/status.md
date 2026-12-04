@@ -473,9 +473,18 @@
 - Done: fast growers, step 2 of 2 (4 Dec 2026). The page gives a fast grower ten forecast years and the margin target,
   with a note under the title saying why; every "five years" and "year 5" on the page now counts the forecast's own
   years. Adobe unchanged at $305.60. The ticker box and the page were checked to stay in step in a browser.
+- Done: "Does it hold up?" checks, step 1 of 2 (4 Dec 2026). Haavard built the `checks` sheet (rows 4-28: exit
+  multiple, reinvestment, WACC vs industry, terminal growth vs the Fed's long-run growth, terminal value share) and
+  removed the empty "Ark1" sheet. `valuation.sanity_checks` and four small helpers match the sheet; the Damodaran and
+  Fed figures and the 2-point WACC band are in `assumptions.py`. Adobe: four green, one yellow (growth for free).
+  Nothing on the page yet. Next: step 2, the "Does it hold up?" tab, with the terminal value caution moved into it.
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
+  - Adobe's base case grows 2.5% a year forever with no net reinvestment (year 5 free cash flow 12,166 is above NOPAT
+    11,219). Reinvesting enough for new money to earn the WACC (22.9% of NOPAT) would take the price to roughly $244
+    (a hand estimate, not built). Whether to change the terminal year is a separate decision for Haavard.
+  - Industry beta (step 2 of the credibility plan) comes after the checks tab is live.
   - Damodaran's software margins (Software (System & Application), Software (Internet), Software (Entertainment)) could
     not be read word for word from his page on 4 Dec 2026, so `INDUSTRY_MARGIN_CAPS` has only semiconductors and computer
     hardware. Opening his margin.xls would let them be added.

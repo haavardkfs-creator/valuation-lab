@@ -806,3 +806,32 @@ year grew 45% at Slack (652.0 vs 448.5), 15% at Tableau and 13% at Splunk, again
 It does not explain all of it: Ansys grew 7% (1,464.8 vs 1,371.4) and still sold for 16.2x, because a buyer also pays for
 what it expects to gain by combining the two companies. A small sample (five deals), deals from different years and
 interest-rate conditions, and Figma's run-rate revenue all hold the result down.
+
+## Does it hold up? (sanity checks)
+
+A DCF can give a precise price from assumptions that do not fit together. Five checks, each in the `checks` sheet and in
+`valuation.sanity_checks`, test the assumptions against each other and against outside figures. Each check is green or
+yellow (grey when the outside figure is missing). Rules chosen with Haavard on 4 Dec 2026. The checks read the last
+forecast year, so they work for five-year and ten-year forecasts alike.
+
+1. **Exit multiple** (`checks` C5:C9). Terminal value ÷ last forecast year's EBITDA (EBIT + D&A) gives the EV/EBITDA
+   multiple the DCF quietly assumes at the end of the forecast. Adobe: 147,989 ÷ 14,699 = 10.07x, against a peer median
+   of 18.20x today (Multiples E12), 55% of it. Yellow when it is above the peer median: a mature company in year 5
+   should not be worth more per dollar of EBITDA than its peers are today.
+2. **Is growth paid for?** (`checks` C11:C17). A company can only grow by putting money back into the business. Net
+   reinvestment = NOPAT − free cash flow; the reinvestment rate is that ÷ NOPAT; the return each new dollar must earn is
+   terminal growth ÷ reinvestment rate. Adobe year 5: NOPAT 11,219, free cash flow 12,166, so net reinvestment is −947
+   (−8.4%): the model grows 2.5% a year forever while putting nothing back ("growth for free"), because capex (1.2% of
+   revenue) is below D&A (2.9%) and working capital adds 1%. If new money earned the WACC, the company would need to
+   reinvest 2.5% ÷ 10.93% = 22.9% of NOPAT. Yellow when the reinvestment rate is zero or below.
+3. **WACC vs industry** (`checks` C19:C20). Our WACC minus the industry's average cost of capital from Damodaran
+   ("Cost of Equity and Capital (US)", data as of January 2026). Adobe: 10.93% − 9.34% (Software, System & Application)
+   = +1.59 points. Yellow when more than 2 points away either way (`WACC_INDUSTRY_GAP_WARNING`).
+4. **Terminal growth vs the economy** (`checks` C22:C26). The Federal Reserve's longer-run medians (Summary of Economic
+   Projections, 16 Sep 2026): real GDP growth 2.0% and PCE inflation 2.0%, so (1.02 × 1.02) − 1 = 4.04% a year in
+   dollars. Adobe's 2.5% leaves 1.54 points. Yellow when terminal growth is above it: no company can outgrow the whole
+   economy forever.
+5. **Terminal value share** (`checks` C28 = valuation C31). Adobe: 70.0%. Yellow above 75%
+   (`TERMINAL_VALUE_SHARE_WARNING`), the same limit as the existing caution.
+
+Adobe's base case: four green, one yellow (growth for free).

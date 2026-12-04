@@ -2475,3 +2475,104 @@ def test_too_few_deals_give_no_median_or_price():
     assert result["price_median"] is None
     assert result["price_range"] is None
     assert result["deals"][0]["ev_revenue"] == pytest.approx(13.175506984277508)
+
+
+# ---------------------------------------------------------------------------
+# "Does it hold up?" sanity checks: every number below is from the checks sheet
+# ---------------------------------------------------------------------------
+
+PEER_EV_EBITDA_MEDIAN = 18.195          # checks C8 = Multiples E12
+INDUSTRY_COST_OF_CAPITAL = 0.0934       # checks C19: Damodaran, Software (System & Application), Jan 2026
+LONG_RUN_GROWTH = 0.0404                # checks C24: (1 + 2%) x (1 + 2%) - 1
+
+
+def run_base_checks(peer_median=PEER_EV_EBITDA_MEDIAN, industry=INDUSTRY_COST_OF_CAPITAL):
+    return v.sanity_checks(
+        run_base_case(), OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE,
+        peer_median, industry, LONG_RUN_GROWTH, tv_share_limit=0.75, wacc_gap_limit=0.02,
+    )
+
+
+def test_long_run_nominal_growth_matches_checks_c24():
+    assert v.long_run_nominal_growth(0.02, 0.02) == close(0.0404)
+
+
+def test_exit_multiple_check_matches_checks_c5_to_c9():
+    check = run_base_checks()["exit_multiple"]
+    assert check["terminal_value"] == close(147988.79591237853)        # C5
+    assert check["final_year_ebitda"] == close(14699.207713081263)     # C6
+    assert check["implied_multiple"] == close(10.067807653379772)      # C7
+    assert check["share_of_peers"] == close(0.5533282579488745)        # C9
+    assert check["status"] == "green"
+
+
+def test_reinvestment_check_matches_checks_c11_to_c17():
+    check = run_base_checks()["reinvestment"]
+    assert check["nopat"] == close(11219.108894136965)                 # C11
+    assert check["free_cash_flow"] == close(12166.313209777045)        # C12
+    assert check["net_reinvestment"] == close(-947.2043156400796)      # C13
+    assert check["reinvestment_rate"] == close(-0.08442776735459645)   # C14
+    assert check["return_on_new_capital"] is None                      # C15: "growth for free"
+    assert check["rate_needed_at_wacc"] == close(0.22879877621938233)  # C17
+    assert check["status"] == "yellow"
+
+
+def test_wacc_vs_industry_check_matches_checks_c20():
+    check = run_base_checks()["wacc_vs_industry"]
+    assert check["gap"] == close(0.01586631869756551)                  # C20
+    assert check["status"] == "green"
+
+
+def test_terminal_growth_check_matches_checks_c26():
+    check = run_base_checks()["terminal_growth"]
+    assert check["room_left"] == close(0.0154)                         # C26
+    assert check["status"] == "green"
+
+
+def test_terminal_value_share_check_matches_checks_c28():
+    check = run_base_checks()["terminal_value_share"]
+    assert check["share"] == close(0.700277586392079)                  # C28
+    assert check["status"] == "green"
+
+
+def test_return_on_new_capital_when_the_company_does_reinvest():
+    # Reinvesting 25% of NOPAT to grow 2.5% means each new dollar earns 10%.
+    assert v.return_on_new_capital(0.025, 0.25) == close(0.10)
+
+
+def test_missing_peers_or_industry_give_no_colour():
+    checks = run_base_checks(peer_median=None, industry=None)
+    assert checks["exit_multiple"]["status"] == "none"
+    assert checks["exit_multiple"]["share_of_peers"] is None
+    assert checks["wacc_vs_industry"]["status"] == "none"
+    assert checks["wacc_vs_industry"]["gap"] is None
+
+
+def test_checks_turn_yellow_when_their_rule_is_broken():
+    checks = v.sanity_checks(
+        run_base_case(), OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE,
+        peer_ev_ebitda_median=8.0, industry_cost_of_capital=0.08, long_run_growth=0.02,
+        tv_share_limit=0.60, wacc_gap_limit=0.02,
+    )
+    assert checks["exit_multiple"]["status"] == "yellow"      # 10.1x is above peers at 8x
+    assert checks["wacc_vs_industry"]["status"] == "yellow"   # 10.9% is 2.9 points above 8%
+    assert checks["terminal_growth"]["status"] == "yellow"    # 2.5% is above an economy growing 2%
+    assert checks["terminal_value_share"]["status"] == "yellow"  # 70% is above a 60% limit
+
+
+def test_checks_read_the_last_year_of_a_ten_year_forecast():
+    years = 10
+    dcf = v.run_full_dcf(
+        base_revenue=1000, growth_rates=[0.05] * years, operating_margins=[0.20] * years, tax_rate=0.20,
+        da_pcts=[0.03] * years, capex_pcts=[0.05] * years, wc_pcts=[0.0] * years,
+        risk_free_rate=RISK_FREE_RATE, beta=1.0, equity_risk_premium=EQUITY_RISK_PREMIUM,
+        pre_tax_cost_of_debt=0.05, share_price=50, shares=100, debt=0, cash_and_investments=0,
+        terminal_growth_rate=0.025,
+    )
+    checks = v.sanity_checks(dcf, [0.20] * years, 0.20, [0.03] * years, 0.025, None, None, 0.0404, 0.75, 0.02)
+    year_ten_revenue = 1000 * 1.05 ** 10
+    assert checks["exit_multiple"]["final_year_ebitda"] == close(year_ten_revenue * 0.23)
+    # NOPAT 16% of revenue, free cash flow 16% + 3% - 5% = 14%, so 2/16 = 12.5% is reinvested
+    assert checks["reinvestment"]["reinvestment_rate"] == close(0.125)
+    assert checks["reinvestment"]["return_on_new_capital"] == close(0.20)
+    assert checks["reinvestment"]["status"] == "green"
