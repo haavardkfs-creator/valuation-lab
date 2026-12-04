@@ -556,7 +556,7 @@ Adobe that grew faster than the threshold last year:
 - Target margin = MAX(last year's margin, MIN(peers' median operating margin, industry margin)) (C97). The industry
   margin is Damodaran's pre-tax unadjusted operating margin, January 2026 data (Semiconductor 35.33%, C96;
   `INDUSTRY_MARGIN_CAPS`). The MAX is "raise only" (Haavard, 4 Dec 2026): a margin already above the target stays
-  where it is. No peer median: the margin stays flat. Industry not in the table (or not known): no cap. The industry comes with Financial Modeling Prep's figures, or from Yahoo's profile.
+  where it is. No peer median: the margin stays flat. Industry not in the table (or not known): the highest industry margin in the table is the cap (Haavard, 4 Dec 2026), so a noisy peer group cannot set a target like 58%. The industry comes with Financial Modeling Prep's figures, or from Yahoo's profile.
 - Margin in year t = MIN(margin in year t−1 + (target − last year's margin) ÷ 5, target) (row 102). It reaches the
   target in year 5 (`YEARS_TO_TARGET_MARGIN`, C98) and holds it to year 10.
 - AMD test case: growth 34.34%, 31.15%, 27.97% … 2.50% (row 101); margin 10.66%, 13.53%, 16.40%, 19.27%, 22.13%,

@@ -4908,8 +4908,11 @@ def test_amd_gets_ten_years_and_the_sheets_margin_path():
 def test_the_margin_target_is_capped_raise_only_and_needs_peers():
     capped = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
     assert capped["target_margin"] == pytest.approx(0.3533)                             # Damodaran's semiconductors
-    uncapped = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60], industry="Widgets"))
-    assert uncapped["target_margin"] == pytest.approx(0.50)                             # industry not in the table
+    unknown = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60], industry="Widgets"))
+    assert unknown["target_margin"] == pytest.approx(0.3533)        # not in the table: the highest known cap (Haavard, 4 Dec 2026)
+    assert unknown["cap_is_own_industry"] is False
+    below = app.fast_grower_plan(amd_like(peer_operating_margin=[0.20, 0.25, 0.30], industry=None))
+    assert below["target_margin"] == pytest.approx(0.25)            # a peer median under the cap is used as it is
     above = app.fast_grower_plan(amd_like(ebit=34639 * 0.6))
     assert above["target_margin"] == pytest.approx(0.6)                                 # raise only: never pulled down
     no_peers = app.fast_grower_plan(amd_like(peer_operating_margin=[0.3]))
@@ -4924,7 +4927,10 @@ def test_the_starting_point_note_explains_a_fast_growers_forecast():
     capped = app.starting_point_note(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
     assert "to 35.3% by year 5 (capped at its industry's 35.3% (Damodaran, January 2026))" in capped
     no_cap = app.starting_point_note(amd_like(industry=None))
-    assert "there is no industry figure to cap it" in no_cap
+    assert ("(its peers' median, below the highest industry margin we have, 35.3% (Damodaran, January 2026), because its "
+            "own industry has no figure)") in no_cap
+    no_cap_high = app.starting_point_note(amd_like(industry=None, peer_operating_margin=[0.55, 0.579, 0.62]))
+    assert "to 35.3% by year 5 (capped at the highest industry margin we have, 35.3%" in no_cap_high
     assert "already at or above its peers'" in app.starting_point_note(amd_like(ebit=34639 * 0.6))
     assert "too few peers to compare with" in app.starting_point_note(amd_like(peer_operating_margin=[]))
     plain = app.starting_point_note(amd_like(revenue=28000))

@@ -475,6 +475,7 @@
   years. Adobe unchanged at $305.60. The ticker box and the page were checked to stay in step in a browser.
 - Fixed (4 Dec 2026): the live AMD page had no industry cap (57.9% margin target) because Yahoo was blocked and the
   industry was read only from Yahoo's profile. Financial Modeling Prep's figures now carry the industry.
+- Done (4 Dec 2026): a fast grower whose industry has no figure is capped at the highest known industry margin (35.33%).
 - Done: "Does it hold up?" checks, step 1 of 2 (4 Dec 2026). Haavard built the `checks` sheet (rows 4-28: exit
   multiple, reinvestment, WACC vs industry, terminal growth vs the Fed's long-run growth, terminal value share) and
   removed the empty "Ark1" sheet. `valuation.sanity_checks` and four small helpers match the sheet; the Damodaran and

@@ -1207,3 +1207,10 @@ which failed too; with no industry, no cap applied. Fix: Financial Modeling Prep
 already fetches, names the industry ("Semiconductors" for AMD), so it now travels with the figures and costs no extra
 request; Yahoo's profile is only asked when the figures have no industry. The cap lookup ignores capitals and spaces at
 the ends, so the two providers' spellings both match. AMD's target is then 35.33%.
+
+**4 Dec 2026 — A fast grower in an industry with no figure is capped at the highest known industry margin.** Before, such
+a company's margin climbed to its peers' median with no cap, which on the live page gave AMD a 57.9% target while its
+industry was missing. Haavard chose (decision card, 4 Dec 2026) to cap it at the highest margin in
+`INDUSTRY_MARGIN_CAPS` (Damodaran's 35.33% for semiconductors today) rather than leaving it uncapped or holding the margin
+flat: undervalued growers still get a lift, and every number on the page stays sourced. The note under the title says the
+cap is not the company's own industry's. The workbook's C97 formula is unchanged; only which cap goes into it changes.
