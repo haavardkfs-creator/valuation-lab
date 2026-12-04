@@ -4964,3 +4964,19 @@ def test_the_charts_and_cautions_name_year_ten_for_a_fast_grower():
     assert list(app.terminal_value_donut(dcf).data[0].labels) == ["Years 1-10", "Terminal value"]
     tall = dict(dcf, pv_of_terminal_value=90.0, enterprise_value=100.0, wacc=0.12)
     assert any("comes from after year 10" in caution for caution in app.terminal_value_cautions(tall, 0.025))
+
+
+def test_the_industry_cap_is_found_however_the_provider_writes_the_name():
+    assert app.industry_margin_cap("Semiconductors") == pytest.approx(0.3533)
+    assert app.industry_margin_cap(" semiconductors ") == pytest.approx(0.3533)
+    assert app.industry_margin_cap("Widgets") is None and app.industry_margin_cap(None) is None
+
+
+def test_an_industry_already_in_the_figures_is_used_without_asking_yahoo(monkeypatch):
+    def no_profile(ticker):
+        raise AssertionError("Yahoo's profile should not be asked for")
+    monkeypatch.setattr(app, "load_company_profile", no_profile)
+    company = app.add_industry(amd_like(industry="Semiconductors", peer_operating_margin=[0.55, 0.579, 0.62]))
+    plan = app.fast_grower_plan(company)
+    assert plan["industry_margin_cap"] == pytest.approx(0.3533)
+    assert plan["target_margin"] == pytest.approx(0.3533)          # the live AMD page's 57.9% peer median, capped

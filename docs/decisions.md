@@ -1199,3 +1199,11 @@ because the caution counts them. (6) The heatmaps, scenarios, slider hints and r
 forecast's own length, so they needed no change. Checked in a browser with a made-up 34%-grower (ten rows, Years 1-10,
 "after year 10"), and that the ticker box and the page stay in step when a ticker is typed and changed back. No new
 files, no new dependency.
+
+**4 Dec 2026 — The industry cap also works when the figures come from Financial Modeling Prep.** On the live page AMD's
+margin target was 57.9% (its peers' median) with "no industry figure to cap it", which gave $244.88. Cause: Yahoo was
+blocked, so the figures came from Financial Modeling Prep, but the industry was only ever read from Yahoo's profile,
+which failed too; with no industry, no cap applied. Fix: Financial Modeling Prep's profile, which `fetch_fmp_statements`
+already fetches, names the industry ("Semiconductors" for AMD), so it now travels with the figures and costs no extra
+request; Yahoo's profile is only asked when the figures have no industry. The cap lookup ignores capitals and spaces at
+the ends, so the two providers' spellings both match. AMD's target is then 35.33%.

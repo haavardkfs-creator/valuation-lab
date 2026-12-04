@@ -72,8 +72,9 @@ CURRENCY_FIELDS = {"statement_currency", "price_currency", "usd_per_statement_un
 def test_expected_snapshot_lists_every_package_field():
     # Adobe reports and trades in dollars, so its snapshot has no currency fields. It has a real
     # cost of debt from the 10-K, so it does not have the fallback flag either, and the snapshot has
-    # no peer operating margins (Excel's Multiples sheet has none for Adobe's peers; the page fetches them).
-    not_in_adobes_snapshot = CURRENCY_FIELDS | {"cost_of_debt_is_fallback", "peer_operating_margin"}
+    # no peer operating margins (Excel's Multiples sheet has none for Adobe's peers; the page fetches them), nor an industry
+    # (only a fast grower's margin cap needs one, and Adobe is never treated as a fast grower).
+    not_in_adobes_snapshot = CURRENCY_FIELDS | {"cost_of_debt_is_fallback", "peer_operating_margin", "industry"}
     assert set(EXPECTED_SNAPSHOT) == set(data.PACKAGE_FIELDS) | (set(data.OPTIONAL_FIELDS) - not_in_adobes_snapshot)
 
 
@@ -2699,3 +2700,17 @@ def test_precedent_deals_through_valuation_give_the_sheets_adobe_prices():
                                    adobe["shares"], minimum_deals=2)
     assert result["price_median"] == pytest.approx(933.9396541661804)                     # deals F14
     assert result["price_range"] == pytest.approx((759.2097469958645, 1912.6282511707552))  # F13, F15
+
+
+def test_fmp_figures_carry_the_industry_for_the_fast_grower_cap(monkeypatch):
+    # Financial Modeling Prep's profile names the industry (AMD: "Semiconductors"); it travels with the figures, so a
+    # fast grower's margin cap still applies when Yahoo is blocked (live AMD page, 4 Dec 2026).
+    with_fmp(monkeypatch, profile=[dict(FMP_PROFILE[0], industry="Semiconductors")])
+    assert data.fetch_fmp_statements("ADBE")["industry"] == "Semiconductors"
+    assert data.fmp_source("XYZ")["industry"] == "Semiconductors"
+
+
+def test_fmp_figures_without_an_industry_leave_it_out(monkeypatch):
+    with_fmp(monkeypatch)
+    assert data.fetch_fmp_statements("ADBE")["industry"] is None
+    assert "industry" not in data.fmp_source("XYZ")
