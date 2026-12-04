@@ -175,8 +175,9 @@ def last_year_growth(company):
 def fast_grower_plan(company):
     """For a company other than Adobe that grew faster than the fast-grower threshold last year, say how its starting
     point differs: its growth last year, the number of forecast years, last year's margin, the peers' median margin
-    (None with too few peers), the industry's margin cap (None when the industry is not in the table) and the margin it
-    climbs to. Returns None for Adobe and for every company that is not a fast grower (see docs/model.md, "Fast growers").
+    (None with too few peers), the margin cap and whether it is the company's own industry's ("cap_is_own_industry": when
+    the industry is not in the table, the highest industry margin in it is used instead, Haavard's choice 4 Dec 2026) and
+    the margin it climbs to. Returns None for Adobe and for every company that is not a fast grower (see docs/model.md, "Fast growers").
     """
     if is_base_case(company):
         return None
@@ -185,7 +186,8 @@ def fast_grower_plan(company):
         return None
     margin = valuation.operating_margin(company["ebit"], company["revenue"])
     peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
-    cap = industry_margin_cap(company.get("industry"))
+    own_cap = industry_margin_cap(company.get("industry"))
+    cap = own_cap if own_cap is not None else max(assumptions.INDUSTRY_MARGIN_CAPS.values())
     return {
         "growth": growth,
         "years": valuation.forecast_years(
@@ -194,6 +196,7 @@ def fast_grower_plan(company):
         "last_margin": margin,
         "peer_median_margin": peer_median,
         "industry_margin_cap": cap,
+        "cap_is_own_industry": own_cap is not None,
         "target_margin": valuation.target_margin(margin, peer_median, cap),
     }
 
@@ -3207,12 +3210,14 @@ def starting_point_note(company):
         return f"Starting point, not a forecast: this holds {name}'s last reported margins flat. {caveat}"
     years = number_word(plan["years"])
     if plan["target_margin"] > plan["last_margin"]:
-        if plan["industry_margin_cap"] is not None and plan["target_margin"] == plan["industry_margin_cap"]:
-            source = f"capped at its industry's {percent(plan['industry_margin_cap'])} (Damodaran, January 2026)"
-        elif plan["industry_margin_cap"] is not None:
-            source = f"its peers' median, below its industry's {percent(plan['industry_margin_cap'])} (Damodaran, January 2026)"
+        cap = percent(plan["industry_margin_cap"])
+        whose = "its industry's" if plan["cap_is_own_industry"] else "the highest industry margin we have,"
+        if plan["target_margin"] == plan["industry_margin_cap"]:
+            source = f"capped at {whose} {cap} (Damodaran, January 2026)"
         else:
-            source = "its peers' median; there is no industry figure to cap it"
+            source = f"its peers' median, below {whose} {cap} (Damodaran, January 2026)"
+        if not plan["cap_is_own_industry"]:
+            source += ", because its own industry has no figure"
         margin = (
             f"its operating margin rises from {percent(plan['last_margin'])} to {percent(plan['target_margin'])} by year "
             f"{assumptions.YEARS_TO_TARGET_MARGIN} ({source})"
