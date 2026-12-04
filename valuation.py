@@ -1371,6 +1371,53 @@ def fade_working_capital_pcts(last_year_wc_pct, years):
     return fade_growth_rates(last_year_wc_pct, 0.0, years)
 
 
+def is_fast_grower(last_year_growth, threshold):
+    """Say whether a company grew fast enough last year to get the longer forecast: growth above
+    the threshold (workbook: `starting point` C93).
+    """
+    return last_year_growth > threshold
+
+
+def forecast_years(last_year_growth, threshold, usual_years, fast_grower_years):
+    """Pick how many years the starting point forecasts: the longer number for a fast grower, so
+    its growth fades more gently, and the usual number for everyone else (workbook: `starting
+    point` C94).
+    """
+    return fast_grower_years if is_fast_grower(last_year_growth, threshold) else usual_years
+
+
+def target_margin(last_year_margin, peer_median_margin, industry_margin_cap):
+    """Pick the operating margin a fast grower moves towards: its peers' median margin, but never
+    above the industry's margin, and never below its own margin from last year, so a margin only
+    ever rises (workbook: `starting point` C97, Haavard's "raise only" choice, 4 Dec 2026).
+
+    With no peer median there is nothing to move towards, so last year's margin is kept. With no
+    industry margin the peer median is used without a cap.
+    """
+    if peer_median_margin is None:
+        return last_year_margin
+    target = peer_median_margin
+    if industry_margin_cap is not None:
+        target = min(target, industry_margin_cap)
+    return max(last_year_margin, target)
+
+
+def fade_margins(last_year_margin, target, years_to_target, years):
+    """Step the operating margin from last year's level to the target in equal steps, reaching it
+    in year years_to_target and holding it there for the rest of the forecast (workbook: `starting
+    point` row 102). Returns a list with one margin per forecast year.
+    """
+    if years_to_target < 1:
+        raise ValueError("The margin needs at least one year to reach its target.")
+    step = (target - last_year_margin) / years_to_target
+    margins = []
+    margin = last_year_margin
+    for _ in range(years):
+        margin = min(margin + step, target)
+        margins.append(margin)
+    return margins
+
+
 def tax_rate_used(last_year_tax_rate, normal_tax_rate):
     """Pick the tax rate for a forecast: last year's rate, unless it was negative (the company got a tax
     benefit that year, which cannot go on forever), and then a normal rate instead (workbook: `starting
@@ -1387,11 +1434,14 @@ def adjusted_beta(observed_beta, weight_on_observed, market_beta):
     return weight_on_observed * observed_beta + (1 - weight_on_observed) * market_beta
 
 
-def starting_point_assumptions(ratios, terminal_growth_rate, years, normal_tax_rate=None):
+def starting_point_assumptions(
+    ratios, terminal_growth_rate, years, normal_tax_rate=None, margin_target=None, years_to_target=None,
+):
     """Turn last year's ratios into a starting forecast: growth fades to the terminal rate,
     capex fades down to the D&A level if it was above it, working capital fades to zero, and
     the operating margin, tax rate and D&A % stay at last year's level. If a normal tax rate is given and
-    last year's rate was negative, the normal rate is used instead (see tax_rate_used).
+    last year's rate was negative, the normal rate is used instead (see tax_rate_used). If a margin
+    target is given (a fast grower), the margin climbs to it by year years_to_target instead of staying flat.
 
     Returns the assumptions in the same shapes run_full_dcf takes, so they can be passed
     straight in. This is a starting point, not a forecast.
@@ -1401,7 +1451,10 @@ def starting_point_assumptions(ratios, terminal_growth_rate, years, normal_tax_r
         tax_rate = tax_rate_used(tax_rate, normal_tax_rate)
     return {
         "growth_rates": fade_growth_rates(ratios["revenue_growth"], terminal_growth_rate, years),
-        "operating_margins": [ratios["operating_margin"]] * years,
+        "operating_margins": (
+            [ratios["operating_margin"]] * years if margin_target is None
+            else fade_margins(ratios["operating_margin"], margin_target, years_to_target, years)
+        ),
         "tax_rate": tax_rate,
         "da_pcts": [ratios["da_pct"]] * years,
         "capex_pcts": fade_capex_pcts(ratios["capex_pct"], ratios["da_pct"], years),

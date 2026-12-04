@@ -256,3 +256,14 @@ def test_the_heatmap_is_wider_than_the_football_field_but_has_the_same_base_row(
     assert max(a.HEATMAP_WACC_OFFSETS) > max(a.FOOTBALL_FIELD_WACC_OFFSETS)
     assert min(a.HEATMAP_WACC_OFFSETS) < min(a.FOOTBALL_FIELD_WACC_OFFSETS)
     assert a.HEATMAP_WACC_OFFSETS == [-0.03, -0.02, -0.01, 0.0, 0.01, 0.02, 0.03]
+
+
+def test_fast_grower_settings_match_the_starting_point_sheet():
+    assert a.FAST_GROWER_THRESHOLD == 0.15                              # starting point C92
+    assert a.FAST_GROWER_YEARS == 10                                    # C94, the TRUE branch
+    assert a.YEARS_TO_TARGET_MARGIN == 5                                # C98
+
+
+def test_semiconductor_margin_cap_matches_damodaran_in_the_sheet():
+    assert a.INDUSTRY_MARGIN_CAPS["Semiconductors"] == 0.3533          # starting point C96
+    assert all(0 < cap < 1 for cap in a.INDUSTRY_MARGIN_CAPS.values())

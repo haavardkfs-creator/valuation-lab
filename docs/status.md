@@ -458,9 +458,18 @@
   The football field stays as it is: Haavard chose no "Precedent deals" bar (24 Nov 2026), because a $759 to $1,913
   range would squash the other bars. This finishes comparable transactions. Optional for Haavard: glossary entries for
   "precedent transaction" and "control premium".
+- Done: fast growers, step 1 of 2 (4 Dec 2026). Haavard built the AMD example in `starting point` rows 86-102 (and
+  fixed D22, which held text instead of the working capital formula). `valuation.py` now picks ten forecast years for
+  a company that grew more than 15% and moves its margin up to a target (peers' median, capped by Damodaran's industry
+  margin, never lowered) by year 5; tests match the sheet cell by cell. Nothing on the page yet. Next: step 2, the page
+  (charts, heatmaps and reverse DCF wording for ten years, a note for fast growers), and a browser check that the ticker
+  box and the page stay in sync.
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
+  - Damodaran's software margins (Software (System & Application), Software (Internet), Software (Entertainment)) could
+    not be read word for word from his page on 4 Dec 2026, so `INDUSTRY_MARGIN_CAPS` has only semiconductors and computer
+    hardware. Opening his margin.xls would let them be added.
   - Ideas from Haavard (20 Nov 2026): (1) group the overview by type of multiple: done in Phase 4a; (2) a ? help on every
     multiple and every chart, like the overview has: done in Phase 4b; (3) search
     by company name that lists several matching tickers, like Nordnet's search: done (price and day change in the list would cost

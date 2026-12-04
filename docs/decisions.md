@@ -1155,3 +1155,18 @@ page changes yet; the Multiples section is the next pull request.
 football field. The deals give Adobe $759 to $1,913 a share, three to seven times the market price, so the bar would
 stretch the chart's axis and shrink every other bar to about a quarter of its width. Haavard chose to keep the chart as it
 is; the "What buyers paid" section on the Multiples tab shows the deals and explains the gap.
+
+**4 Dec 2026 — Fast growers get ten years and a margin target (step 1 of 2: the maths).** The starting point valued AMD
+at about $58 against a market price of about $403: it faded 34% growth to 2.5% in five years and held a 10.7% margin
+flat, while chip companies earn about 35% (Damodaran, Jan 2026). The planning thread offered three fixes; Haavard
+picked B, a margin target plus a ten-year forecast, on 4 Dec 2026, and built it Excel-first (`starting point` rows
+86-102, AMD). Decisions. (1) Only companies other than Adobe that grew more than 15% last year are affected, so Adobe
+stays at $305.60 and slow growers keep their five-year starting point. (2) The target is the peers' median margin,
+because the page already has it, capped by Damodaran's industry margin so one high-margin peer cannot set an
+unrealistic goal. (3) "Raise only" (Haavard's pick, 4 Dec 2026): a fast grower already above its peers, such as
+Nvidia, keeps its own margin, so the fix lifts undervalued growers without quietly cutting others. (4) The target is
+reached in year 5 and held, the five-year span used by the planning thread. (5) Only Damodaran figures read word for
+word from his page are used (Semiconductor 35.33%, Computers/Peripherals 22.48%); the software rows could not be read
+reliably, so they are left out rather than guessed, and those companies get the peer median uncapped. (6) This pull
+request is the maths only (`is_fast_grower`, `forecast_years`, `target_margin`, `fade_margins` and a margin target in
+`starting_point_assumptions`); the page uses it in step 2. No new files, no new dependency.

@@ -36,6 +36,26 @@ TERMINAL_GROWTH_RATE = 0.025
 # Starting point for other companies). Excel: starting point C13.
 STARTING_POINT_YEARS = 5
 
+# Fast growers (see docs/model.md, "Fast growers: a longer forecast and a margin target"). A company other
+# than Adobe whose revenue grew more than FAST_GROWER_THRESHOLD last year gets FAST_GROWER_YEARS of forecast
+# instead of STARTING_POINT_YEARS, so its growth fades more gently, and its operating margin climbs to a target
+# by year YEARS_TO_TARGET_MARGIN. All three chosen with Haavard (plan 25 Nov 2026, option B picked 4 Dec 2026).
+# Excel: starting point C92 (threshold), C94 (years), C98 (years to the target).
+FAST_GROWER_THRESHOLD = 0.15
+FAST_GROWER_YEARS = 10
+YEARS_TO_TARGET_MARGIN = 5
+
+# The highest margin a fast grower's target may reach: the industry's pre-tax unadjusted operating margin from
+# Damodaran, "Operating and Net Margins by Industry (US)", data as of January 2026
+# (pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html). Keyed by Yahoo Finance's industry name.
+# Only figures read word for word from his page are here: Semiconductor 35.33% (Excel: starting point C96) and
+# Computers/Peripherals 22.48% (Yahoo calls it "Computer Hardware"). A company in any other industry gets its
+# peers' median margin with no cap, and the page says so.
+INDUSTRY_MARGIN_CAPS = {
+    "Semiconductors": 0.3533,
+    "Computer Hardware": 0.2248,
+}
+
 # The fewest peers a multiple needs before the page uses it. Peers with a missing or meaningless
 # multiple (no P/E, or a negative EBITDA) are left out of that one multiple, and with fewer than
 # this many left, the middle of what remains is not a real peer median. Chosen with Haavard on
