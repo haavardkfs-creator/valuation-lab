@@ -74,6 +74,7 @@ OPTIONAL_FIELDS = {
     "peer_forward_pe": "Each peer's forward P/E (share price over analysts' estimate of next year's earnings per share)",
     "forward_eps": "Analysts' estimate of the company's earnings per share for the next fiscal year, $ (adjusted: leaves out things like share-based pay)",
     "peer_operating_margin": "Each peer's operating margin, trailing twelve months, decimal (negative for a loss); None when Yahoo has none",
+    "industry": "The company's industry as the data provider names it, for example Semiconductors; Financial Modeling Prep sends it with the figures, Yahoo in its separate profile",
     "statement_currency": "Currency the company reports in, before conversion to US dollars, for example NOK",
     "price_currency": "Currency the share trades in, before conversion to US dollars, for example NOK or GBp (pence)",
     "usd_per_statement_unit": "US dollars one unit of the statement currency was worth when the figures were fetched",
@@ -548,6 +549,9 @@ def statements_source(ticker, fetch_statements, provider, busy_message):
             RISK_FREE_RATE, CREDIT_SPREAD
         )
         package["cost_of_debt_is_fallback"] = True
+    if statements.get("industry"):
+        # Financial Modeling Prep sends the industry with the figures; it sets a fast grower's margin cap (see app.add_industry).
+        package["industry"] = statements["industry"]
     if statements.get("forward_eps") is not None:
         # Yahoo gives it in the currency the share trades in, so it converts like the share price.
         package["forward_eps"] = to_usd(statements["forward_eps"], statements["usd_per_price_unit"])
@@ -1429,6 +1433,7 @@ def fetch_fmp_statements(ticker):
         ),
         "share_price": price,
         "beta": profile.get("beta"),
+        "industry": profile.get("industry") or None,
     }
 
 
