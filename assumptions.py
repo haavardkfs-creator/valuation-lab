@@ -198,6 +198,34 @@ TERMINAL_GROWTH_STEP = 0.0025
 TERMINAL_VALUE_SHARE_WARNING = 0.75      # analysts' rule of thumb: above about 75% the price is fragile
 WACC_GAP_WARNING = 0.04                  # below 4 points between WACC and terminal growth is too tight
 
+# ---------------------------------------------------------------------------
+# "Does it hold up?" sanity checks (see docs/model.md, "Does it hold up?"). Excel: the checks sheet.
+# Rules chosen with Haavard on 4 Dec 2026. Each check turns yellow when its rule is broken.
+# ---------------------------------------------------------------------------
+
+# The industry's average cost of capital (WACC), from Damodaran, "Cost of Equity and Capital (US)", data as of
+# January 2026 (pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wacc.html). Keyed by Yahoo Finance's industry
+# name. Both of Yahoo's software industries sit in Damodaran's "Software (System & Application)" (309 firms, 9.34%,
+# Excel: checks C19); "Semiconductor" is 10.55% and "Computers/Peripherals" 9.71%. A company in any other industry
+# gets no industry check, and the page says so.
+INDUSTRY_COST_OF_CAPITAL = {
+    "Software - Infrastructure": 0.0934,
+    "Software - Application": 0.0934,
+    "Semiconductors": 0.1055,
+    "Computer Hardware": 0.0971,
+}
+
+# How far our WACC may sit from the industry's, either way, before the check turns yellow. Damodaran's figure is an
+# average of hundreds of firms, so a band of 2 percentage points flags real outliers rather than noise.
+WACC_INDUSTRY_GAP_WARNING = 0.02
+
+# The economy's long-run growth: the Federal Reserve's Summary of Economic Projections, 16 Sep 2026, Table 1,
+# "Longer run" medians (federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm). Real GDP growth 2.0% and PCE
+# inflation 2.0% (Excel: checks C22 and C23), about 4.04% a year in dollars. Terminal growth above that would mean the
+# company outgrows the whole economy forever.
+FED_LONG_RUN_REAL_GDP_GROWTH = 0.02
+FED_LONG_RUN_INFLATION = 0.02
+
 
 # ---------------------------------------------------------------------------
 # The sensitivity heatmap (Phase 5)

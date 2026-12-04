@@ -267,3 +267,12 @@ def test_fast_grower_settings_match_the_starting_point_sheet():
 def test_semiconductor_margin_cap_matches_damodaran_in_the_sheet():
     assert a.INDUSTRY_MARGIN_CAPS["Semiconductors"] == 0.3533          # starting point C96
     assert all(0 < cap < 1 for cap in a.INDUSTRY_MARGIN_CAPS.values())
+
+
+def test_sanity_check_inputs_match_the_checks_sheet():
+    assert a.INDUSTRY_COST_OF_CAPITAL["Software - Infrastructure"] == 0.0934   # checks C19 (Adobe's Yahoo industry)
+    assert a.INDUSTRY_COST_OF_CAPITAL["Software - Application"] == 0.0934      # same Damodaran row
+    assert a.FED_LONG_RUN_REAL_GDP_GROWTH == 0.02                            # checks C22
+    assert a.FED_LONG_RUN_INFLATION == 0.02                                  # checks C23
+    assert all(0 < rate < 0.2 for rate in a.INDUSTRY_COST_OF_CAPITAL.values())
+    assert a.WACC_INDUSTRY_GAP_WARNING == 0.02                               # chosen with Haavard, 4 Dec 2026

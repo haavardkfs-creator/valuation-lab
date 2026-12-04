@@ -234,6 +234,118 @@ def wacc_minus_terminal_growth(wacc_rate, terminal_growth_rate):
     return wacc_rate - terminal_growth_rate
 
 
+
+# ---------------------------------------------------------------------------
+# "Does it hold up?" sanity checks (Excel: the checks sheet)
+# ---------------------------------------------------------------------------
+
+def implied_exit_multiple(terminal_value_amount, final_year_ebitda):
+    """Turn the terminal value into an EV/EBITDA multiple: how many times its last forecast year's EBITDA the DCF
+    says the company is worth at the end of the forecast. None when EBITDA is zero or negative.
+    """
+    if final_year_ebitda <= 0:
+        return None
+    return terminal_value_amount / final_year_ebitda
+
+
+def reinvestment_rate(nopat, free_cash_flow):
+    """Work out what share of after-tax operating profit (NOPAT) the company puts back into the business: NOPAT
+    minus free cash flow, divided by NOPAT. Zero or below means the forecast reinvests nothing at all.
+    """
+    return (nopat - free_cash_flow) / nopat
+
+
+def return_on_new_capital(terminal_growth_rate, reinvestment_rate_value):
+    """Work out the return each new dollar invested must earn for the growth to happen: growth divided by the
+    reinvestment rate. None when nothing is reinvested, because then the growth is free, which no business can do.
+    """
+    if reinvestment_rate_value <= 0:
+        return None
+    return terminal_growth_rate / reinvestment_rate_value
+
+
+def long_run_nominal_growth(real_growth, inflation):
+    """Combine the economy's real growth and inflation into its growth in dollars: (1 + real) times
+    (1 + inflation), minus 1.
+    """
+    return (1 + real_growth) * (1 + inflation) - 1
+
+
+def sanity_checks(
+    dcf,
+    operating_margins,
+    tax_rate,
+    da_pcts,
+    terminal_growth_rate,
+    peer_ev_ebitda_median,
+    industry_cost_of_capital,
+    long_run_growth,
+    tv_share_limit,
+    wacc_gap_limit,
+):
+    """Run the five "Does it hold up?" checks on a finished DCF and mark each one "green" or "yellow" ("none" when
+    the comparison figure is missing). It reads the last forecast year, whether the forecast has five years or ten.
+    """
+    final_revenue = dcf["revenues"][-1]
+    final_margin = operating_margins[-1]
+    final_ebitda = final_revenue * (final_margin + da_pcts[-1])
+    final_nopat = final_revenue * final_margin * (1 - tax_rate)
+    final_cash_flow = dcf["free_cash_flows"][-1]
+
+    exit_multiple = implied_exit_multiple(dcf["terminal_value"], final_ebitda)
+    if exit_multiple is None or peer_ev_ebitda_median is None:
+        exit_status = "none"
+    else:
+        exit_status = "yellow" if exit_multiple > peer_ev_ebitda_median else "green"
+
+    rate = reinvestment_rate(final_nopat, final_cash_flow)
+    new_capital_return = return_on_new_capital(terminal_growth_rate, rate)
+
+    if industry_cost_of_capital is None:
+        wacc_gap, wacc_status = None, "none"
+    else:
+        wacc_gap = dcf["wacc"] - industry_cost_of_capital
+        wacc_status = "yellow" if abs(wacc_gap) > wacc_gap_limit else "green"
+
+    share = terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
+
+    return {
+        "exit_multiple": {
+            "status": exit_status,
+            "terminal_value": dcf["terminal_value"],
+            "final_year_ebitda": final_ebitda,
+            "implied_multiple": exit_multiple,
+            "peer_median": peer_ev_ebitda_median,
+            "share_of_peers": None if exit_status == "none" else exit_multiple / peer_ev_ebitda_median,
+        },
+        "reinvestment": {
+            "status": "yellow" if rate <= 0 else "green",
+            "nopat": final_nopat,
+            "free_cash_flow": final_cash_flow,
+            "net_reinvestment": final_nopat - final_cash_flow,
+            "reinvestment_rate": rate,
+            "return_on_new_capital": new_capital_return,
+            "rate_needed_at_wacc": terminal_growth_rate / dcf["wacc"],
+        },
+        "wacc_vs_industry": {
+            "status": wacc_status,
+            "wacc": dcf["wacc"],
+            "industry": industry_cost_of_capital,
+            "gap": wacc_gap,
+        },
+        "terminal_growth": {
+            "status": "yellow" if terminal_growth_rate > long_run_growth else "green",
+            "economy": long_run_growth,
+            "terminal_growth": terminal_growth_rate,
+            "room_left": long_run_growth - terminal_growth_rate,
+        },
+        "terminal_value_share": {
+            "status": "yellow" if share > tv_share_limit else "green",
+            "share": share,
+            "limit": tv_share_limit,
+        },
+    }
+
 # ---------------------------------------------------------------------------
 # From enterprise value to a share price
 # ---------------------------------------------------------------------------
