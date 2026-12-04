@@ -698,8 +698,9 @@ def run_example_page(monkeypatch, ticker="exmp", forward_eps=10.0):
     return run_page(monkeypatch, ticker=ticker, yahoo=example_with_peers(forward_eps))
 
 
-def peer_box(page):
-    return page.text_input(key="peers_EXMP")
+def peer_box(page, ticker="EXMP"):
+    """The peer box at the top of the peers tab: one tag per peer, held as a list of tickers."""
+    return page.multiselect(key=app.PEERS_KEY_START + ticker)
 
 
 def example_prices(peer_ev_sales, peer_ev_ebitda, peer_pe):
@@ -732,7 +733,7 @@ def test_the_peer_box_starts_with_the_closest_dollar_peers_and_the_multiples_fol
     page = run_example_page(monkeypatch)
     assert_footer_and_no_crash(page)
     # LOSS 1.04 times smaller, AAA 1.17, BBB 1.28, CCC 1.56. SMALL is too small, FOREIGN is in pence.
-    assert peer_box(page).value == "LOSS, AAA, BBB, CCC"
+    assert peer_box(page).value == ["LOSS", "AAA", "BBB", "CCC"]
     sales, ebitda, pe = example_prices([5.0, 2.0, 3.0, 4.0], [14.0, 12.0, 16.0, 10.0], [None, 20.0, 30.0, 25.0])
     assert metrics(page)["EV/Sales price"] == app.dollars(sales)
     assert metrics(page)["EV/EBITDA price"] == app.dollars(ebitda)
@@ -776,17 +777,18 @@ def test_the_table_has_the_company_itself_and_the_peer_medians(monkeypatch):
 
 def test_the_reader_can_change_the_peers(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("aaa  ccc").run()             # lower case and spaces on purpose
+    peer_box(page).set_value(["aaa", "CCC", "ccc"]).run()        # typed in lower case, and a repeat, on purpose
     assert not page.exception
     sales, ebitda, pe = example_prices([2.0, 4.0], [12.0, 10.0], [20.0, 25.0])
     assert metrics(page)["EV/Sales price"] == app.dollars(sales)
     assert metrics(page)["P/E price"] == app.dollars(pe)
     assert list(peer_table_of(page).index) == ["EXMP (this company)", "AAA", "CCC", "Peer median"]
+    assert peer_box(page).value == ["AAA", "CCC"]           # tidied: capitals, no repeats
 
 
 def test_with_one_peer_the_prices_say_there_are_not_enough_peers(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("AAA").run()
+    peer_box(page).set_value(["AAA"]).run()
     assert not page.exception
     for label in ("EV/Sales price", "EV/EBITDA price", "P/E price", "Middle of the prices"):
         assert metrics(page)[label] == "Not enough peers"
@@ -795,7 +797,7 @@ def test_with_one_peer_the_prices_say_there_are_not_enough_peers(monkeypatch):
 
 def test_a_multiple_with_too_few_peers_is_skipped_and_the_others_still_count(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("LOSS, AAA").run()            # LOSS has no P/E: only AAA's is usable
+    peer_box(page).set_value(["LOSS", "AAA"]).run()            # LOSS has no P/E: only AAA's is usable
     assert metrics(page)["P/E price"] == "Not enough peers"
     sales, ebitda, _ = example_prices([5.0, 2.0], [14.0, 12.0], [None, 20.0])
     assert metrics(page)["EV/Sales price"] == app.dollars(sales)
@@ -804,7 +806,7 @@ def test_a_multiple_with_too_few_peers_is_skipped_and_the_others_still_count(mon
 
 def test_an_empty_peer_box_shows_how_to_add_peers_instead_of_prices(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("").run()
+    peer_box(page).set_value([]).run()
     assert not page.exception
     assert "EV/Sales price" not in metrics(page)
     assert any("Type at least 2 peer tickers" in caption for caption in texts(page.caption))
@@ -813,17 +815,18 @@ def test_an_empty_peer_box_shows_how_to_add_peers_instead_of_prices(monkeypatch)
 
 def test_a_ticker_yahoo_knows_nothing_about_is_named_and_left_out(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("AAA, BBB, ZZZZ").run()
+    peer_box(page).set_value(["AAA", "BBB", "ZZZZ"]).run()
     assert not page.exception
     assert any("Yahoo Finance has no multiples for ZZZZ" in caption for caption in texts(page.caption))
     assert metrics(page)["EV/Sales price"] != "Not enough peers"       # AAA and BBB are enough
 
 
-def test_only_the_first_eight_peers_are_used(monkeypatch):
+def test_the_peer_box_holds_at_most_eight_peers_and_a_link_with_more_keeps_the_first_eight(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("AAA, BBB, CCC, LOSS, P5, P6, P7, P8, P9").run()
+    assert peer_box(page).max_selections == 8
+    page = run_linked(monkeypatch, {"ticker": "EXMP", "peers": "AAA, BBB, CCC, LOSS, P5, P6, P7, P8, P9"})
     assert not page.exception
-    assert any("Only the first 8 peers are used." in caption for caption in texts(page.caption))
+    assert peer_box(page).value == ["AAA", "BBB", "CCC", "LOSS", "P5", "P6", "P7", "P8"]
     assert len(peer_table_of(page)) == 8 + 2                 # the 8 peers, the company and the median
 
 
@@ -836,23 +839,55 @@ def test_when_yahoos_industry_lookup_fails_the_page_warns_and_the_box_starts_emp
     page = run_page(monkeypatch, ticker="exmp", yahoo=example_with_peers())
     assert_footer_and_no_crash(page)
     assert any("Could not get peers from Yahoo Finance" in warning for warning in texts(page.warning))
-    assert peer_box(page).value == ""
+    assert peer_box(page).value == []
     assert "DCF implied price" in metrics(page)               # the DCF is still shown
 
 
-def test_adobe_has_no_peer_box_and_keeps_its_four_peers(monkeypatch):
+def test_adobes_peer_box_starts_with_its_four_excel_peers_and_their_excel_figures(monkeypatch):
     page = run_page(monkeypatch)
-    assert not [box for box in page.text_input if box.key.startswith(app.PEERS_KEY_START)]    # no peer box
+    assert peer_box(page, "ADBE").value == ["ADSK", "INTU", "CRM", "SNPS"]
     assert list(peer_table_of(page).index) == [
         "ADBE (this company)", "ADSK", "INTU", "CRM", "SNPS", "Peer median"
     ]
-    assert metrics(page)["EV/Sales price"] == "$333.58"
+    assert metrics(page)["EV/Sales price"] == "$333.58"          # the workbook's price, from the snapshot's figures
     assert not any("Peers suggested" in caption for caption in texts(page.caption))
+    assert page.button(key=app.PEER_RESET_KEY).label == "Back to the Excel peers"
+    assert page.button(key=app.PEER_RESET_KEY).disabled                  # nothing to go back to yet
+
+
+def test_adobes_peers_can_be_changed_and_put_back(monkeypatch):
+    page = run_page(monkeypatch)
+    peer_box(page, "ADBE").set_value(["ADSK", "INTU", "CRM"]).run()      # drop Synopsys
+    assert not page.exception
+    assert list(peer_table_of(page).index) == ["ADBE (this company)", "ADSK", "INTU", "CRM", "Peer median"]
+    assert metrics(page)["EV/Sales price"] != "$333.58"                  # the prices follow the peers
+    assert not page.button(key=app.PEER_RESET_KEY).disabled
+    page.button(key=app.PEER_RESET_KEY).click().run()
+    assert peer_box(page, "ADBE").value == ["ADSK", "INTU", "CRM", "SNPS"]
+    assert metrics(page)["EV/Sales price"] == "$333.58"                  # back to the Excel figures
+
+
+def test_back_to_suggested_puts_yahoos_peers_back(monkeypatch):
+    page = run_example_page(monkeypatch)
+    assert page.button(key=app.PEER_RESET_KEY).label == "Back to suggested"
+    peer_box(page).set_value(["AAA"]).run()
+    page.button(key=app.PEER_RESET_KEY).click().run()
+    assert peer_box(page).value == ["LOSS", "AAA", "BBB", "CCC"]
+
+
+def test_the_peer_box_sits_at_the_top_of_the_peers_tab_with_the_table_inside_it(monkeypatch):
+    page = run_example_page(monkeypatch)
+    [tab] = [tab for tab in page.tabs if tab.label == app.TAB_LABELS["Multiples"]]
+    [box] = [block for block in tab.children.values() if getattr(block, "key", None) == theme.PEER_BOX_KEY] or [None]
+    assert box is not None, "the peer box is not directly in the peers tab"
+    assert box.multiselect(key="peers_EXMP").value == ["LOSS", "AAA", "BBB", "CCC"]
+    assert any({"EV/Sales", "Flag"} <= set(table.value.columns) for table in box.table)
+    assert "Who is Example Corp compared with?" in texts(box.markdown)[0]
 
 
 def test_each_company_gets_its_own_peer_box(monkeypatch):
     page = run_example_page(monkeypatch)
-    assert page.text_input(key="peers_EXMP").value == "LOSS, AAA, BBB, CCC"
+    assert page.multiselect(key="peers_EXMP").value == ["LOSS", "AAA", "BBB", "CCC"]
 
 
 # The small helpers.
@@ -1200,13 +1235,13 @@ def test_a_company_with_no_analyst_estimate_says_so_instead_of_a_forward_pe_pric
 
 def test_a_forward_pe_price_needs_enough_peers_with_a_forward_pe(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("LOSS, AAA").run()                       # only AAA has a forward P/E: no middle
+    peer_box(page).set_value(["LOSS", "AAA"]).run()                       # only AAA has a forward P/E: no middle
     assert metrics(page)["Forward P/E price"] == "Not enough peers"
 
 
 def test_two_prices_get_a_warning_that_they_have_no_middle(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("LOSS, AAA").run()                 # LOSS has no P/E: two prices only
+    peer_box(page).set_value(["LOSS", "AAA"]).run()                 # LOSS has no P/E: two prices only
     assert any("their average, not a middle" in warning for warning in texts(page.warning))
 
 
@@ -1245,7 +1280,7 @@ def test_the_page_warns_when_the_companys_margin_is_far_from_its_peers(monkeypat
 
 def test_no_margin_warning_on_the_page_with_too_few_peer_margins(monkeypatch):
     page = run_example_page(monkeypatch)
-    peer_box(page).set_value("AAA").run()
+    peer_box(page).set_value(["AAA"]).run()
     assert not any("operating margin" in w for w in texts(page.warning))
 
 
@@ -1900,7 +1935,7 @@ PROFILE_PEERS = {
 
 def test_the_peer_box_is_filled_in_with_the_peers_that_look_most_like_the_company(monkeypatch):
     page = run_profile_page(monkeypatch, PROFILE_PEERS)
-    assert page.text_input(key="peers_EXMP").value == "CCC, AAA, BBB"      # not AAA, BBB, CCC, which is by size
+    assert page.multiselect(key="peers_EXMP").value == ["CCC", "AAA", "BBB"]      # not AAA, BBB, CCC, which is by size
 
 
 def test_the_suggested_peers_caption_says_they_are_chosen_by_margin_and_growth(monkeypatch):
@@ -1924,7 +1959,7 @@ SECTOR_PEERS = {
 
 def test_a_company_with_one_industry_peer_is_topped_up_from_its_sector_with_a_note(monkeypatch):
     page = run_profile_page(monkeypatch, {"AAA": PROFILE_PEERS["AAA"]}, SECTOR_PEERS)
-    assert page.text_input(key="peers_EXMP").value == "AAA, SEC1, SEC2"
+    assert page.multiselect(key="peers_EXMP").value == ["AAA", "SEC1", "SEC2"]
     [note] = [c for c in texts(page.caption) if "wider sector" in c]
     assert note.startswith("This company's industry had too few suitable peers, so some or all of these come from its wider sector.")
     assert "check that they fit" in note
@@ -1933,7 +1968,7 @@ def test_a_company_with_one_industry_peer_is_topped_up_from_its_sector_with_a_no
 
 def test_the_sector_note_goes_away_when_the_reader_changes_the_peers(monkeypatch):
     page = run_profile_page(monkeypatch, {"AAA": PROFILE_PEERS["AAA"]}, SECTOR_PEERS)
-    page.text_input(key="peers_EXMP").set_value("AAA, SEC1").run()
+    page.multiselect(key="peers_EXMP").set_value(["AAA", "SEC1"]).run()
     assert not page.exception
     assert not any("wider sector" in c for c in texts(page.caption))
 
@@ -1941,7 +1976,7 @@ def test_the_sector_note_goes_away_when_the_reader_changes_the_peers(monkeypatch
 def test_a_company_with_no_peers_anywhere_still_gets_the_empty_box_and_its_note(monkeypatch):
     page = run_profile_page(monkeypatch, {}, {})
     assert not page.exception
-    assert page.text_input(key="peers_EXMP").value == ""
+    assert page.multiselect(key="peers_EXMP").value == []
     assert any("No suitable peers were found" in c for c in texts(page.caption))
 
 
@@ -2163,7 +2198,7 @@ def test_the_peers_come_from_fmps_peer_list_and_the_page_says_so(monkeypatch):
         {"symbol": "HUGE", "mktCap": 3_000_000_000_000},       # thirty times the size: too big
     ]
     page = run_page_with_yahoo_down(monkeypatch, ticker="exmp", **{"stock-peers": peers})
-    assert page.text_input(key="peers_EXMP").value == "AAA, BBB"
+    assert page.multiselect(key="peers_EXMP").value == ["AAA", "BBB"]
     assert any("Peers suggested from Financial Modeling Prep's peer list" in text for text in texts(page.caption))
     assert any("peers' figures from Financial Modeling Prep" in text for text in texts(page.caption))
     assert metrics(page)["EV/Sales price"] != "Not available"
@@ -3523,13 +3558,14 @@ def test_a_term_that_is_in_no_section_is_added_after_the_sections_under_more_ter
 
 def test_the_page_has_no_sidebar_and_the_settings_sit_behind_buttons_under_the_sliders(monkeypatch):
     # The sliders moved out of the sidebar on 23 Nov 2026, and the rest on 24 Nov 2026 (polish E): the search to the
-    # top bar, Scenarios, Peers and One-off items to buttons beside "WACC and rates".
+    # top bar, Scenarios, Peers and One-off items to buttons beside "WACC and rates". The Peers button went on 4 Dec 2026:
+    # the peers are now chosen in a box at the top of the peers tab.
     page = run_page(monkeypatch)
     assert not page.sidebar.children
-    assert popover_labels(page) == ["WACC and rates", "Scenarios"]                     # Adobe has no peer box
+    assert popover_labels(page) == ["WACC and rates", "Scenarios"]
     other = run_example_page(monkeypatch)
     assert not other.sidebar.children
-    assert popover_labels(other) == ["WACC and rates", "Scenarios", "Peers", "One-off items"]
+    assert popover_labels(other) == ["WACC and rates", "Scenarios", "One-off items"]
 
 
 # ---------------------------------------------------------------------------
@@ -4398,7 +4434,7 @@ def test_only_settings_that_differ_from_the_usual_are_written():
     state = {
         app.TICKER_BOX_KEY: " exmp ", app.GROWTH_KEY: 1.5, app.MARGIN_KEY: 0.0,
         app.TERMINAL_GROWTH_KEY: 0.03, app.WACC_TICK_KEY: True, app.WACC_KEY: 0.095,
-        app.ONE_OFF_KEY_START + "EXMP": -1000.0, app.PEERS_KEY_START + "EXMP": "LOSS, AAA",
+        app.ONE_OFF_KEY_START + "EXMP": -1000.0, app.PEERS_KEY_START + "EXMP": ["LOSS", "AAA"],
     }
     assert app.link_from_state(state) == {
         "ticker": "EXMP", "growth": "1.5", "terminal_growth": "3", "wacc": "9.5", "oneoff": "-1000", "peers": "LOSS, AAA",
@@ -4409,9 +4445,14 @@ def test_a_wacc_slider_value_is_not_written_while_the_box_is_unticked():
     assert "wacc" not in app.link_from_state({app.WACC_TICK_KEY: False, app.WACC_KEY: 0.095})
 
 
+def test_adobes_own_excel_peers_are_not_written_but_changed_ones_are():
+    assert "peers" not in app.link_from_state({app.PEERS_KEY_START + "ADBE": ["ADSK", "INTU", "CRM", "SNPS"]})
+    assert app.link_from_state({app.PEERS_KEY_START + "ADBE": ["ADSK", "INTU"]}) == {"peers": "ADSK, INTU"}
+
+
 def test_the_peers_and_the_one_off_amount_written_are_those_of_the_company_in_the_box():
     state = {
-        app.TICKER_BOX_KEY: "MSFT", app.PEERS_KEY_START + "EXMP": "AAA", app.ONE_OFF_KEY_START + "EXMP": 5.0,
+        app.TICKER_BOX_KEY: "MSFT", app.PEERS_KEY_START + "EXMP": ["AAA"], app.ONE_OFF_KEY_START + "EXMP": 5.0,
     }
     assert app.link_from_state(state) == {"ticker": "MSFT"}
 
@@ -4419,7 +4460,7 @@ def test_the_peers_and_the_one_off_amount_written_are_those_of_the_company_in_th
 def test_what_is_written_is_read_back_the_same():
     state = {
         app.TICKER_BOX_KEY: "EXMP", app.GROWTH_KEY: -2.5, app.MARGIN_KEY: 4.0, app.TERMINAL_GROWTH_KEY: 0.0175,
-        app.WACC_TICK_KEY: True, app.WACC_KEY: 0.0925, app.ONE_OFF_KEY_START + "EXMP": 250.0, app.PEERS_KEY_START + "EXMP": "AAA, BBB",
+        app.WACC_TICK_KEY: True, app.WACC_KEY: 0.0925, app.ONE_OFF_KEY_START + "EXMP": 250.0, app.PEERS_KEY_START + "EXMP": ["AAA", "BBB"],
     }
     assert app.settings_from_link(app.link_from_state(state)) == {
         "ticker": "EXMP", "growth": -2.5, "margin": 4.0, "terminal_growth": 0.0175, "wacc": 0.0925, "oneoff": 250.0,
@@ -4442,7 +4483,7 @@ def test_opening_a_link_sets_the_sliders_the_wacc_and_the_company(monkeypatch):
 def test_opening_a_link_with_peers_and_a_one_off_amount_fills_those_boxes_for_that_company(monkeypatch):
     page = run_linked(monkeypatch, {"ticker": "EXMP", "peers": "AAA, BBB", "oneoff": "-500"})
     assert_footer_and_no_crash(page)
-    assert peer_box(page).value == "AAA, BBB"
+    assert peer_box(page).value == ["AAA", "BBB"]
     assert page.number_input(key=app.ONE_OFF_KEY_START + "EXMP").value == -500.0
 
 
