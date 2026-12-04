@@ -149,10 +149,85 @@ def forecast_assumptions(company):
         capex=company["capex"],
         cash_from_working_capital=company["cash_from_working_capital"],
     )
+    plan = fast_grower_plan(company)
+    if plan is None:
+        return valuation.starting_point_assumptions(
+            ratios, assumptions.TERMINAL_GROWTH_RATE, assumptions.STARTING_POINT_YEARS,
+            normal_tax_rate=assumptions.NORMAL_TAX_RATE,
+        )
     return valuation.starting_point_assumptions(
-        ratios, assumptions.TERMINAL_GROWTH_RATE, assumptions.STARTING_POINT_YEARS,
+        ratios, assumptions.TERMINAL_GROWTH_RATE, plan["years"],
         normal_tax_rate=assumptions.NORMAL_TAX_RATE,
+        margin_target=plan["target_margin"], years_to_target=assumptions.YEARS_TO_TARGET_MARGIN,
     )
+
+
+def last_year_growth(company):
+    """Return a company's revenue growth last year (last year's revenue over the year before's, minus one), or None
+    when either year's revenue is missing or not above zero.
+    """
+    revenue, prior = company.get("revenue"), company.get("prior_year_revenue")
+    if not revenue or not prior or revenue <= 0 or prior <= 0:
+        return None
+    return valuation.revenue_growth(revenue, prior)
+
+
+def fast_grower_plan(company):
+    """For a company other than Adobe that grew faster than the fast-grower threshold last year, say how its starting
+    point differs: its growth last year, the number of forecast years, last year's margin, the peers' median margin
+    (None with too few peers), the industry's margin cap (None when the industry is not in the table) and the margin it
+    climbs to. Returns None for Adobe and for every company that is not a fast grower (see docs/model.md, "Fast growers").
+    """
+    if is_base_case(company):
+        return None
+    growth = last_year_growth(company)
+    if growth is None or not valuation.is_fast_grower(growth, assumptions.FAST_GROWER_THRESHOLD):
+        return None
+    margin = valuation.operating_margin(company["ebit"], company["revenue"])
+    peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
+    cap = assumptions.INDUSTRY_MARGIN_CAPS.get(company.get("industry"))
+    return {
+        "growth": growth,
+        "years": valuation.forecast_years(
+            growth, assumptions.FAST_GROWER_THRESHOLD, assumptions.STARTING_POINT_YEARS, assumptions.FAST_GROWER_YEARS,
+        ),
+        "last_margin": margin,
+        "peer_median_margin": peer_median,
+        "industry_margin_cap": cap,
+        "target_margin": valuation.target_margin(margin, peer_median, cap),
+    }
+
+
+def add_industry(company):
+    """Add the company's Yahoo industry to its figures when it is a fast grower, because its margin cap depends on it.
+    Other companies are returned as they are, so they cost no extra request. If Yahoo cannot give the profile, the
+    industry is left out and the margin target has no cap.
+    """
+    if is_base_case(company) or "industry" in company:
+        return company
+    growth = last_year_growth(company)
+    if growth is None or not valuation.is_fast_grower(growth, assumptions.FAST_GROWER_THRESHOLD):
+        return company
+    try:
+        industry = load_company_profile(company["ticker"])["industry"]
+    except (ValueError, KeyError, TypeError):
+        industry = None
+    return dict(company, industry=industry)
+
+
+def number_word(number):
+    """Write a small whole number as a word, for example 5 as "five" and 10 as "ten", for sentences about forecast years."""
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+    return words.get(number, str(number))
+
+
+def forecast_year_labels(company, years):
+    """Name the forecast years: Adobe's fiscal years (FY2026 to FY2030), and for any other company "Year 1", "Year 2" and
+    so on, as many as its forecast has (five, or ten for a fast grower).
+    """
+    if is_base_case(company):
+        return assumptions.FORECAST_YEAR_LABELS
+    return [f"Year {number}" for number in range(1, years + 1)]
 
 
 def last_year_tax_rate(company):
@@ -414,7 +489,7 @@ LINK_NOTE = "To share this view, copy the page's address from your browser: it h
 SLIDER_HINTS = {
     "growth_rates": "Faster growth means more cash in every later year.",
     "operating_margins": "More profit kept from each dollar of sales.",
-    "terminal_growth_rate": "Growth forever after year 5. Small moves matter a lot.",
+    "terminal_growth_rate": "Growth forever after the last forecast year. Small moves matter a lot.",
 }
 
 
@@ -517,7 +592,7 @@ def draw_sliders():
         step=assumptions.TERMINAL_GROWTH_STEP,
         key=TERMINAL_GROWTH_KEY,
         format="percent",
-        help="How fast cash flow is assumed to grow forever after year 5. The base case is 2.5%.",
+        help="How fast cash flow is assumed to grow forever after the last forecast year (year 5, or year 10 for a fast grower). The base case is 2.5%.",
     )
     hint_boxes = {
         "growth_rates": growth_column.empty(),
@@ -932,8 +1007,8 @@ def history_range_clause(label, implied, values):
     )
 
 
-def implied_margin_sentence(market_price, answer, history):
-    """Say what operating margin the market price implies: the average over the five forecast
+def implied_margin_sentence(market_price, answer, history, years=5):
+    """Say what operating margin the market price implies: the average over the forecast
     years against the model's, with revenue growth as modelled, and how that compares with the
     company's history. Says so plainly when no margin within the search range reaches the price.
     """
@@ -944,7 +1019,7 @@ def implied_margin_sentence(market_price, answer, history):
         )
     sentence = (
         f"To justify the market price of {dollars(market_price)}, the market is pricing in an average "
-        f"operating margin of {percent(answer['implied_average'])} over the five forecast years, against "
+        f"operating margin of {percent(answer['implied_average'])} over the {number_word(years)} forecast years, against "
         f"{percent(answer['model_average'])} in the model, with revenue growth as modelled."
     )
     if history is not None:
@@ -954,7 +1029,7 @@ def implied_margin_sentence(market_price, answer, history):
 
 
 def implied_growth_sentence(market_price, answer, history):
-    """Say what revenue growth the market price implies: the average a year over the five forecast
+    """Say what revenue growth the market price implies: the average a year over the forecast
     years against the model's, with the margin as modelled, and how that compares with the
     company's history. Says so plainly when no growth within the search range reaches the price.
     """
@@ -982,20 +1057,22 @@ def draw_reverse_dcf(company, dcf_inputs, terminal_growth_rate, wacc_override, h
         dcf_inputs, company["share_price"], terminal_growth_rate, wacc_override,
         assumptions.REVERSE_DCF_SEARCH_RANGE, assumptions.REVERSE_DCF_TOLERANCE,
     )
+    years = number_word(len(dcf_inputs["growth_rates"]))
     margin_column, growth_column = st.columns(2)
     margin_column.metric(
         "Operating margin it implies",
         "No answer" if answers["margin"] is None else percent(answers["margin"]["implied_average"]),
-        help="The average operating margin over the five forecast years at which the DCF equals the market price, holding revenue growth as modelled.",
+        help=f"The average operating margin over the {years} forecast years at which the DCF equals the market price, holding revenue growth as modelled.",
     )
     growth_column.metric(
         "Revenue growth it implies",
         "No answer" if answers["growth"] is None else percent(answers["growth"]["implied_average"]),
-        help="The average revenue growth a year over the five forecast years at which the DCF equals the market price, holding the margin as modelled.",
+        help=f"The average revenue growth a year over the {years} forecast years at which the DCF equals the market price, holding the margin as modelled.",
     )
     # Each dollar sign is escaped with a backslash, because Streamlit reads text between two
     # unescaped dollar signs as a maths formula.
-    st.caption(implied_margin_sentence(company["share_price"], answers["margin"], history).replace("$", "\\$"))
+    count = len(dcf_inputs["growth_rates"])
+    st.caption(implied_margin_sentence(company["share_price"], answers["margin"], history, count).replace("$", "\\$"))
     st.caption(implied_growth_sentence(company["share_price"], answers["growth"], history).replace("$", "\\$"))
     with reading_notes("reverse_dcf"):
         st.caption(
@@ -1231,7 +1308,7 @@ def draw_assumptions(company, dcf_inputs, year_labels, dcf, terminal_growth_rate
     whose_wacc = "the WACC you set" if wacc_is_set_by_user else "the model's own WACC"
     with reading_notes("assumptions"):
         st.caption(
-            f"{where_from} After year 5, cash flow grows {precise_percent(terminal_growth_rate)} a "
+            f"{where_from} After year {len(dcf['free_cash_flows'])}, cash flow grows {precise_percent(terminal_growth_rate)} a "
             f"year for ever, discounted at {precise_percent(dcf['wacc'])} ({whose_wacc}). The sliders "
             f"are changing growth by {points_text(growth_shift)} and operating margin by "
             f"{points_text(margin_shift)} in every year; at +0.0 points the table is the base case."
@@ -1676,7 +1753,7 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
     share = valuation.terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
     if share > assumptions.TERMINAL_VALUE_SHARE_WARNING:
         cautions.append(
-            f"{share:.0%} of this company's value comes from after year 5 (the terminal value). "
+            f"{share:.0%} of this company's value comes from after year {len(dcf['free_cash_flows'])} (the terminal value). "
             "The more a price rests on the far future, the less it can be trusted: small changes "
             "in the assumptions can move it a lot."
         )
@@ -1902,13 +1979,13 @@ def waterfall_headline(dcf):
 
 
 def valuation_waterfall(dcf):
-    """Draw how the DCF value is built: the present value of the five forecast years and of the terminal value
+    """Draw how the DCF value is built: the present value of the forecast years (five, or ten for a fast grower) and of the terminal value
     add up to the enterprise value, net cash adds (or net debt takes away) and what is left is the equity value.
     Bars are in $ billions; the gold steps add, the red one subtracts, and the light sand bars are the totals.
     """
     net_debt = dcf["net_debt"]
     steps = [
-        ("Years 1-5", dcf["pv_of_forecast"], "relative"),
+        (f"Years 1-{len(dcf['free_cash_flows'])}", dcf["pv_of_forecast"], "relative"),
         ("Terminal value", dcf["pv_of_terminal_value"], "relative"),
         ("Enterprise value", dcf["enterprise_value"], "total"),
         ("Net cash" if net_debt < 0 else "Net debt", -net_debt, "relative"),
@@ -1936,16 +2013,17 @@ def valuation_waterfall(dcf):
 
 def cash_flow_headline(dcf, history):
     """Say in one sentence where free cash flow is forecast to go: from the last year the company reported (when
-    the history is there and has it) to the fifth forecast year.
+    the history is there and has it) to the last forecast year (year 5, or year 10 for a fast grower).
     """
     last_reported = None if history is None else history["free_cash_flow"][-1]
     final = theme.money_short(dcf["free_cash_flows"][-1])
+    last_year = len(dcf["free_cash_flows"])
     if last_reported is None:
-        return f"Free cash flow is forecast to reach {final} in year 5."
+        return f"Free cash flow is forecast to reach {final} in year {last_year}."
     direction = "grow" if dcf["free_cash_flows"][-1] > last_reported else "fall"
     return (
         f"Free cash flow is forecast to {direction} from {theme.money_short(last_reported)} "
-        f"(last reported year) to {final} in year 5."
+        f"(last reported year) to {final} in year {last_year}."
     )
 
 
@@ -1987,13 +2065,13 @@ def cash_flow_figure(year_labels, dcf, operating_margins, history):
 
 
 def terminal_value_donut(dcf):
-    """Draw how much of the enterprise value comes from the terminal value (everything after year 5) against the
-    five forecast years: a ring with the percentage in the middle. The terminal slice turns red above
+    """Draw how much of the enterprise value comes from the terminal value (everything after the last forecast year)
+    against the forecast years: a ring with the percentage in the middle. The terminal slice turns red above
     TERMINAL_VALUE_SHARE_WARNING, the same limit the caution under the charts uses.
     """
     share = valuation.terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
     figure = go.Figure(go.Pie(
-        labels=["Years 1-5", "Terminal value"],
+        labels=[f"Years 1-{len(dcf['free_cash_flows'])}", "Terminal value"],
         values=[dcf["pv_of_forecast"], dcf["pv_of_terminal_value"]],
         hole=0.65,
         sort=False,
@@ -2014,7 +2092,7 @@ def terminal_value_donut(dcf):
 
 def draw_charts(dcf, year_labels, terminal_growth_rate, operating_margins, history):
     """Draw the charts behind the headline price, each under a sentence that says what it shows: how the DCF value
-    is built (a waterfall from the five forecast years and the terminal value to the equity value), how free cash
+    is built (a waterfall from the forecast years and the terminal value to the equity value), how free cash
     flow is forecast to move from the reported years, and how much of the value is the terminal value, with a
     caution when the price rests mostly on the far future.
     """
@@ -2030,7 +2108,7 @@ def draw_charts(dcf, year_labels, terminal_growth_rate, operating_margins, histo
     )
     share = valuation.terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
     donut_column.markdown(
-        f"**{share:.0%} of the value comes from after year 5.**", help=explanations.help_text("terminal_value_ring")
+        f"**{share:.0%} of the value comes from after year {len(dcf['free_cash_flows'])}.**", help=explanations.help_text("terminal_value_ring")
     )
     donut_column.plotly_chart(terminal_value_donut(dcf), width="stretch", config=CHART_CONFIG)
     with reading_notes("forecast_charts"):
@@ -2041,8 +2119,8 @@ def draw_charts(dcf, year_labels, terminal_growth_rate, operating_margins, histo
     # Each dollar sign is escaped with a backslash, because Streamlit reads text between two
     # unescaped dollar signs as a maths formula.
     st.caption(
-        f"Enterprise value of \\${dcf['enterprise_value']:,.0f} million is the five forecast "
-        f"years (\\${dcf['pv_of_forecast']:,.0f} million) plus everything after year 5, the "
+        f"Enterprise value of \\${dcf['enterprise_value']:,.0f} million is the {number_word(len(dcf['free_cash_flows']))} forecast "
+        f"years (\\${dcf['pv_of_forecast']:,.0f} million) plus everything after year {len(dcf['free_cash_flows'])}, the "
         f"terminal value (\\${dcf['pv_of_terminal_value']:,.0f} million), both discounted to today. "
         f"The terminal value is "
         f"{valuation.terminal_value_share(dcf['pv_of_terminal_value'], dcf['enterprise_value']):.0%} "
@@ -3105,6 +3183,37 @@ def currency_note(company):
     return "Converted to US dollars at today's exchange rates: " + " and ".join(parts) + "."
 
 
+def starting_point_note(company):
+    """Write the note that this is a starting point, not a forecast. For most companies it holds last year's margins
+    flat; for a fast grower it says the forecast runs ten years and where the margin climbs to, and why.
+    """
+    caveat = "A DCF suits stable, cash-generating companies, not banks, loss-makers or early-stage ones."
+    plan = fast_grower_plan(company)
+    name = company["company_name"]
+    if plan is None:
+        return f"Starting point, not a forecast: this holds {name}'s last reported margins flat. {caveat}"
+    years = number_word(plan["years"])
+    if plan["target_margin"] > plan["last_margin"]:
+        if plan["industry_margin_cap"] is not None and plan["target_margin"] == plan["industry_margin_cap"]:
+            source = f"capped at its industry's {percent(plan['industry_margin_cap'])} (Damodaran, January 2026)"
+        elif plan["industry_margin_cap"] is not None:
+            source = f"its peers' median, below its industry's {percent(plan['industry_margin_cap'])} (Damodaran, January 2026)"
+        else:
+            source = "its peers' median; there is no industry figure to cap it"
+        margin = (
+            f"its operating margin rises from {percent(plan['last_margin'])} to {percent(plan['target_margin'])} by year "
+            f"{assumptions.YEARS_TO_TARGET_MARGIN} ({source})"
+        )
+    elif plan["peer_median_margin"] is None:
+        margin = f"its operating margin stays at {percent(plan['last_margin'])}, because there are too few peers to compare with"
+    else:
+        margin = f"its operating margin stays at {percent(plan['last_margin'])}, already at or above its peers'"
+    return (
+        f"Starting point, not a forecast: {name} grew {percent(plan['growth'])} last year, so its growth fades to "
+        f"{percent(assumptions.TERMINAL_GROWTH_RATE)} over {years} years instead of five, and {margin}. {caveat}"
+    )
+
+
 def draw_source_note(company, source_used):
     """Tell the reader where the figures came from and, for any company other than Adobe,
     that this is a starting point and not a forecast.
@@ -3130,10 +3239,7 @@ def draw_source_note(company, source_used):
                 "(a tax benefit), which cannot go on forever, so the forecast uses a normal rate of "
                 f"{precise_percent(assumptions.NORMAL_TAX_RATE)} instead (the US federal rate)."
             )
-        st.info(
-            f"Starting point, not a forecast: this holds {company['company_name']}'s last reported margins flat. A DCF "
-            "suits stable, cash-generating companies, not banks, loss-makers or early-stage ones."
-        )
+        st.info(starting_point_note(company))
     elif source_used == data.PREFERRED_SOURCE:
         st.caption("Share price and beta are live from Yahoo Finance.")
     elif source_used == "live_fmp":
@@ -3374,7 +3480,7 @@ def verdict_basis_text(verdict):
     return f"The model's DCF price against today's market price, with {limit} either way. The model's output, not investment advice."
 
 
-def price_story(company_name, average_growth, average_margin, dcf_price, upside, market_price):
+def price_story(company_name, average_growth, average_margin, dcf_price, upside, market_price, years=5):
     """Say in one plain sentence what the model assumes and what it gets, for example "If Adobe Inc. grows revenue by
     8.10% a year for the next five years, with an average operating margin of 37.65%, the model says one share is worth
     $305.60, 21.5% above today's market price of $251.47." The averages have two decimals, like the "What the model
@@ -3390,7 +3496,7 @@ def price_story(company_name, average_growth, average_margin, dcf_price, upside,
     else:
         comparison = f"{gap} {'above' if upside > 0 else 'below'}"
     return (
-        f"If {company_name} {growth} for the next five years, with an average operating margin of "
+        f"If {company_name} {growth} for the next {number_word(years)} years, with an average operating margin of "
         f"{precise_percent(average_margin)}, the model says one share is worth {dollars(dcf_price)}, {comparison} today's "
         f"market price of {dollars(market_price)}."
     )
@@ -3477,7 +3583,7 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None):
         story = price_story(
             company["company_name"], valuation.average_rate(dcf_inputs["growth_rates"]),
             valuation.average_rate(dcf_inputs["operating_margins"]), dcf["implied_share_price"], upside,
-            company["share_price"],
+            company["share_price"], len(dcf_inputs["growth_rates"]),
         )
         with st.container(key=STORY_KEY):
             st.markdown(dollar_text_for_markdown(story))
@@ -3531,6 +3637,7 @@ def value_for_compare(ticker, growth_shift, margin_shift, terminal_growth_rate, 
     peers = {key: company[key] for key in PEER_KEYS} if is_base_case(company) else suggested_peer_figures(company)
     if peers is not None:
         company = dict(company, **peers)
+    company = add_industry(company)
     company = apply_live_risk_free(company, live_risk_free)
     try:
         dcf, multiples = run_valuation(company, build_dcf_inputs(company, growth_shift, margin_shift), terminal_growth_rate, wacc_override)
@@ -3687,6 +3794,7 @@ def draw_page():
             if not is_base_case(company):
                 adjustment = draw_adjustment_box(company, tools)
                 company = apply_adjustment(company, adjustment)
+                company = add_industry(company)
             company = apply_live_risk_free(company, live_risk_free)
         except ValueError as error:
             load_error = error
@@ -3733,7 +3841,7 @@ def draw_page():
             history, history_error = None, str(error)
     overview = apply_ttm(overview, company, apply_adjustment_to_ttm(ttm, adjustment), ttm_error)
     overview = apply_quality(overview, company, history)
-    year_labels = assumptions.FORECAST_YEAR_LABELS if is_base_case(company) else assumptions.GENERIC_YEAR_LABELS
+    year_labels = forecast_year_labels(company, assumptions.STARTING_POINT_YEARS if dcf_inputs is None else len(dcf_inputs["growth_rates"]))
     if dcf_error is not None:
         # No DCF to draw, so only the tabs that do not need one: the overview (with the reason on top) and the glossary.
         overview_tab, explanations_tab = st.tabs([TAB_LABELS["Overview"], TAB_LABELS["Explanations"]])

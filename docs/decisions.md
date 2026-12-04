@@ -1181,3 +1181,21 @@ word from his page are used (Semiconductor 35.33%, Computers/Peripherals 22.48%)
 reliably, so they are left out rather than guessed, and those companies get the peer median uncapped. (6) This pull
 request is the maths only (`is_fast_grower`, `forecast_years`, `target_margin`, `fade_margins` and a margin target in
 `starting_point_assumptions`); the page uses it in step 2. No new files, no new dependency.
+
+**4 Dec 2026 — Fast growers get ten years and a margin target (step 2 of 2: the page).** The page now uses step 1's
+maths. Decisions. (1) `fast_grower_plan` in `app.py` gathers what the forecast needs (growth, years, last margin, the
+peers' median from the peers already on the page, the industry cap) and both the forecast and the note under the title
+read it, so they cannot disagree. (2) The industry comes from Yahoo's company profile, which the About card already
+fetches and remembers; it is only looked up for a fast grower, so other companies cost no extra request. If Yahoo cannot
+give it, the target has no cap. (3) The note under the title says, for a fast grower, how much it grew, that growth now
+fades over ten years instead of five, and where the margin goes and why (peers' median, capped at the industry's
+Damodaran margin, or staying put when it is already above its peers or there are too few peers). (4) Every sentence and
+chart that said "five years", "year 5" or "Years 1-5" now counts the forecast's own years: the price sentence, the
+reverse DCF's margin line and its ? text, the waterfall and ring labels, the cash flow headline, the terminal value
+caution, the assumptions caption and the table's year rows. The slider hint and the glossary's chart notes no longer
+name year 5. (5) Adobe and slow growers are unchanged: Adobe still shows $305.60 against the workbook, and every earlier
+test passes unchanged except one helper in `test_app.py` (`dcf_figures`), which now carries its five forecast years
+because the caution counts them. (6) The heatmaps, scenarios, slider hints and reverse DCF already worked from the
+forecast's own length, so they needed no change. Checked in a browser with a made-up 34%-grower (ten rows, Years 1-10,
+"after year 10"), and that the ticker box and the page stay in step when a ticker is typed and changed back. No new
+files, no new dependency.

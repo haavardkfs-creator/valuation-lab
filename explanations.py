@@ -210,7 +210,7 @@ HELP_TEXTS = {
     ),
     "waterfall": (
         "How the DCF value is built",
-        "The present value of the five forecast years plus the present value of everything after year 5 (the "
+        "The present value of the forecast years (five, or ten for a fast grower) plus the present value of everything after the last one (the "
         "terminal value) is the enterprise value. Net cash is added to it (net debt would be taken away) to get the "
         "equity value, and dividing that by the shares gives the price per share. Gold steps add value, a red step "
         "takes value away, and the light sand bars are the totals.",
@@ -223,8 +223,8 @@ HELP_TEXTS = {
     ),
     "terminal_value_ring": (
         "Terminal value ring",
-        "How much of the company's value comes from the terminal value, everything after year 5, against the five "
-        "forecast years. Above {terminal_limit} the ring turns red: the price then rests mostly on the far future, so "
+        "How much of the company's value comes from the terminal value, everything after the last forecast year, "
+        "against the forecast years (five, or ten for a fast grower). Above {terminal_limit} the ring turns red: the price then rests mostly on the far future, so "
         "a small change in the WACC or terminal growth can move it a lot.",
     ),
     "heatmap_wacc": (
