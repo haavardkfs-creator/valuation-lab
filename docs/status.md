@@ -458,6 +458,12 @@
   The football field stays as it is: Haavard chose no "Precedent deals" bar (24 Nov 2026), because a $759 to $1,913
   range would squash the other bars. This finishes comparable transactions. Optional for Haavard: glossary entries for
   "precedent transaction" and "control premium".
+- Done: the peer box (4 Dec 2026, Haavard's pick A). At the top of the "What do peers say?" tab a bordered box asks
+  "Who is X compared with?": one outlined tag per peer (click × to drop one, type a ticker and press Enter to add one,
+  up to 8), a "Back to suggested" button, and the peer table inside the box. The Peers button beside the sliders is gone.
+  Adobe's peers are editable too (Haavard's choice): the box starts with the Excel model's four (ADSK, INTU, CRM, SNPS),
+  their snapshot figures are used while they are unchanged (so the prices still match the workbook), and "Back to the
+  Excel peers" puts them back. The `peers` figures keep the same shape.
 - Done: fast growers, step 1 of 2 (4 Dec 2026). Haavard built the AMD example in `starting point` rows 86-102 (and
   fixed D22, which held text instead of the working capital formula). `valuation.py` now picks ten forecast years for
   a company that grew more than 15% and moves its margin up to a target (peers' median, capped by Damodaran's industry

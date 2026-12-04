@@ -55,6 +55,10 @@ READING_NOTES_LABEL = "How to read this"
 # The six figures that make up a company's peers in a data package.
 PEER_KEYS = ["peer_tickers", "peer_ev_sales", "peer_ev_ebitda", "peer_pe", "peer_ps", "peer_forward_pe"]
 
+# Adobe's four peers from the Excel model (data.py's snapshot): the peer box starts with them, and while they are left
+# unchanged their figures come from the snapshot, so Adobe's prices still match the workbook.
+ADOBE_PEERS = list(data.ADOBE_SNAPSHOT["peer_tickers"])
+
 # Guard rail 13: the footer every page of the app must show.
 FOOTER_TEXT = "Valuation Lab is a learning project, not investment advice."
 
@@ -272,7 +276,7 @@ STORY_KEY = "price_story"            # the box under the headline cards with the
 STRIP_KEY = "assumption_strip"          # the bordered strip of sliders under the header (its CSS class is st-key-assumption_strip)
 SEARCH_BAR_KEY = theme.SEARCH_BAR_KEY   # the app's name, the ticker box and the name search, side by side at the top
 PRESETS_KEY = "strip_presets"           # the "Try this" row of buttons under the tools (see draw_presets)
-TOOLS_KEY = "strip_tools"               # the row of buttons under the sliders: WACC and rates, Scenarios, Peers, One-off items
+TOOLS_KEY = "strip_tools"               # the row of buttons under the sliders: WACC and rates, Scenarios, One-off items
 LIVE_RF_KEY = "live_risk_free"          # the tick box that swaps in today's 10-year Treasury yield
 
 LINK_TICKER_PATTERN = re.compile(r"[A-Za-z0-9.^=\-]+")
@@ -360,8 +364,9 @@ def link_from_state(state):
         params["wacc"] = number(round(state[WACC_KEY] * 100, 4))
     if state.get(ONE_OFF_KEY_START + ticker, 0.0) != 0.0:
         params["oneoff"] = number(state[ONE_OFF_KEY_START + ticker])
-    if state.get(PEERS_KEY_START + ticker):
-        params["peers"] = state[PEERS_KEY_START + ticker]
+    peers = list(state.get(PEERS_KEY_START + ticker) or [])
+    if peers and not (ticker == DEFAULT_TICKER and peers == ADOBE_PEERS):      # Adobe's own Excel peers need no mention
+        params["peers"] = ", ".join(peers)
     return params
 
 
@@ -390,7 +395,8 @@ def load_link():
     if "oneoff" in settings:
         st.session_state[ONE_OFF_KEY_START + ticker] = settings["oneoff"]
     if "peers" in settings:
-        st.session_state[PEERS_KEY_START + ticker] = settings["peers"]
+        # The peer box holds a list of tickers; the address holds them as text, separated by commas.
+        st.session_state[PEERS_KEY_START + ticker] = parse_peer_tickers(settings["peers"], ticker, assumptions.MAX_TYPED_PEERS)[0]
 
 
 def write_link():
@@ -478,7 +484,7 @@ def draw_sliders():
     today's risk-free rate when that box is ticked (None otherwise). Three sliders sit side by side, each with an empty
     space under it for its hint (filled by fill_slider_hints once the valuation has run); the WACC and the
     risk-free rate are behind a "WACC and rates" button, because they are changed less often. Each starts at the base case.
-    Also returns the row of buttons under the sliders, where the Scenarios, Peers and One-off items buttons go too, the
+    Also returns the row of buttons under the sliders, where the Scenarios and One-off items buttons go too, the
     hint spaces, and an empty space under that row for the "Try this" buttons (see draw_presets).
     """
     strip = st.container(border=True, key=STRIP_KEY)
@@ -2500,23 +2506,29 @@ def draw_peer_charts(multiples, peers, own_label, overview, company_name):
         )
 
 
-def draw_multiples(multiples, peers, notes, peers_are_suggested, own_label, overview, company_name):
-    """Draw the multiples section: the price each peer multiple gives, their middle value, how
-    far the DCF price is from it, and the table of peers behind them.
+def draw_multiples(company, suggested_peers, multiples, peers, notes, own_label, overview, company_name):
+    """Draw the multiples section: first the peer box, where the reader sees and changes who the
+    company is compared with, with the table of those peers inside it; then the price each peer
+    multiple gives, their middle value, how far the DCF price is from it, and the charts.
 
     `multiples` is None when there are no peers to compare with, and then the section says how
     to add some. A price that could not be worked out (too few peers with that multiple) says
-    so. `notes` are the messages from the peer box, and peers_are_suggested says whether to
-    point out that the peers were suggested by Yahoo's industry list. `own_label`, `company_name`
+    so. `notes` are the messages from choose_peers. A note says the peers were suggested by
+    Yahoo's industry list while they still are the suggested ones (never for Adobe's Excel peers). `own_label`, `company_name`
     and `overview` put the company itself in the table and in the margin warning. A yellow
     warning says when the company's margin is far from its peers', or when the "middle" price is
     only the average of two; peers whose figures may distort the comparison are flagged.
     """
     st.subheader("Peer multiples")
+    box = draw_peer_box(company, suggested_peers)
+    if multiples is not None:
+        with box:
+            draw_table(peer_table(peers, own_label, overview, multiples), key=theme.PEER_TABLE_KEY)
     for kind, text in notes:
         (st.warning if kind == "warning" else st.caption)(text)
     if multiples is None:
         return
+    peers_are_suggested = not is_base_case(company) and list(peers["peer_tickers"]) == list(suggested_peers)
     margin_warning = margin_gap_warning(company_name, overview["operating_margin"], peers)
     if margin_warning:
         st.warning(margin_warning)
@@ -2550,7 +2562,6 @@ def draw_multiples(multiples, peers, notes, peers_are_suggested, own_label, over
             "two numbers have no middle. Treat it with care, and see the table for which peers are missing."
         )
     draw_peer_charts(multiples, peers, own_label, overview, company_name)
-    draw_table(peer_table(peers, own_label, overview, multiples), key=theme.PEER_TABLE_KEY)
     with reading_notes("multiples"):
         st.caption(
             f"Each multiple needs at least {assumptions.MINIMUM_PEERS} peers with a usable figure; "
@@ -2570,20 +2581,20 @@ def draw_multiples(multiples, peers, notes, peers_are_suggested, own_label, over
         st.caption(f"⚠ {sentence}")
     if flag_explanations(peers):
         st.caption(
-            "Flagged peers still count in the medians. To leave one out, remove it from the "
-            "Peers box beside the sliders."
+            "Flagged peers still count in the medians. To leave one out, click its × in the "
+            "peer box at the top of this tab."
         )
     if peers_are_suggested:
         st.caption(
             (
                 "Peers suggested from Financial Modeling Prep's peer list: the ones closest to the company in "
                 "size, within a tenth to ten times. Size is only a rough sign of a similar business, so "
-                "change them under Peers, beside the sliders, if you know better."
+                "change them in the peer box at the top of this tab if you know better."
                 if peers.get("peer_data_source") == "fmp"
                 else "Peers suggested from Yahoo's industry list: those whose operating margin and revenue "
                 "growth are closest to the company's, within a tenth to ten times its size. Similar margins "
-                "and growth are only a rough sign of a similar business, so change them under Peers, beside the sliders, if "
-                "you know better."
+                "and growth are only a rough sign of a similar business, so change them in the peer box at the top of "
+                "this tab if you know better."
             )
         )
 
@@ -2858,56 +2869,55 @@ def adjustment_note(amount):
     )
 
 
-def draw_peer_box(company, tools):
-    """Draw the peer ticker box behind a "Peers" button in `tools` (the row under the sliders), filled in with
-    suggestions from Yahoo's
-    industry list the first time a company is shown (the reader can change them), and fetch
-    the multiples of the peers in it.
+def choose_peers(company):
+    """Work out which peers the company is compared with, before anything is drawn: what the reader left in the peer
+    box, or, the first time a company is shown, the suggested peers (Adobe's four from the Excel model, or for any other
+    company the ones Yahoo's industry list suggests). Then fetch their multiples.
 
-    Returns the peers' figures (None when the box is empty or Yahoo failed) and a list of notes
-    for the multiples section, each a pair: "warning" or "caption", and its text.
+    Returns the peers' figures (None when the box is empty or Yahoo failed), a list of notes for the multiples section
+    (each a pair: "warning" or "caption", and its text), and the suggested peers, which the peer box needs for its
+    "Back to" button. Adobe's peers, while unchanged, keep the snapshot's figures, so its prices match the workbook.
     """
     notes = []
-    market_value = round(company["share_price"] * company["shares"])
+    key = PEERS_KEY_START + company["ticker"]          # one box per company, so peers are not carried over
     suggested_source = None
-    try:
-        suggestion = load_suggested_peers(company["ticker"], market_value)
-        suggested, suggested_source = suggestion["peer_tickers"], suggestion["peer_source"]
-    except ValueError as error:
-        suggested = []
-        notes.append(("warning", f"{error} Type peer tickers under Peers, beside the sliders."))
-
-    typed = tools.popover("Peers").text_input(
-        "Peer tickers",
-        value=", ".join(suggested),
-        key=PEERS_KEY_START + company["ticker"],      # one box per company, so peers are not carried over
-        help=(
-            "Companies to compare with, separated by commas. Suggested from Yahoo's industry "
-            f"list, the closest in margin and growth; change them as you like (up to {assumptions.MAX_TYPED_PEERS})."
-        ),
-    )
-    tickers, cut_off = parse_peer_tickers(typed, company["ticker"], assumptions.MAX_TYPED_PEERS)
+    if is_base_case(company):
+        suggested = ADOBE_PEERS
+    else:
+        market_value = round(company["share_price"] * company["shares"])
+        try:
+            suggestion = load_suggested_peers(company["ticker"], market_value)
+            suggested, suggested_source = suggestion["peer_tickers"], suggestion["peer_source"]
+        except ValueError as error:
+            suggested = []
+            notes.append(("warning", f"{error} Type peer tickers in the box above."))
+    chosen = st.session_state.get(key, suggested)
+    tickers, _cut_off = parse_peer_tickers(" ".join(chosen), company["ticker"], assumptions.MAX_TYPED_PEERS)
+    if is_base_case(company) and tickers == ADOBE_PEERS:
+        figures = {name: company[name] for name in PEER_KEYS}
+        figures["peer_operating_margin"] = load_adobe_peer_margins(ADOBE_PEERS)
+        return figures, notes, suggested
     if suggested_source == "sector" and tickers == suggested:
         notes.append((
             "caption",
             "This company's industry had too few suitable peers, so some or all of these come from its "
             "wider sector. They are the closest in margin and growth, but check that they fit.",
         ))
-    if cut_off:
-        notes.append(("caption", f"Only the first {assumptions.MAX_TYPED_PEERS} peers are used."))
     if not tickers:
         if not any(kind == "warning" for kind, _ in notes):
             notes.append((
                 "caption",
-                "No suitable peers were found in Yahoo's industry list for this company. "
-                "Type at least 2 peer tickers under Peers, beside the sliders, to compare with peers.",
+                "No peers to compare with yet. Type at least 2 peer tickers in the box above to compare with peers."
+                if is_base_case(company) or suggested
+                else "No suitable peers were found in Yahoo's industry list for this company. "
+                "Type at least 2 peer tickers in the box above to compare with peers.",
             ))
-        return None, notes
+        return None, notes, suggested
     try:
         figures = load_peer_multiples(tuple(tickers))
     except ValueError as error:
         notes.append(("warning", str(error)))
-        return None, notes
+        return None, notes, suggested
     unknown = [
         ticker
         for ticker, sales, ebitda, pe, ps, forward_pe in zip(
@@ -2921,11 +2931,69 @@ def draw_peer_box(company, tools):
             "caption",
             f"Yahoo Finance has no multiples for {', '.join(unknown)}. Check the ticker.",
         ))
-    return figures, notes
+    return figures, notes, suggested
+
+
+def tidy_peer_box(key, own_ticker):
+    """Run when the reader changes the peer box: write what they typed in capitals, without repeats or the company's own
+    ticker. It runs before the page is drawn again, which is the one moment a box's value may be set.
+    """
+    st.session_state[key] = parse_peer_tickers(" ".join(st.session_state[key]), own_ticker, assumptions.MAX_TYPED_PEERS)[0]
+
+
+def reset_peer_box(key, suggested):
+    """Run when the reader clicks "Back to suggested" (or, for Adobe, "Back to the Excel peers"): put the suggested
+    peers back in the box.
+    """
+    st.session_state[key] = list(suggested)
+
+
+def draw_peer_box(company, suggested):
+    """Draw the bordered peer box at the top of the peers tab: the question "Who is X compared with?", one removable tag
+    per peer (type any ticker and press Enter to add one, up to MAX_TYPED_PEERS), and a button that puts the suggested
+    peers back. The peers it holds were already read by choose_peers, before the valuation ran; this draws the box that
+    holds them, under the same key. Returns the box, so the peer table can be drawn inside it, just below.
+    """
+    key = PEERS_KEY_START + company["ticker"]
+    current = list(st.session_state.get(key, suggested))
+    options = list(dict.fromkeys([*suggested, *current]))          # the suggested peers and whatever the reader added
+    box = st.container(border=True, key=theme.PEER_BOX_KEY)
+    with box:
+        st.markdown(f"**Who is {plain_text_for_markdown(company['company_name'])} compared with?**")
+        st.caption(
+            f"Click × to drop a peer, or type any ticker and press Enter to add it (up to {assumptions.MAX_TYPED_PEERS}). "
+            "Every price below updates."
+        )
+        tags_column, button_column = st.columns([4, 1], vertical_alignment="bottom")
+        with tags_column:
+            box_options = dict(
+                options=options,
+                key=key,
+                max_selections=assumptions.MAX_TYPED_PEERS,
+                accept_new_options=True,
+                wrap=True,                                # on a phone the tags go onto a second row, not out of sight
+                placeholder="Type a ticker, for example MSFT, and press Enter",
+                on_change=tidy_peer_box,
+                args=(key, company["ticker"]),
+                label_visibility="collapsed",
+            )
+            if key not in st.session_state:
+                box_options["default"] = list(suggested)     # only the first time: after that the box keeps its own value
+            st.multiselect("Peer tickers", **box_options)
+        button_column.button(
+            "Back to the Excel peers" if is_base_case(company) else "Back to suggested",
+            key=PEER_RESET_KEY,
+            on_click=reset_peer_box,
+            args=(key, suggested),
+            disabled=current == list(suggested),
+            width="stretch",
+        )
+    return box
 
 
 # The keys of the two search boxes at the top: a click on a match writes the chosen ticker into the first and clears the second.
 TICKER_BOX_KEY = "ticker_box"
+PEER_RESET_KEY = "peer_reset"      # the "Back to suggested" button in the peer box
 NAME_SEARCH_KEY = "name_search"
 
 
@@ -3442,7 +3510,7 @@ COMPARE_METHODS = [
 
 
 def suggested_peer_figures(company):
-    """Get the multiples of the peers Yahoo suggests for a company, the way the Peers box would fill itself in,
+    """Get the multiples of the peers Yahoo suggests for a company, the way the peer box would fill itself in,
     without drawing a box. Returns None when there are no suitable peers or Yahoo could not be reached.
     """
     market_value = round(company["share_price"] * company["shares"])
@@ -3594,7 +3662,7 @@ PAGE_TABS = list(TAB_LABELS.values())
 
 def draw_page():
     """Draw the whole page: the search bar at the top, the answer-first header, the strip of sliders with its buttons
-    (WACC and rates, Scenarios, and for companies other than Adobe, Peers and One-off items), then the header's
+    (WACC and rates, Scenarios, and for companies other than Adobe, One-off items), then the header's
     notes and the "About" card, then five tabs: Overview (the football field, the overview numbers, the history, news and management), DCF
     (the DCF, what the market implies, scenarios, assumptions, the WACC build, the charts behind the number), Multiples,
     Sensitivity (both heatmaps) and Explanations (the glossary), and the footer. If the company cannot be found, draw
@@ -3611,13 +3679,12 @@ def draw_page():
     with st.spinner(f"Loading {ticker}…"):            # shown while the company, and its suggested peers, are fetched
         try:
             company, source_used = load_company(ticker)
-            if is_base_case(company):
-                peers, peer_notes = {key: company[key] for key in PEER_KEYS}, []      # Adobe's own peers
-                peers["peer_operating_margin"] = load_adobe_peer_margins(peers["peer_tickers"])
-            else:
-                peers, peer_notes = draw_peer_box(company, tools)
-                if peers is not None:
-                    company = dict(company, **peers)
+            # The peer box itself is drawn later, at the top of the peers tab; its peers are needed now, for the prices.
+            peers, peer_notes, suggested_peers = choose_peers(company)
+            company = {name: value for name, value in company.items() if name not in PEER_KEYS}
+            if peers is not None:
+                company = dict(company, **peers)
+            if not is_base_case(company):
                 adjustment = draw_adjustment_box(company, tools)
                 company = apply_adjustment(company, adjustment)
             company = apply_live_risk_free(company, live_risk_free)
@@ -3701,7 +3768,7 @@ def draw_page():
         draw_charts(dcf, year_labels, terminal_growth_rate, dcf_inputs["operating_margins"], history)
     with multiples_tab:
         draw_multiples(
-            multiples, peers, peer_notes, peers_are_suggested=not is_base_case(company),
+            company, suggested_peers, multiples, peers, peer_notes,
             own_label=f"{company['ticker']} (this company)", overview=overview,
             company_name=company["company_name"],
         )
