@@ -80,6 +80,10 @@ PEER_TABLE_KEY = "table_peers"
 # The bordered peer box at the top of the peers tab (app.py's draw_peer_box): its tags are outlined in brass, not filled,
 # so six of them in a row stay calm.
 PEER_BOX_KEY = "peer_box"
+# The rows of the "Does it hold up?" tab (app.py's draw_checks) are keyed "check_green_...", "check_yellow_..." and
+# "check_none_...", so each row gets a thin line down its left side in its colour: sage for a check that passes, brass
+# (the page's warning colour) for one worth a second look, taupe for one that could not be run.
+CHECK_KEY_PREFIX = "check_"
 
 CARD_CSS = f"""
 <style>
@@ -231,6 +235,12 @@ CARD_CSS = f"""
 .st-key-source_note [data-testid="stAlertContentWarning"] p::before {{ background: {ACCENT}; }}
 .st-key-source_note [data-testid="stCaptionContainer"] p::before {{ background: {UP}; }}
 .st-key-source_note [data-testid="stCaptionContainer"] {{ color: {SAND}; margin-bottom: 0; }}   /* Streamlit pulls the next element up under a caption (-1rem); here that would slide the next note over this line */
+
+/* "Does it hold up?": one row per check, with a thin coloured line down its left side. The words say it all ("Passes",
+   "Worth a second look", "Not checked"); the line only adds to them. */
+[class*="st-key-check_"] {{ border-left: 2px solid {GREY}; padding: 0.25rem 0 0.25rem 1rem; gap: 0.25rem; margin-bottom: 1rem; }}
+[class*="st-key-check_green_"] {{ border-left-color: {UP}; }}
+[class*="st-key-check_yellow_"] {{ border-left-color: {ACCENT}; }}
 
 /* The card that helps when a company cannot be found: a title and a short list of things to check. */
 .vl-hints {{

@@ -2576,3 +2576,13 @@ def test_checks_read_the_last_year_of_a_ten_year_forecast():
     assert checks["reinvestment"]["reinvestment_rate"] == close(0.125)
     assert checks["reinvestment"]["return_on_new_capital"] == close(0.20)
     assert checks["reinvestment"]["status"] == "green"
+
+
+def test_terminal_value_check_also_turns_yellow_when_wacc_is_too_close_to_growth():
+    # Adobe: WACC 10.93% is 8.43 points above 2.5%, so a 4-point floor is fine; a 9-point floor is not.
+    fine = v.sanity_checks(run_base_case(), OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE,
+                           None, None, LONG_RUN_GROWTH, 0.75, 0.02, wacc_gap_floor=0.04)["terminal_value_share"]
+    assert fine["status"] == "green" and fine["wacc_gap"] == close(0.1092663186975655 - 0.025)
+    tight = v.sanity_checks(run_base_case(), OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE,
+                            None, None, LONG_RUN_GROWTH, 0.75, 0.02, wacc_gap_floor=0.09)["terminal_value_share"]
+    assert tight["status"] == "yellow" and tight["wacc_gap_too_small"] and not tight["share_too_high"]

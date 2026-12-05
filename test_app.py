@@ -633,12 +633,14 @@ def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_cau
 
 
 def test_a_low_wacc_company_gets_the_cautions_on_the_page(monkeypatch):
+    # The cautions moved from under the charts into the "Does it hold up?" tab (4 Dec 2026), as its fifth row.
     low_beta = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-0.3))      # WACC about 4%
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert_footer_and_no_crash(page)
-    warnings = texts(page.warning)
-    assert any("only" in warning and "points above terminal growth" in warning for warning in warnings)
-    assert any("comes from after year 5" in warning for warning in warnings)
+    lines = texts(tab_named(page, "Checks").markdown)
+    assert "**Worth a second look: How much rests on the far future**" in lines
+    assert any("only" in line and "points above terminal growth" in line for line in lines)
+    assert any("comes from after year 5" in line for line in lines)
 
 
 # ---------------------------------------------------------------------------
@@ -3415,15 +3417,15 @@ def tab_named(page, label):
     return tab
 
 
-def test_the_page_has_six_tabs_in_this_order(monkeypatch):
+def test_the_page_has_seven_tabs_in_this_order(monkeypatch):
     page = run_page(monkeypatch)
     assert_footer_and_no_crash(page)
     assert [tab.label for tab in page.tabs] == [
         "Where does the price sit?", "What is it worth?", "What do peers say?", "How sure are we?",
-        "How does it compare?", "What do the terms mean?",
+        "Does it hold up?", "How does it compare?", "What do the terms mean?",
     ]
     assert app.PAGE_TABS == [tab.label for tab in page.tabs]
-    assert list(app.TAB_LABELS) == ["Overview", "DCF", "Multiples", "Sensitivity", "Compare", "Explanations"]
+    assert list(app.TAB_LABELS) == ["Overview", "DCF", "Multiples", "Sensitivity", "Checks", "Compare", "Explanations"]
 
 
 def test_each_section_is_in_its_own_tab(monkeypatch):
@@ -3439,6 +3441,7 @@ def test_each_section_is_in_its_own_tab(monkeypatch):
     assert texts(tab_named(page, "Sensitivity").subheader) == [
         "Sensitivity: price at different WACC and terminal growth", "Sensitivity: price at different margins and growth",
     ]
+    assert texts(tab_named(page, "Checks").subheader) == ["Does it hold up?"]
     assert texts(tab_named(page, "Explanations").subheader) == ["Explanations"]
 
 
@@ -4986,3 +4989,69 @@ def test_an_industry_already_in_the_figures_is_used_without_asking_yahoo(monkeyp
     plan = app.fast_grower_plan(company)
     assert plan["industry_margin_cap"] == pytest.approx(0.3533)
     assert plan["target_margin"] == pytest.approx(0.3533)          # the live AMD page's 57.9% peer median, capped
+
+
+# ---------------------------------------------------------------------------
+# "Does it hold up?": five sanity checks on the DCF (4 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def test_adobes_checks_tab_shows_four_passes_and_growth_for_free(monkeypatch):
+    page = run_page(monkeypatch)
+    assert_footer_and_no_crash(page)
+    lines = texts(tab_named(page, "Checks").markdown)
+    assert "**4 of 5 checks pass.**" in lines
+    assert "**Passes: Exit multiple against peers**" in lines
+    assert "**Worth a second look: Is growth paid for?**" in lines
+    assert "**Passes: WACC against the industry**" in lines
+    assert "**Passes: Terminal growth against the economy**" in lines
+    assert "**Passes: How much rests on the far future**" in lines
+    assert any(line.startswith("The terminal value is 10.1x year 5 EBITDA, against 18.2x for peers") for line in lines)
+    assert any(line.startswith("Growth for free: in year 5") and "23%" in line for line in lines)
+    assert any("Infrastructure" in line and "1.6 points above" in line for line in lines)
+    assert any("2.0% real growth plus 2.0% inflation" in line for line in lines)
+    assert any("70% of the value comes from after year 5" in line for line in lines)
+    captions = texts(tab_named(page, "Checks").caption)
+    assert any("data as of January 2026" in caption for caption in captions)
+    assert any("16 Sep 2026" in caption for caption in captions)
+
+
+def test_the_terminal_value_caution_no_longer_sits_under_the_charts(monkeypatch):
+    low_beta = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-0.3))
+    page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
+    assert not any("points above terminal growth" in warning for warning in texts(tab_named(page, "DCF").warning))
+
+
+def adobe_checks(**changes):
+    """The checks valuation.sanity_checks gives for Adobe's base case, with any part replaced."""
+    import test_valuation as tv
+    checks = tv.run_base_checks()
+    checks["terminal_value_share"]["wacc_gap"] = 0.0843
+    for name, values in changes.items():
+        checks[name] = dict(checks[name], **values)
+    return checks
+
+
+def test_a_company_with_no_industry_figure_gets_a_grey_row_and_the_headline_says_so():
+    checks = adobe_checks(wacc_vs_industry={"status": "none", "industry": None, "gap": None})
+    rows = app.check_rows(checks, "Widgets", [])
+    assert rows[2]["status"] == "none"
+    assert rows[2]["sentence"] == "There is no industry figure for Widgets yet, so this check is left out."
+    assert app.checks_headline(rows) == "3 of 4 checks pass. 1 could not be run."
+
+
+def test_with_no_peers_the_exit_multiple_is_shown_but_not_judged():
+    checks = adobe_checks(exit_multiple={"status": "none", "peer_median": None, "share_of_peers": None})
+    [row] = [row for row in app.check_rows(checks, "Software - Infrastructure", []) if row["key"] == "exit"]
+    assert row["status"] == "none"
+    assert row["sentence"].startswith("The terminal value is 10.1x year 5 EBITDA, but there are too few peers")
+
+
+def test_a_company_that_reinvests_shows_the_return_its_new_money_must_earn():
+    checks = adobe_checks(reinvestment={"status": "green", "reinvestment_rate": 0.25, "return_on_new_capital": 0.10})
+    [row] = [row for row in app.check_rows(checks, "Software - Infrastructure", []) if row["key"] == "reinvestment"]
+    assert "puts back 25% of its profit" in row["sentence"] and "must earn 10.0%" in row["sentence"]
+
+
+def test_the_industry_cost_of_capital_is_found_however_the_provider_writes_the_name():
+    assert app.industry_cost_of_capital(" software - application ") == pytest.approx(0.0934)
+    assert app.industry_cost_of_capital("Widgets") is None and app.industry_cost_of_capital(None) is None

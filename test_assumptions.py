@@ -276,3 +276,7 @@ def test_sanity_check_inputs_match_the_checks_sheet():
     assert a.FED_LONG_RUN_INFLATION == 0.02                                  # checks C23
     assert all(0 < rate < 0.2 for rate in a.INDUSTRY_COST_OF_CAPITAL.values())
     assert a.WACC_INDUSTRY_GAP_WARNING == 0.02                               # chosen with Haavard, 4 Dec 2026
+
+
+def test_adobes_industry_gets_the_software_cost_of_capital_from_the_checks_sheet():
+    assert a.INDUSTRY_COST_OF_CAPITAL[a.ADOBE_INDUSTRY] == 0.0934                  # checks C19
