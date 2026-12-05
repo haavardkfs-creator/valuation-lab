@@ -835,3 +835,6 @@ forecast year, so they work for five-year and ten-year forecasts alike.
    (`TERMINAL_VALUE_SHARE_WARNING`), the same limit as the existing caution.
 
 Adobe's base case: four green, one yellow (growth for free).
+
+On the page these are the "Does it hold up?" tab. Row five also turns yellow when the WACC is less than 4 points above
+terminal growth (`WACC_GAP_WARNING`, valuation C32), so both terminal value cautions live in one place.

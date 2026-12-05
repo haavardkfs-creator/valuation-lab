@@ -481,6 +481,14 @@
   removed the empty "Ark1" sheet. `valuation.sanity_checks` and four small helpers match the sheet; the Damodaran and
   Fed figures and the 2-point WACC band are in `assumptions.py`. Adobe: four green, one yellow (growth for free).
   Nothing on the page yet. Next: step 2, the "Does it hold up?" tab, with the terminal value caution moved into it.
+- Done: "Does it hold up?" checks, step 2 of 2 (5 Dec 2026). A seventh tab, "Does it hold up?", after "How sure are we?":
+  a headline ("4 of 5 checks pass."), then one row per check with its verdict in words (Passes / Worth a second look /
+  Not checked), one sentence with the numbers, a ? and the source with its date. A thin line down each row's left side
+  is sage, brass or taupe (`theme.CHECK_KEY_PREFIX`). The two terminal value cautions moved here from under the charts:
+  row five turns yellow above 75% or with WACC less than 4 points above terminal growth. The industry comes from the
+  company's figures or its Yahoo profile (already loaded for the About box); Adobe always uses `ADOBE_INDUSTRY`, the
+  software row the Excel model uses. A company whose industry has no figure gets a grey row and "3 of 4 checks pass.
+  1 could not be run."
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
@@ -488,6 +496,8 @@
     11,219). Reinvesting enough for new money to earn the WACC (22.9% of NOPAT) would take the price to roughly $244
     (a hand estimate, not built). Whether to change the terminal year is a separate decision for Haavard.
   - Industry beta (step 2 of the credibility plan) comes after the checks tab is live.
+  - Only four Yahoo industries have a Damodaran cost of capital so far (two software, semiconductors, computer
+    hardware). Others show a grey row until more are added from his table.
   - Damodaran's software margins (Software (System & Application), Software (Internet), Software (Entertainment)) could
     not be read word for word from his page on 4 Dec 2026, so `INDUSTRY_MARGIN_CAPS` has only semiconductors and computer
     hardware. Opening his margin.xls would let them be added.

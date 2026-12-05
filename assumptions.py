@@ -215,6 +215,10 @@ INDUSTRY_COST_OF_CAPITAL = {
     "Computer Hardware": 0.0971,
 }
 
+# Adobe's industry as Yahoo Finance names it. The Excel model compares Adobe with Damodaran's software row (checks C19),
+# so Adobe's page uses this even when Yahoo's profile cannot be reached.
+ADOBE_INDUSTRY = "Software - Infrastructure"
+
 # How far our WACC may sit from the industry's, either way, before the check turns yellow. Damodaran's figure is an
 # average of hundreds of firms, so a band of 2 percentage points flags real outliers rather than noise.
 WACC_INDUSTRY_GAP_WARNING = 0.02

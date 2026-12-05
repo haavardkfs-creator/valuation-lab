@@ -282,9 +282,12 @@ def sanity_checks(
     long_run_growth,
     tv_share_limit,
     wacc_gap_limit,
+    wacc_gap_floor=None,
 ):
     """Run the five "Does it hold up?" checks on a finished DCF and mark each one "green" or "yellow" ("none" when
     the comparison figure is missing). It reads the last forecast year, whether the forecast has five years or ten.
+    Give wacc_gap_floor to make the terminal value check also turn yellow when WACC sits less than that above
+    terminal growth (the second reason a price can rest too much on the far future).
     """
     final_revenue = dcf["revenues"][-1]
     final_margin = operating_margins[-1]
@@ -308,10 +311,13 @@ def sanity_checks(
         wacc_status = "yellow" if abs(wacc_gap) > wacc_gap_limit else "green"
 
     share = terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
+    gap_to_growth = wacc_minus_terminal_growth(dcf["wacc"], terminal_growth_rate)
+    too_close = wacc_gap_floor is not None and gap_to_growth < wacc_gap_floor
 
     return {
         "exit_multiple": {
             "status": exit_status,
+            "years": len(dcf["free_cash_flows"]),
             "terminal_value": dcf["terminal_value"],
             "final_year_ebitda": final_ebitda,
             "implied_multiple": exit_multiple,
@@ -340,9 +346,12 @@ def sanity_checks(
             "room_left": long_run_growth - terminal_growth_rate,
         },
         "terminal_value_share": {
-            "status": "yellow" if share > tv_share_limit else "green",
+            "status": "yellow" if share > tv_share_limit or too_close else "green",
             "share": share,
             "limit": tv_share_limit,
+            "share_too_high": share > tv_share_limit,
+            "wacc_gap": gap_to_growth,
+            "wacc_gap_too_small": too_close,
         },
     }
 

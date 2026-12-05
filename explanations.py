@@ -144,6 +144,8 @@ LIMITS = {
     "growth_low": f"{min(assumptions.HEATMAP_TERMINAL_GROWTH_RATES):.1%}",
     "growth_high": f"{max(assumptions.HEATMAP_TERMINAL_GROWTH_RATES):.1%}",
     "wacc_points": f"{max(assumptions.FOOTBALL_FIELD_WACC_OFFSETS) * 100:g}",
+    "industry_band": f"{assumptions.WACC_INDUSTRY_GAP_WARNING * 100:g}",
+    "wacc_gap_points": f"{assumptions.WACC_GAP_WARNING * 100:g}",
 }
 
 # The help behind the ? where there is no glossary entry: its title (for the Explanations tab) and its text.
@@ -226,6 +228,37 @@ HELP_TEXTS = {
         "How much of the company's value comes from the terminal value, everything after the last forecast year, "
         "against the forecast years (five, or ten for a fast grower). Above {terminal_limit} the ring turns red: the price then rests mostly on the far future, so "
         "a small change in the WACC or terminal growth can move it a lot.",
+    ),
+    "check_exit_multiple": (
+        "Exit multiple check",
+        "The terminal value divided by the last forecast year's EBITDA: the EV/EBITDA multiple the DCF quietly "
+        "assumes the company is sold at when the forecast ends. If it is above what peers trade at today, the DCF is "
+        "more generous about a mature company than the market is about its peers now, so it turns yellow.",
+    ),
+    "check_reinvestment": (
+        "Is growth paid for?",
+        "A company can only grow by putting money back into the business. What it puts back is after-tax operating "
+        "profit (NOPAT) minus free cash flow. Growth divided by that share is the return each new dollar must earn. "
+        "If free cash flow is as big as NOPAT or bigger, nothing is put back, yet the model still grows the company "
+        "forever: growth for free, so it turns yellow.",
+    ),
+    "check_wacc_industry": (
+        "WACC against the industry",
+        "Our WACC set against the average cost of capital of the company's industry, from Damodaran's yearly data. "
+        "A WACC more than {industry_band} points away either way is worth a second look: it may come from a noisy "
+        "beta rather than from a real difference in risk.",
+    ),
+    "check_terminal_growth": (
+        "Terminal growth against the economy",
+        "Terminal growth is how fast the company grows forever after the forecast. The Federal Reserve's long-run "
+        "view of real growth plus inflation gives how fast the whole economy grows in dollars. A company cannot "
+        "outgrow the economy forever, so terminal growth above it turns yellow.",
+    ),
+    "check_terminal_value_share": (
+        "Terminal value share",
+        "How much of the value comes from after the last forecast year. Above {terminal_limit}, or with the WACC less "
+        "than {wacc_gap_points} points above terminal growth, the price rests mostly on the far future, and a small "
+        "change in the assumptions can move it a lot, so it turns yellow.",
     ),
     "heatmap_wacc": (
         "WACC and terminal growth heatmap",
