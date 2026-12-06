@@ -1783,6 +1783,174 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
     return cautions
 
 
+def industry_cost_of_capital(industry):
+    """Look up the industry's average cost of capital in INDUSTRY_COST_OF_CAPITAL, ignoring capitals and spaces at the
+    ends, the same way as the margin caps. Returns None for an unknown or missing industry.
+    """
+    if not industry:
+        return None
+    wanted = industry.strip().casefold()
+    for name, rate in assumptions.INDUSTRY_COST_OF_CAPITAL.items():
+        if name.casefold() == wanted:
+            return rate
+    return None
+
+
+def company_industry(company):
+    """Find the company's industry: from its figures when they carry it, Adobe's from the Excel model, otherwise from its
+    profile, which the "About" box has already fetched (so it costs no extra request). None when none has it.
+    """
+    if company.get("industry"):
+        return company["industry"]
+    if is_base_case(company):
+        return assumptions.ADOBE_INDUSTRY
+    try:
+        return load_company_profile(company["ticker"])["industry"]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked"}
+DAMODARAN_WACC_SOURCE = "Damodaran, Cost of Equity and Capital (US), data as of January 2026"
+FED_SOURCE = "Federal Reserve, Summary of Economic Projections, 16 Sep 2026, longer-run medians"
+
+
+def check_rows(checks, industry, terminal_cautions):
+    """Turn the five checks from valuation.sanity_checks into rows the tab shows: each with its status ("green",
+    "yellow" or "none"), a title, one plain sentence with the numbers, the key of its ? text and where the outside
+    figure comes from. `terminal_cautions` are the sentences terminal_value_cautions gives, used when row five is yellow.
+    """
+    exit_check = checks["exit_multiple"]
+    years = exit_check["years"]
+    if exit_check["implied_multiple"] is None:
+        exit_sentence = f"Year {years} EBITDA is zero or negative, so there is no exit multiple to compare."
+    elif exit_check["peer_median"] is None:
+        exit_sentence = (
+            f"The terminal value is {exit_check['implied_multiple']:.1f}x year {years} EBITDA, but there are too few peers "
+            "with an EV/EBITDA to compare it with."
+        )
+    else:
+        exit_sentence = (
+            f"The terminal value is {exit_check['implied_multiple']:.1f}x year {years} EBITDA, against "
+            f"{exit_check['peer_median']:.1f}x for peers today ({exit_check['share_of_peers']:.0%} of it)."
+        )
+        if exit_check["status"] == "yellow":
+            exit_sentence += " The DCF values the company more richly in the future than peers are valued now."
+
+    reinvest = checks["reinvestment"]
+    money = rf"free cash flow \${reinvest['free_cash_flow']:,.0f}m against after-tax operating profit \${reinvest['nopat']:,.0f}m"
+    if reinvest["status"] == "yellow":
+        reinvest_sentence = (
+            f"Growth for free: in year {years} the company puts nothing back into the business ({money}), yet the model "
+            f"grows it {percent(checks['terminal_growth']['terminal_growth'])} a year forever. If new money earned only the "
+            f"WACC, it would need to put back {reinvest['rate_needed_at_wacc']:.0%} of its profit."
+        )
+    else:
+        reinvest_sentence = (
+            f"In year {years} the company puts back {reinvest['reinvestment_rate']:.0%} of its profit ({money}), so each new "
+            f"dollar must earn {percent(reinvest['return_on_new_capital'])}, against a WACC of "
+            f"{precise_percent(checks['wacc_vs_industry']['wacc'])}."
+        )
+
+    wacc_check = checks["wacc_vs_industry"]
+    if wacc_check["industry"] is None:
+        name = plain_text_for_markdown(industry) if industry else "this company's industry"
+        wacc_sentence = f"There is no industry figure for {name} yet, so this check is left out."
+    else:
+        direction = "above" if wacc_check["gap"] >= 0 else "below"
+        wacc_sentence = (
+            f"Our WACC of {precise_percent(wacc_check['wacc'])} is {abs(wacc_check['gap']) * 100:.1f} points {direction} the "
+            f"industry's {precise_percent(wacc_check['industry'])} ({plain_text_for_markdown(industry)})."
+        )
+
+    growth = checks["terminal_growth"]
+    growth_sentence = (
+        f"Terminal growth of {percent(growth['terminal_growth'])} against about {percent(growth['economy'])} a year for the "
+        f"whole economy in dollars ({percent(assumptions.FED_LONG_RUN_REAL_GDP_GROWTH)} real growth plus "
+        f"{percent(assumptions.FED_LONG_RUN_INFLATION)} inflation)."
+    )
+    if growth["status"] == "yellow":
+        growth_sentence += " No company can outgrow the economy forever."
+
+    share = checks["terminal_value_share"]
+    if share["status"] == "yellow":
+        share_sentence = " ".join(terminal_cautions)
+    else:
+        share_sentence = (
+            f"{share['share']:.0%} of the value comes from after year {years}, under the {share['limit']:.0%} limit, and "
+            f"the WACC is {share['wacc_gap'] * 100:.1f} points above terminal growth."
+        )
+
+    return [
+        {"key": "exit", "status": exit_check["status"], "title": "Exit multiple against peers",
+         "sentence": exit_sentence, "help": explanations.help_text("check_exit_multiple"),
+         "source": "Peers' EV/EBITDA from the peers tab."},
+        {"key": "reinvestment", "status": reinvest["status"], "title": "Is growth paid for?",
+         "sentence": reinvest_sentence, "help": explanations.help_text("check_reinvestment"),
+         "source": "From the model's own forecast."},
+        {"key": "wacc", "status": wacc_check["status"], "title": "WACC against the industry",
+         "sentence": wacc_sentence, "help": explanations.help_text("check_wacc_industry"),
+         "source": DAMODARAN_WACC_SOURCE + "."},
+        {"key": "growth", "status": growth["status"], "title": "Terminal growth against the economy",
+         "sentence": growth_sentence, "help": explanations.help_text("check_terminal_growth"),
+         "source": FED_SOURCE + "."},
+        {"key": "share", "status": share["status"], "title": "How much rests on the far future",
+         "sentence": share_sentence, "help": explanations.help_text("check_terminal_value_share"),
+         "source": "From the model's own DCF."},
+    ]
+
+
+def checks_headline(rows):
+    """Say in one sentence how many checks pass, out of those that could be run."""
+    ran = [row for row in rows if row["status"] != "none"]
+    passed = sum(row["status"] == "green" for row in ran)
+    headline = f"{passed} of {len(ran)} checks pass."
+    left_out = len(rows) - len(ran)
+    if left_out:
+        headline += f" {left_out} could not be run."
+    return headline
+
+
+def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
+    """Run the "Does it hold up?" checks for the DCF the page shows, with the peers' EV/EBITDA median, the company's
+    industry and the Fed's long-run growth. Returns the checks and the industry they used.
+    """
+    industry = company_industry(company)
+    checks = valuation.sanity_checks(
+        dcf,
+        dcf_inputs["operating_margins"],
+        dcf_inputs["tax_rate"],
+        dcf_inputs["da_pcts"],
+        terminal_growth_rate,
+        None if multiples is None else multiples["median_ev_ebitda"],
+        industry_cost_of_capital(industry),
+        valuation.long_run_nominal_growth(assumptions.FED_LONG_RUN_REAL_GDP_GROWTH, assumptions.FED_LONG_RUN_INFLATION),
+        assumptions.TERMINAL_VALUE_SHARE_WARNING,
+        assumptions.WACC_INDUSTRY_GAP_WARNING,
+        wacc_gap_floor=assumptions.WACC_GAP_WARNING,
+    )
+    return checks, industry
+
+
+def draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
+    """Draw the "Does it hold up?" tab: a headline saying how many checks pass, then one row per check with its
+    verdict in words, one sentence with the numbers, a ? with the idea and where the outside figure comes from.
+    """
+    checks, industry = run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate)
+    rows = check_rows(checks, industry, terminal_value_cautions(dcf, terminal_growth_rate))
+    st.subheader("Does it hold up?")
+    st.markdown(f"**{checks_headline(rows)}**")
+    st.caption(
+        "Five tests of whether the DCF's assumptions fit together and with the world outside it. A check worth a second "
+        "look does not make the price wrong; it says which assumption to question first."
+    )
+    for row in rows:
+        with st.container(key=f"{theme.CHECK_KEY_PREFIX}{row['status']}_{row['key']}"):
+            st.markdown(f"**{CHECK_STATUS_WORDS[row['status']]}: {row['title']}**", help=row["help"])
+            st.markdown(row["sentence"])
+            st.caption(row["source"])
+
+
 def football_field_headline(company_name, above, total):
     """Say in one sentence what the football field shows: how many valuation methods have a middle value above
     today's market price. None when there are no methods to count.
@@ -2106,11 +2274,11 @@ def terminal_value_donut(dcf):
     return figure
 
 
-def draw_charts(dcf, year_labels, terminal_growth_rate, operating_margins, history):
+def draw_charts(dcf, year_labels, operating_margins, history):
     """Draw the charts behind the headline price, each under a sentence that says what it shows: how the DCF value
     is built (a waterfall from the forecast years and the terminal value to the equity value), how free cash
-    flow is forecast to move from the reported years, and how much of the value is the terminal value, with a
-    caution when the price rests mostly on the far future.
+    flow is forecast to move from the reported years, and how much of the value is the terminal value. The cautions
+    for a price that rests mostly on the far future are in the "Does it hold up?" tab.
     """
     st.subheader("Behind the number")
     st.markdown(f"**{dollar_text_for_markdown(waterfall_headline(dcf))}**", help=explanations.help_text("waterfall"))
@@ -2142,8 +2310,6 @@ def draw_charts(dcf, year_labels, terminal_growth_rate, operating_margins, histo
         f"{valuation.terminal_value_share(dcf['pv_of_terminal_value'], dcf['enterprise_value']):.0%} "
         "of the enterprise value."
     )
-    for caution in terminal_value_cautions(dcf, terminal_growth_rate):
-        st.warning(caution)
 
 
 def draw_sensitivity_numbers(prices_frame, share_price, base_cell):
@@ -3779,6 +3945,7 @@ TAB_LABELS = {
     "DCF": "What is it worth?",
     "Multiples": "What do peers say?",
     "Sensitivity": "How sure are we?",
+    "Checks": "Does it hold up?",
     "Compare": "How does it compare?",
     "Explanations": "What do the terms mean?",
 }
@@ -3788,9 +3955,9 @@ PAGE_TABS = list(TAB_LABELS.values())
 def draw_page():
     """Draw the whole page: the search bar at the top, the answer-first header, the strip of sliders with its buttons
     (WACC and rates, Scenarios, and for companies other than Adobe, One-off items), then the header's
-    notes and the "About" card, then five tabs: Overview (the football field, the overview numbers, the history, news and management), DCF
+    notes and the "About" card, then seven tabs: Overview (the football field, the overview numbers, the history, news and management), DCF
     (the DCF, what the market implies, scenarios, assumptions, the WACC build, the charts behind the number), Multiples,
-    Sensitivity (both heatmaps) and Explanations (the glossary), and the footer. If the company cannot be found, draw
+    Sensitivity (both heatmaps), Checks ("Does it hold up?"), Compare and Explanations (the glossary), and the footer. If the company cannot be found, draw
     the reason instead. If it was found but a DCF cannot be built (it lost money), draw the header, the reason and
     only the Overview and Explanations tabs.
     """
@@ -3874,7 +4041,7 @@ def draw_page():
             draw_explanations_tab()
         draw_footer()
         return
-    overview_tab, dcf_tab, multiples_tab, sensitivity_tab, compare_tab, explanations_tab = st.tabs(PAGE_TABS)
+    overview_tab, dcf_tab, multiples_tab, sensitivity_tab, checks_tab, compare_tab, explanations_tab = st.tabs(PAGE_TABS)
     with overview_tab:
         draw_football_field(company, dcf, multiples, dcf_inputs, base_wacc, prices, analysts)
         draw_analyst_view(company, analysts, dcf["implied_share_price"])
@@ -3891,7 +4058,7 @@ def draw_page():
             growth_shift, margin_shift,
         )
         draw_wacc_build(company, dcf_inputs, source_used, dcf, wacc_override is not None)
-        draw_charts(dcf, year_labels, terminal_growth_rate, dcf_inputs["operating_margins"], history)
+        draw_charts(dcf, year_labels, dcf_inputs["operating_margins"], history)
     with multiples_tab:
         draw_multiples(
             company, suggested_peers, multiples, peers, peer_notes,
@@ -3902,6 +4069,8 @@ def draw_page():
     with sensitivity_tab:
         draw_heatmap(company, dcf_inputs, base_wacc)
         draw_margin_growth_table(company, dcf_inputs, dcf, terminal_growth_rate, wacc_override)
+    with checks_tab:
+        draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate)
     with compare_tab:
         draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free)
     with explanations_tab:
