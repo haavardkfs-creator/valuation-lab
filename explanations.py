@@ -200,8 +200,9 @@ HELP_TEXTS = {
     ),
     "sparkline": (
         "Share price chart",
-        "The share price over the last 12 months (daily closing prices, in US dollars). Hover to see the date and "
-        "the price.",
+        "The share price over the period you pick, up to five years (daily closing prices, in US dollars). The dashed "
+        "line is the model's DCF value per share and the dotted one the analysts' mean price target, when Yahoo has one, "
+        "so you can see how far the price sits from each. Hover to see the date and the price.",
     ),
     "football_field": (
         "Football field",
