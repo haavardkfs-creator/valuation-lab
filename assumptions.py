@@ -248,6 +248,12 @@ INDUSTRY_UNLEVERED_BETA = {
 # average of hundreds of firms, so a band of 2 percentage points flags real outliers rather than noise.
 WACC_INDUSTRY_GAP_WARNING = 0.02
 
+# The "Does it hold up?" backstop (see docs/model.md, "When the model can't value a company"): a DCF price below zero, or
+# more than this many times today's market price, gets a red "this model can't value this company" row instead of
+# being taken at face value. Micron's boom year once gave $447,722 against $673 (665 times). Haavard's pick on a
+# decision card, 7 Dec 2026: judge the answer, not one input, so an absurd result is caught whatever caused it.
+CANNOT_VALUE_PRICE_MULTIPLE = 10
+
 # The economy's long-run growth: the Federal Reserve's Summary of Economic Projections, 16 Sep 2026, Table 1,
 # "Longer run" medians (federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm). Real GDP growth 2.0% and PCE
 # inflation 2.0% (Excel: checks C22 and C23), about 4.04% a year in dollars. Terminal growth above that would mean the

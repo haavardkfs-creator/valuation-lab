@@ -410,7 +410,8 @@ def apply_adjustment_to_ttm(ttm, amount):
 
 def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, profile_lookup=None):
     """Run the "Does it hold up?" checks for the DCF the page shows, with the peers' EV/EBITDA median, the company's
-    industry and the Fed's long-run growth. Returns the checks and the industry they used.
+    industry and the Fed's long-run growth, plus the backstop that says when the DCF price is too far off to use
+    ("cannot_value"). Returns the checks and the industry they used.
     """
     industry = company_industry(company, profile_lookup)
     checks = valuation.sanity_checks(
@@ -425,6 +426,9 @@ def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, profil
         assumptions.TERMINAL_VALUE_SHARE_WARNING,
         assumptions.WACC_INDUSTRY_GAP_WARNING,
         wacc_gap_floor=assumptions.WACC_GAP_WARNING,
+    )
+    checks["cannot_value"] = valuation.model_cannot_value(
+        dcf["implied_share_price"], company["share_price"], assumptions.CANNOT_VALUE_PRICE_MULTIPLE,
     )
     return checks, industry
 
