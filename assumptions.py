@@ -56,6 +56,19 @@ INDUSTRY_MARGIN_CAPS = {
     "Computer Hardware": 0.2248,
 }
 
+# Cyclical (boom-and-bust) companies (see docs/model.md, "Cyclical companies"). In these industries one year's profit
+# can be far from normal, so a company here that would be a fast grower is not projected forward from its boom year:
+# its growth starts no higher than CYCLICAL_GROWTH_CEILING, fades over the usual STARTING_POINT_YEARS, and its operating
+# margin moves (up or down) to its industry's margin in INDUSTRY_MARGIN_CAPS by YEARS_TO_TARGET_MARGIN. Option B,
+# picked by Haavard on 7 Dec 2026 after Micron's DCF came out at $447,722 (Excel: starting point rows 104-120).
+# Keyed by Yahoo Finance's industry name. Source for semiconductors: Aizcorbe, Oliner and Sichel, "Shifting Trends in
+# Semiconductor Prices and the Pace of Technological Progress", Federal Reserve FEDS 2006-44 (Sept 2006), which finds
+# "boom-bust cycles in the DRAM market" and two "cyclical declines" in Intel's markup over twenty years. Other cyclical
+# industries (steel, mining, paper, chemicals: Koller, Goedhart and Wessels, McKinsey "How to value cyclical
+# companies", Oct 2025) wait until each has a Damodaran margin read from his page.
+CYCLICAL_INDUSTRIES = ("Semiconductors",)
+CYCLICAL_GROWTH_CEILING = FAST_GROWER_THRESHOLD     # Excel: starting point C112 (=C92)
+
 # The fewest peers a multiple needs before the page uses it. Peers with a missing or meaningless
 # multiple (no P/E, or a negative EBITDA) are left out of that one multiple, and with fewer than
 # this many left, the middle of what remains is not a real peer median. Chosen with Haavard on

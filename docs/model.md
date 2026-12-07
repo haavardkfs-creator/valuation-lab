@@ -562,6 +562,29 @@ Adobe that grew faster than the threshold last year:
 - AMD test case: growth 34.34%, 31.15%, 27.97% … 2.50% (row 101); margin 10.66%, 13.53%, 16.40%, 19.27%, 22.13%,
   then 25.00% from year 5 (row 102, with a typed peer median of 25%).
 
+### Cyclical companies: no boom year projected forward
+
+(workbook: `starting point` rows 104-120, Micron FY2026.) Micron's revenue rose 256% to $133,188m in the year to
+3 Sep 2026, with a 74.6% operating margin (10-K, accession 0000723125-26-000023), at the top of a memory-chip boom. Its
+margins over FY2017-26 were 28.9, 49.3, 31.5, 14.0, 22.7, 31.5, -37.0, 5.2, 26.1 and 74.6%. The fast-grower path faded
+256% growth to 2.5% over ten years (about $161 trillion of revenue in year 10) and "raise only" kept the 74.6% margin,
+so the DCF said $447,722 a share. In a boom-and-bust industry one year's figures are not normal. So for a company
+except Adobe whose Yahoo industry is in `CYCLICAL_INDUSTRIES` and that would otherwise be a fast grower (Haavard's
+option B, 7 Dec 2026):
+
+- Cyclical = Yahoo industry in the list (C110, C111). Today only "Semiconductors". Source: Aizcorbe, Oliner and
+  Sichel, Federal Reserve FEDS 2006-44 (Sept 2006): "boom-bust cycles in the DRAM market", and two "cyclical declines"
+  in Intel's markup over twenty years.
+- Starting growth = MIN(last year's growth, 15%) (C112 = C92, C113; `CYCLICAL_GROWTH_CEILING`). It fades to terminal
+  growth over the usual 5 years (C114), not 10.
+- Target margin = the industry's Damodaran margin (C115 = C96, 35.33% for semiconductors), up or down. No "raise only".
+- Margin in year t = last year's margin + (target − last year's margin) ÷ 5 × t up to year 5, then the target
+  (row 120, `IF(year < C116, …, C115)`). This works in either direction. The old row-102 formula, `MIN(…, target)`,
+  only works for a rising margin: a falling one snapped to the target in year 1 and then kept falling below it.
+  `fade_margins` now uses the either-direction rule for fast growers too; AMD's row 102 is unchanged.
+- Micron test case: growth 15% start, then 12.5, 10.0, 7.5, 5.0, 2.5% (row 119); margin 74.59, then 66.74, 58.88,
+  51.03, 43.18, 35.33% (row 120). Year-5 revenue about $192,000m instead of $161 trillion by year 10.
+
 Fallback when there is no interest expense (workbook: `starting point` rows 34-37). Some
 companies, Apple for one, have no interest expense line that the data source can read, so the
 estimate above cannot be made. The fallback is a market-based estimate:

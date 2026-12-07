@@ -514,9 +514,19 @@
   the pull request that adds it.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
+- Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
+  (+256% revenue, 74.6% margin) went into the ten-year fast-grower path. `is_cyclical`, `cap_starting_growth` and a
+  `growth_ceiling` for `starting_point_assumptions` in `valuation.py`; `CYCLICAL_INDUSTRIES` ("Semiconductors", Federal
+  Reserve FEDS 2006-44) and `CYCLICAL_GROWTH_CEILING` (15%) in `assumptions.py`. `fade_margins` fixed: a falling margin
+  used to overshoot its target and go below zero. Excel steps for `starting point` rows 104-120 (Micron) sent to Haavard;
+  tests use the values those formulas give. Nothing on the page yet. Next: step 2, the page uses it (Micron about $545
+  with the industry beta); step 3, a red "this model can't value this company" row in "Does it hold up?".
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
+  - More cyclical industries (steel, mining, paper, chemicals: McKinsey, Oct 2025) once each has a Damodaran margin
+    read from his page. Multiples for cyclicals still apply peers' P/E to peak earnings (Micron's multiples value
+    $2,503): use mid-cycle profit, or flag it? Ask Haavard.
   - Adobe's base case grows 2.5% a year forever with no net reinvestment (year 5 free cash flow 12,166 is above NOPAT
     11,219). Reinvesting enough for new money to earn the WACC (22.9% of NOPAT) would take the price to roughly $244
     (a hand estimate, not built). Whether to change the terminal year is a separate decision for Haavard.

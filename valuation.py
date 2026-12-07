@@ -1526,17 +1526,34 @@ def target_margin(last_year_margin, peer_median_margin, industry_margin_cap):
 def fade_margins(last_year_margin, target, years_to_target, years):
     """Step the operating margin from last year's level to the target in equal steps, reaching it
     in year years_to_target and holding it there for the rest of the forecast (workbook: `starting
-    point` row 102). Returns a list with one margin per forecast year.
+    point` rows 102 and 120). The margin can climb (a fast grower) or fall (a cyclical company at a
+    peak) the same way. Returns a list with one margin per forecast year.
     """
     if years_to_target < 1:
         raise ValueError("The margin needs at least one year to reach its target.")
     step = (target - last_year_margin) / years_to_target
-    margins = []
-    margin = last_year_margin
-    for _ in range(years):
-        margin = min(margin + step, target)
-        margins.append(margin)
-    return margins
+    return [
+        last_year_margin + step * year if year < years_to_target else target
+        for year in range(1, years + 1)
+    ]
+
+
+def is_cyclical(industry, cyclical_industries):
+    """Say whether a company's industry is a boom-and-bust (cyclical) one, where one year's profit can be far from
+    normal: its Yahoo Finance industry name is in the list, ignoring capitals and spaces at the ends (workbook:
+    `starting point` C111). A missing industry is not cyclical.
+    """
+    if not industry:
+        return False
+    wanted = industry.strip().casefold()
+    return any(name.casefold() == wanted for name in cyclical_industries)
+
+
+def cap_starting_growth(last_year_growth, ceiling):
+    """Start a cyclical company's growth fade no higher than the ceiling, because one boom year's growth (Micron's
+    +256%) cannot be projected forward (workbook: `starting point` C113). Growth at or below it, or a fall, is kept.
+    """
+    return min(last_year_growth, ceiling)
 
 
 def tax_rate_used(last_year_tax_rate, normal_tax_rate):
@@ -1572,21 +1589,27 @@ def relevered_beta(unlevered_beta, tax_rate, debt_to_equity_ratio):
 
 def starting_point_assumptions(
     ratios, terminal_growth_rate, years, normal_tax_rate=None, margin_target=None, years_to_target=None,
+    growth_ceiling=None,
 ):
     """Turn last year's ratios into a starting forecast: growth fades to the terminal rate,
     capex fades down to the D&A level if it was above it, working capital fades to zero, and
     the operating margin, tax rate and D&A % stay at last year's level. If a normal tax rate is given and
     last year's rate was negative, the normal rate is used instead (see tax_rate_used). If a margin
-    target is given (a fast grower), the margin climbs to it by year years_to_target instead of staying flat.
+    target is given (a fast grower or a cyclical company), the margin moves to it by year years_to_target instead
+    of staying flat, up or down. If a growth ceiling is given (a cyclical company), growth fades from last year's
+    rate or the ceiling, whichever is lower (see cap_starting_growth).
 
     Returns the assumptions in the same shapes run_full_dcf takes, so they can be passed
     straight in. This is a starting point, not a forecast.
     """
+    starting_growth = ratios["revenue_growth"]
+    if growth_ceiling is not None:
+        starting_growth = cap_starting_growth(starting_growth, growth_ceiling)
     tax_rate = ratios["tax_rate"]
     if normal_tax_rate is not None:
         tax_rate = tax_rate_used(tax_rate, normal_tax_rate)
     return {
-        "growth_rates": fade_growth_rates(ratios["revenue_growth"], terminal_growth_rate, years),
+        "growth_rates": fade_growth_rates(starting_growth, terminal_growth_rate, years),
         "operating_margins": (
             [ratios["operating_margin"]] * years if margin_target is None
             else fade_margins(ratios["operating_margin"], margin_target, years_to_target, years)

@@ -795,6 +795,85 @@ def test_ten_forecast_years_run_through_the_whole_dcf():
     assert long_run["implied_share_price"] > short_run["implied_share_price"]
 
 
+# ---------------------------------------------------------------------------
+# Cyclical companies: no boom year projected forward (starting point sheet, rows 104-120, Micron FY2026)
+# ---------------------------------------------------------------------------
+
+MU_REVENUE = 133188                 # starting point C105: Micron 10-K, year ended 3 Sep 2026 (accn 0000723125-26-000023)
+MU_PRIOR_REVENUE = 37378            # C106: same 10-K, year before
+MU_EBIT = 99340                     # C107: operating income, same 10-K
+MU_GROWTH = 2.563272513243084       # C108: +256.3%
+MU_MARGIN = 0.7458629906598192      # C109: 74.6%
+CYCLICAL_GROWTH_CEILING = 0.15      # C112 (= C92)
+
+MU_GROWTH_FIVE_YEARS = [0.125, 0.10, 0.075, 0.05, 0.025]           # starting point D119:H119
+MU_MARGINS_FIVE_YEARS = [                                           # starting point D120:H120
+    0.6673503925278553, 0.5888377943958916, 0.5103251962639277, 0.4318125981319638, 0.3533,
+]
+
+
+def test_micron_growth_and_margin_match_the_sheet():
+    assert MU_REVENUE / MU_PRIOR_REVENUE - 1 == close(MU_GROWTH)
+    assert v.operating_margin(MU_EBIT, MU_REVENUE) == close(MU_MARGIN)
+
+
+def test_semiconductors_are_cyclical_whatever_the_capitals():
+    assert v.is_cyclical("Semiconductors", ["Semiconductors"]) is True                 # C111
+    assert v.is_cyclical("  semiconductors ", ["Semiconductors"]) is True
+    assert v.is_cyclical("Software - Infrastructure", ["Semiconductors"]) is False      # Adobe's industry
+    assert v.is_cyclical(None, ["Semiconductors"]) is False
+    assert v.is_cyclical("", ["Semiconductors"]) is False
+
+
+def test_cyclical_growth_starts_no_higher_than_the_ceiling():
+    assert v.cap_starting_growth(MU_GROWTH, CYCLICAL_GROWTH_CEILING) == close(0.15)    # C113
+    assert v.cap_starting_growth(0.08, CYCLICAL_GROWTH_CEILING) == close(0.08)          # below it: kept
+    assert v.cap_starting_growth(-0.20, CYCLICAL_GROWTH_CEILING) == close(-0.20)        # a fall: kept
+
+
+def test_micron_margin_falls_to_the_industry_margin_matching_row_120():
+    assert v.fade_margins(MU_MARGIN, SEMICONDUCTOR_MARGIN_CAP, 5, 5) == [close(x) for x in MU_MARGINS_FIVE_YEARS]
+
+
+def test_a_falling_margin_stops_at_its_target_and_never_goes_below_it():
+    # The old fade_margins snapped a falling margin to the target in year 1 and then kept falling below zero.
+    margins = v.fade_margins(MU_MARGIN, SEMICONDUCTOR_MARGIN_CAP, 5, 10)
+    assert margins[4:] == [close(SEMICONDUCTOR_MARGIN_CAP)] * 6
+    assert all(later < earlier for earlier, later in zip(margins[:5], margins[1:5]))
+    assert min(margins) == close(SEMICONDUCTOR_MARGIN_CAP)
+
+
+def test_micron_starting_point_with_the_ceiling_and_margin_target():
+    ratios = dict(STARTING_POINT_RATIOS, revenue_growth=MU_GROWTH, operating_margin=MU_MARGIN)
+    result = v.starting_point_assumptions(
+        ratios, TERMINAL_GROWTH_RATE, 5, margin_target=SEMICONDUCTOR_MARGIN_CAP, years_to_target=5,
+        growth_ceiling=CYCLICAL_GROWTH_CEILING,
+    )
+    assert result["growth_rates"] == [close(x) for x in MU_GROWTH_FIVE_YEARS]          # row 119
+    assert result["operating_margins"] == [close(x) for x in MU_MARGINS_FIVE_YEARS]    # row 120
+
+
+def test_no_growth_ceiling_keeps_last_years_growth():
+    ratios = dict(STARTING_POINT_RATIOS, revenue_growth=0.30)
+    result = v.starting_point_assumptions(ratios, TERMINAL_GROWTH_RATE, 5)
+    assert result["growth_rates"][0] == close(0.30 + (TERMINAL_GROWTH_RATE - 0.30) / 5)
+
+
+def test_micron_boom_year_is_no_longer_projected_forward():
+    # Known example: the fast-grower path turned $133bn of revenue into about $161 trillion by year 10.
+    ratios = dict(STARTING_POINT_RATIOS, revenue_growth=MU_GROWTH, operating_margin=MU_MARGIN)
+    boom = v.starting_point_assumptions(ratios, TERMINAL_GROWTH_RATE, 10, margin_target=MU_MARGIN, years_to_target=5)
+    cyclical = v.starting_point_assumptions(
+        ratios, TERMINAL_GROWTH_RATE, 5, margin_target=SEMICONDUCTOR_MARGIN_CAP, years_to_target=5,
+        growth_ceiling=CYCLICAL_GROWTH_CEILING,
+    )
+    boom_revenue = v.project_revenue(MU_REVENUE, boom["growth_rates"])[-1]
+    cyclical_revenue = v.project_revenue(MU_REVENUE, cyclical["growth_rates"])[-1]
+    assert boom_revenue == pytest.approx(161e6, rel=0.01)          # about $161 trillion, in $ millions
+    assert cyclical_revenue == pytest.approx(MU_REVENUE * 1.125 * 1.10 * 1.075 * 1.05 * 1.025)
+    assert cyclical_revenue < 2 * MU_REVENUE
+
+
 def test_starting_point_without_a_target_is_unchanged():
     # Adobe-style call with no margin target: the margin stays flat, exactly as before this change.
     result = v.starting_point_assumptions(STARTING_POINT_RATIOS, TERMINAL_GROWTH_RATE, 5)
