@@ -3482,7 +3482,8 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None):
     and the middle of the multiples prices), one plain sentence saying what the model assumes and gets (see price_story),
     and a small chart of the share price over the last year. When no DCF could be built (`dcf` is None)
     the badge says so, the cards that need it say "Not available" and there is no sentence. `prices` is the year of share
-    prices, or None, and then the chart is left out; nothing else depends on it.
+    prices, or None, and then the chart is left out. Returns the empty slot under the name where the page puts the key
+    numbers strip once the overview is ready.
     """
     upside = None if dcf is None else dcf["upside"]
     verdict = valuation.verdict(upside, assumptions.VERDICT_THRESHOLD)
@@ -3513,6 +3514,7 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None):
         company["company_name"], company["ticker"], verdict, hero_cards, verdict_basis_text(verdict),
         verdict_help=explanations.help_text("verdict"), side_cards=side_cards,
     ))
+    strip_slot = st.empty()                 # the key numbers strip goes here once the overview is ready (see key_numbers)
     if dcf is not None and dcf_inputs is not None:
         story = price_story(
             company["company_name"], valuation.average_rate(dcf_inputs["growth_rates"]),
@@ -3521,10 +3523,31 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None):
         )
         with st.container(key=STORY_KEY):
             st.markdown(dollar_text_for_markdown(story))
-    if prices is None:
-        return
-    st.caption("Share price, last 12 months", help=explanations.help_text("sparkline"))
-    st.plotly_chart(price_sparkline(prices), width="stretch", config=CHART_CONFIG)
+    if prices is not None:
+        st.caption("Share price, last 12 months", help=explanations.help_text("sparkline"))
+        st.plotly_chart(price_sparkline(prices), width="stretch", config=CHART_CONFIG)
+    return strip_slot
+
+
+def key_numbers(overview, prices):
+    """List the figures in the key numbers strip, as (label, text) pairs: the share price's range over the last year
+    (from the price chart's closes, left out without them), market value, enterprise value, EV/EBITDA and P/E (on the last
+    twelve months when the page has them, like the Overview), the operating margin and last year's revenue growth.
+    Every number is one the page already works out; the strip only puts them in one line."""
+    period = "TTM" if overview.get("ttm_period_end") else "FY"
+    items = []                              # today's price is already the card just above, so the strip starts with its range
+    if prices:
+        closes = [price["close"] for price in prices]
+        items.append(("52-week range", f"{dollars(min(closes))} – {dollars(max(closes))}"))
+    items += [
+        ("Market value", theme.money_short(overview["market_value"])),
+        ("Enterprise value", theme.money_short(overview["enterprise_value"])),
+        (f"EV/EBITDA ({period})", multiple_or_note(overview["ev_ebitda"])),
+        (f"P/E ({period})", multiple_or_note(overview["pe"])),
+        (f"Op. margin ({period})", percent_or_note(overview["operating_margin"])),
+        ("Revenue growth (FY)", percent_or_note(overview["revenue_growth"])),
+    ]
+    return items
 
 
 def draw_dcf_unavailable(ticker, error):
@@ -3792,7 +3815,7 @@ def draw_page():
     prices = price_history_or_none(company)
     analysts = analyst_view_or_none(company)
     with header_area:
-        draw_header(company, dcf, multiples, prices, dcf_inputs)
+        strip_slot = draw_header(company, dcf, multiples, prices, dcf_inputs)
         with st.container(key=SOURCE_NOTE_KEY):            # styled as small quiet notes under the header (see theme.py)
             draw_source_note(company, source_used)
         draw_company_profile(company)
@@ -3809,6 +3832,7 @@ def draw_page():
         except ValueError as error:
             history, history_error = None, str(error)
     overview = engine.overview_numbers(company, ttm, history, ttm_error, adjustment)
+    strip_slot.html(theme.key_numbers_html(key_numbers(overview, prices)))
     year_labels = forecast_year_labels(company, assumptions.STARTING_POINT_YEARS if dcf_inputs is None else len(dcf_inputs["growth_rates"]))
     if dcf_error is not None:
         # No DCF to draw, so only the tabs that do not need one: the overview (with the reason on top) and the glossary.
