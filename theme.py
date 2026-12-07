@@ -10,6 +10,8 @@ from that file and cannot import Python. test_theme.py checks that the two files
 
 import html
 
+import plotly.graph_objects as go
+
 # ---------------------------------------------------------------------------
 # The palette: cream on dark brown (the redesign of 23 Nov 2026, "Valuation Lab redesign" canvas in Claude
 # Design). The page is a warm near-black, the text is cream, and every colour always means something.
@@ -566,6 +568,11 @@ CHART_TEMPLATE = {
     },
 }
 
+# The same template, checked and built by Plotly once when the page starts. Passing the plain dictionary above made Plotly
+# check it again for every chart, which took about 60% of the time a slider move needed to redraw the page (measured
+# 7 Dec 2026: 0.9 of 1.4 seconds for the ten charts); the built one is about five times faster to apply.
+CHART_LAYOUT_TEMPLATE = go.layout.Template(CHART_TEMPLATE)
+
 
 def style_figure(figure, height):
     """Give a Plotly figure the page's look: transparent so the dark page shows through, the cream Inter text, quiet
@@ -573,7 +580,7 @@ def style_figure(figure, height):
     surface.
     """
     figure.update_layout(
-        template=CHART_TEMPLATE,
+        template=CHART_LAYOUT_TEMPLATE,
         height=height,
         margin={"l": 0, "r": 0, "t": 0, "b": 0},
         paper_bgcolor="rgba(0, 0, 0, 0)",
