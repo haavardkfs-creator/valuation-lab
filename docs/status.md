@@ -535,10 +535,14 @@
   against the 2 Nov 2026 price of $251.47) and three short steps. Typing a ticker, clicking a match or an example opens the
   company; a shared link skips the home screen, and the home screen's address stays bare. No glow (it stays the large
   number's alone). 5 new tests; the page tests start past the home screen.
-- Done (in the open pull request): the key numbers strip. One dense line under the company's name, like a terminal's
+- Done (merged, PR 106): the key numbers strip. One dense line under the company's name, like a terminal's
   quote line: the 52-week range (from the price chart's closes; left out without them), market value, enterprise value,
   EV/EBITDA, P/E and operating margin (marked TTM or FY, as in the Overview) and last year's revenue growth. No new maths:
   every figure is one the page already works out. On a phone it scrolls sideways. 3 new tests.
+- Done (in the open pull request): the share price chart. The header's chart now has 1M / 6M / 1Y / 5Y buttons (1Y first),
+  a dashed line at the DCF value per share and a dotted one at the analysts' mean price target when Yahoo has one, each
+  labelled. Picking a range redraws only the chart (`st.fragment`). One Yahoo request for five years (`data.PRICE_HISTORY_PERIOD`);
+  the page cuts the shorter ranges itself (`prices_since`), and the strip's 52-week range uses the last 52 weeks. 5 new tests.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year

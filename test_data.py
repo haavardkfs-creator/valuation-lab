@@ -2110,7 +2110,7 @@ class FakeHistoryTicker:
         pass
 
     def history(self, period):
-        assert period == "1y"
+        assert period == "5y"                # the chart's longest range (7 Dec 2026)
         return pd.DataFrame({"Close": list(self.closes.values())}, index=pd.to_datetime(list(self.closes)))
 
 

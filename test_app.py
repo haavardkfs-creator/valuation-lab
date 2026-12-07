@@ -5293,3 +5293,52 @@ def test_a_company_with_no_dcf_still_gets_its_key_numbers(monkeypatch):
     page = run_page(monkeypatch, ticker="loss", yahoo=fake_statements_ticker(income=loss))
     assert_footer_and_no_crash(page)
     assert "Market value" in strip_of(page)
+
+
+# ---------------------------------------------------------------------------
+# The share price chart: range buttons, the DCF line and the analysts' target (7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+FIVE_YEARS_OF_CLOSES = {"2021-12-06": 600.0, "2025-06-01": 400.0, "2026-06-15": 250.0, "2026-11-20": 210.0, "2026-12-04": 220.0}
+
+
+def test_the_price_ranges_cut_the_five_years_back_from_the_latest_close():
+    prices = [{"date": day, "close": close} for day, close in FIVE_YEARS_OF_CLOSES.items()]
+    assert [price["date"] for price in app.prices_since(prices, app.PRICE_RANGES["1M"])] == ["2026-11-20", "2026-12-04"]
+    assert [price["date"] for price in app.prices_since(prices, app.PRICE_RANGES["6M"])] == ["2026-06-15", "2026-11-20", "2026-12-04"]
+    assert len(app.prices_since(prices, app.PRICE_RANGES["1Y"])) == 3
+    assert app.prices_since(prices, app.PRICE_RANGES["5Y"]) == prices
+    assert app.prices_since([], 31) == []
+
+
+def test_the_chart_opens_on_one_year_and_a_range_button_redraws_it(monkeypatch):
+    page = run_page(monkeypatch, yahoo=yahoo_with_prices(closes=FIVE_YEARS_OF_CLOSES))
+    assert_footer_and_no_crash(page)
+    assert "Share price, last 12 months" in texts(page.caption)
+    page.session_state[app.PRICE_RANGE_KEY] = "5Y"
+    page.run()
+    assert "Share price, last 5 years" in texts(page.caption)
+
+
+def test_the_dcf_value_and_the_analysts_target_are_lines_across_the_chart():
+    prices = [{"date": "2026-11-19", "close": 200.0}, {"date": "2026-11-20", "close": 210.0}]
+    figure = app.price_sparkline(prices, dcf_price=316.66, target=280.0)
+    lines = [(shape.y0, shape.line.dash) for shape in figure.layout.shapes]
+    assert (316.66, "dash") in lines and (280.0, "dot") in lines
+    labels = [annotation.text for annotation in figure.layout.annotations]
+    assert "DCF $316.66" in labels and "Analysts $280.00" in labels
+    low, high = figure.layout.yaxis.range
+    assert low < 200.0 and high > 316.66                 # tall enough to show the DCF line above the prices
+
+
+def test_the_52_week_range_uses_only_the_last_52_weeks_of_the_five_years():
+    prices = [{"date": day, "close": close} for day, close in FIVE_YEARS_OF_CLOSES.items()]
+    overview = app.company_overview(data.snapshot_source("ADBE"))
+    assert dict(app.key_numbers(overview, prices))["52-week range"] == "$210.00 – $250.00"
+
+
+def test_two_close_lines_are_labelled_one_above_and_one_below():
+    prices = [{"date": "2026-11-19", "close": 200.0}, {"date": "2026-11-20", "close": 210.0}]
+    figure = app.price_sparkline(prices, dcf_price=317.70, target=263.88)
+    positions = {annotation.text: annotation.yanchor for annotation in figure.layout.annotations}
+    assert positions["DCF $317.70"] == "bottom" and positions["Analysts $263.88"] == "top"     # text above, text below

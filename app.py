@@ -2742,7 +2742,7 @@ def load_company_matches(query):
 
 @st.cache_data(ttl=SLOW_DATA_CACHE_SECONDS, show_spinner=False)
 def load_price_history(ticker, usd_per_unit):
-    """Fetch a share's closing prices over the last year (in US dollars) and remember them for
+    """Fetch a share's closing prices over the last five years (in US dollars) and remember them for
     SLOW_DATA_CACHE_SECONDS (a year of daily closes hardly changes within a day; the price itself stays fresh). Stops with a plain error if Yahoo is busy or has none.
     """
     return data.get_price_history(ticker, usd_per_unit)
@@ -3436,9 +3436,31 @@ def price_story(company_name, average_growth, average_margin, dcf_price, upside,
     )
 
 
-def price_sparkline(prices):
-    """Draw a small line chart of the share price over the last year, with no axes: just the shape, and the
-    date and price when the reader hovers. `prices` is the list get_price_history gives.
+# The share price chart's range buttons and how many days back each reaches (None: everything Yahoo gave, five years).
+# A month is taken as 31 days and a year as 366, so a range always holds the whole period it names.
+PRICE_RANGES = {"1M": 31, "6M": 183, "1Y": 366, "5Y": None}
+PRICE_RANGE_WORDS = {"1M": "last month", "6M": "last 6 months", "1Y": "last 12 months", "5Y": "last 5 years"}
+PRICE_RANGE_DEFAULT = "1Y"
+PRICE_RANGE_KEY = "price_range"
+FIFTY_TWO_WEEKS = 52 * 7                # days behind the key numbers strip's 52-week range
+PRICE_CHART_HEIGHT = 160                # px; a little taller than the old 120 px sparkline, to leave room for the two labelled lines
+
+
+def prices_since(prices, days):
+    """Keep only the closing prices of the last `days` days, counted back from the latest one (all of them when `days`
+    is None). The dates are written 2026-11-20, so they compare as text."""
+    if days is None or not prices:
+        return prices
+    latest = datetime.date.fromisoformat(prices[-1]["date"])
+    first = (latest - datetime.timedelta(days=days)).isoformat()
+    return [price for price in prices if price["date"] >= first]
+
+
+def price_sparkline(prices, dcf_price=None, target=None):
+    """Draw a small line chart of the share price, with no axes: just the shape, and the date and price when the reader
+    hovers. `prices` is the list get_price_history gives, already cut to the range picked. When given, the DCF value per
+    share is a dashed line across it and the analysts' mean price target a dotted one, each labelled at the right, and the
+    chart is tall enough to show them.
     """
     closes = [price["close"] for price in prices]
     figure = go.Figure(go.Scatter(
@@ -3450,14 +3472,27 @@ def price_sparkline(prices):
         fillcolor=theme.with_opacity(theme.ACCENT, 0.12),
         hovertemplate="%{x|%d %b %Y}<br>$%{y:,.2f}<extra></extra>",
     ))
-    padding = (max(closes) - min(closes)) * 0.1 or max(closes) * 0.05      # a little air above and below the line
-    figure.update_yaxes(visible=False, range=[min(closes) - padding, max(closes) + padding])
+    levels = closes + [level for level in (dcf_price, target) if level is not None]
+    # The higher of the two lines is labelled above itself and the lower one below, so the labels never sit on each
+    # other when the two values are close.
+    higher = max((level for level in (dcf_price, target) if level is not None), default=None)
+    for level, name, dash in ((dcf_price, "DCF", "dash"), (target, "Analysts", "dot")):
+        if level is None:
+            continue
+        figure.add_hline(
+            y=level, line={"color": theme.SAND, "width": 1, "dash": dash},
+            # On the page's own background colour, so a label stays readable where the price line runs through it.
+            annotation={"text": f"{name} {dollars(level)}", "font": {"color": theme.SAND, "size": 11}, "bgcolor": theme.CANVAS},
+            annotation_position="top right" if level == higher else "bottom right",
+        )
+    padding = (max(levels) - min(levels)) * 0.1 or max(levels) * 0.05      # a little air above and below the lines
+    figure.update_yaxes(visible=False, range=[min(levels) - padding, max(levels) + padding])
     figure.update_xaxes(visible=False)
-    return theme.style_figure(figure, height=120)
+    return theme.style_figure(figure, height=PRICE_CHART_HEIGHT)
 
 
 def price_history_or_none(company):
-    """Get the company's share prices for the last year (see data.get_price_history), or None when Yahoo cannot
+    """Get the company's share prices for the last five years (see data.get_price_history), or None when Yahoo cannot
     give them: the charts that use them are then simply left out.
     """
     try:
@@ -3476,11 +3511,11 @@ def analyst_view_or_none(company):
         return None
 
 
-def draw_header(company, dcf, multiples, prices, dcf_inputs=None):
+def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None):
     """Draw the top of the page, the answer first: the company's name and ticker, a verdict badge, one large number
     (the DCF value per share) with the upside or downside beside it, two quieter numbers to the right (the market price
     and the middle of the multiples prices), one plain sentence saying what the model assumes and gets (see price_story),
-    and a small chart of the share price over the last year. When no DCF could be built (`dcf` is None)
+    and the share price chart with its range buttons and the DCF line (see draw_price_chart). When no DCF could be built (`dcf` is None)
     the badge says so, the cards that need it say "Not available" and there is no sentence. `prices` is the year of share
     prices, or None, and then the chart is left out. Returns the empty slot under the name where the page puts the key
     numbers strip once the overview is ready.
@@ -3524,9 +3559,22 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None):
         with st.container(key=STORY_KEY):
             st.markdown(dollar_text_for_markdown(story))
     if prices is not None:
-        st.caption("Share price, last 12 months", help=explanations.help_text("sparkline"))
-        st.plotly_chart(price_sparkline(prices), width="stretch", config=CHART_CONFIG)
+        target = None if not analysts or not analysts.get("targets") else analysts["targets"]["mean"]
+        draw_price_chart(prices, None if dcf is None else dcf["implied_share_price"], target)
     return strip_slot
+
+
+@st.fragment
+def draw_price_chart(prices, dcf_price, target):
+    """Draw the share price chart with its range buttons (1M, 6M, 1Y, 5Y). It is a fragment: picking a range redraws
+    only this chart, not the whole page."""
+    choice = st.segmented_control(
+        "Price range", list(PRICE_RANGES), default=PRICE_RANGE_DEFAULT, key=PRICE_RANGE_KEY, label_visibility="collapsed",
+    ) or PRICE_RANGE_DEFAULT                 # clicking the picked button again clears it; keep the default then
+    st.caption(f"Share price, {PRICE_RANGE_WORDS[choice]}", help=explanations.help_text("sparkline"))
+    st.plotly_chart(
+        price_sparkline(prices_since(prices, PRICE_RANGES[choice]), dcf_price, target), width="stretch", config=CHART_CONFIG,
+    )
 
 
 def key_numbers(overview, prices):
@@ -3537,7 +3585,7 @@ def key_numbers(overview, prices):
     period = "TTM" if overview.get("ttm_period_end") else "FY"
     items = []                              # today's price is already the card just above, so the strip starts with its range
     if prices:
-        closes = [price["close"] for price in prices]
+        closes = [price["close"] for price in prices_since(prices, FIFTY_TWO_WEEKS)]
         items.append(("52-week range", f"{dollars(min(closes))} – {dollars(max(closes))}"))
     items += [
         ("Market value", theme.money_short(overview["market_value"])),
@@ -3815,7 +3863,7 @@ def draw_page():
     prices = price_history_or_none(company)
     analysts = analyst_view_or_none(company)
     with header_area:
-        strip_slot = draw_header(company, dcf, multiples, prices, dcf_inputs)
+        strip_slot = draw_header(company, dcf, multiples, prices, dcf_inputs, analysts)
         with st.container(key=SOURCE_NOTE_KEY):            # styled as small quiet notes under the header (see theme.py)
             draw_source_note(company, source_used)
         draw_company_profile(company)

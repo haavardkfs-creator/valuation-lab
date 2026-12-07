@@ -1006,19 +1006,24 @@ def search_companies(query, how_many, minimum_characters, matches_asked, fetch_m
 # The share price over the last twelve months (for the sparkline in the page header)
 # ---------------------------------------------------------------------------
 
+# How far back the share price chart can go: its longest range button is five years (7 Dec 2026). One request covers
+# every range, and the page cuts out the shorter ones itself.
+PRICE_HISTORY_PERIOD = "5y"
+
+
 def fetch_yahoo_price_history(ticker):
-    """Ask Yahoo Finance for a share's daily closing prices over the last year, oldest first, as a list of
+    """Ask Yahoo Finance for a share's daily closing prices over the last five years, oldest first, as a list of
     {"date": "2026-11-20", "close": 217.71} in the currency the share trades in. A day without a price is
     left out. This is the only function in this part that touches the internet.
     """
     import yfinance
 
-    closes = yfinance.Ticker(ticker).history(period="1y")["Close"].dropna()
+    closes = yfinance.Ticker(ticker).history(period=PRICE_HISTORY_PERIOD)["Close"].dropna()
     return [{"date": day.strftime("%Y-%m-%d"), "close": float(close)} for day, close in closes.items()]
 
 
 def get_price_history(ticker, usd_per_unit=1.0, fetch_prices=fetch_yahoo_price_history):
-    """Get a share's closing prices over the last year in US dollars, oldest first. `usd_per_unit` is what one
+    """Get a share's closing prices over the last five years in US dollars, oldest first. `usd_per_unit` is what one
     unit of the currency the share trades in is worth in dollars (1 for a dollar share), the same rate the page's
     share price was converted with. Leaves Yahoo alone while it is cooling down, and stops with a plain error if
     Yahoo cannot be reached or has no prices. `fetch_prices` can be swapped, which is how the tests run without
