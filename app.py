@@ -3066,7 +3066,8 @@ def currency_note(company):
 
 def starting_point_note(company):
     """Write the note that this is a starting point, not a forecast. For most companies it holds last year's margins
-    flat; for a fast grower it says the forecast runs ten years and where the margin climbs to, and why.
+    flat; for a fast grower it says the forecast runs ten years and where the margin climbs to, and why; for a fast
+    grower in a boom-and-bust industry it says growth starts lower, over five years, and the margin moves to the industry's.
     """
     caveat = "A DCF suits stable, cash-generating companies, not banks, loss-makers or early-stage ones."
     plan = fast_grower_plan(company)
@@ -3074,6 +3075,16 @@ def starting_point_note(company):
     if plan is None:
         return f"Starting point, not a forecast: this holds {name}'s last reported margins flat. {caveat}"
     years = number_word(plan["years"])
+    if plan["cyclical"]:
+        direction = "falls" if plan["target_margin"] < plan["last_margin"] else "rises"
+        return (
+            f"Starting point, not a forecast: {name} grew {percent(plan['growth'])} last year, but its industry "
+            f"({plain_text_for_markdown(company['industry'])}) goes through booms and busts, so one year is not projected "
+            f"forward. Growth starts at {percent(plan['starting_growth'])} and fades to "
+            f"{percent(assumptions.TERMINAL_GROWTH_RATE)} over {years} years, and its operating margin {direction} from "
+            f"{percent(plan['last_margin'])} to its industry's {percent(plan['target_margin'])} by year "
+            f"{assumptions.YEARS_TO_TARGET_MARGIN} (Damodaran, January 2026). {caveat}"
+        )
     if plan["target_margin"] > plan["last_margin"]:
         cap = percent(plan["industry_margin_cap"])
         whose = "its industry's" if plan["cap_is_own_industry"] else "the highest industry margin we have,"

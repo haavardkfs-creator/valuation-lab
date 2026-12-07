@@ -584,6 +584,9 @@ option B, 7 Dec 2026):
   `fade_margins` now uses the either-direction rule for fast growers too; AMD's row 102 is unchanged.
 - Micron test case: growth 15% start, then 12.5, 10.0, 7.5, 5.0, 2.5% (row 119); margin 74.59, then 66.74, 58.88,
   51.03, 43.18, 35.33% (row 120). Year-5 revenue about $192,000m instead of $161 trillion by year 10.
+- On the page, the note under the title says the industry goes through booms and busts, so one year is not projected
+  forward, and gives the starting growth and where the margin goes. AMD's margin rises to 35.33% the same way (its
+  peers' median no longer sets the target). Live data, 7 Dec 2026, industry beta: Micron about $545 against about $674.
 
 Fallback when there is no interest expense (workbook: `starting point` rows 34-37). Some
 companies, Apple for one, have no interest expense line that the data source can read, so the
