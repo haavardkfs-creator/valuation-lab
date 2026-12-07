@@ -506,7 +506,9 @@
   used to overshoot its target and go below zero. Excel steps for `starting point` rows 104-120 (Micron) sent to Haavard;
   tests use the values those formulas give. Nothing on the page yet. Next: step 2, the page uses it (Micron about $545
   with the industry beta); step 3, a red "this model can't value this company" row in "Does it hold up?".
-- Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
+- Next: the platform decision of 7 Dec 2026 (see `docs/decisions.md`): stay on Streamlit; first `engine.py` (the page's glue in one
+  tested function), then the keep-awake job, then the design upgrades one pull request at a time.
+- Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
   - More cyclical industries (steel, mining, paper, chemicals: McKinsey, Oct 2025) once each has a Damodaran margin
