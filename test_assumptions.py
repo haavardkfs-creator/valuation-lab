@@ -280,3 +280,9 @@ def test_sanity_check_inputs_match_the_checks_sheet():
 
 def test_adobes_industry_gets_the_software_cost_of_capital_from_the_checks_sheet():
     assert a.INDUSTRY_COST_OF_CAPITAL[a.ADOBE_INDUSTRY] == 0.0934                  # checks C19
+
+
+def test_industry_unlevered_betas_match_the_wacc_sheet():
+    assert a.INDUSTRY_UNLEVERED_BETA[a.ADOBE_INDUSTRY] == 1.25                 # WACC C32
+    assert set(a.INDUSTRY_UNLEVERED_BETA) == set(a.INDUSTRY_COST_OF_CAPITAL)    # the same industries as the checks
+    assert all(0.5 < beta < 2.5 for beta in a.INDUSTRY_UNLEVERED_BETA.values())

@@ -489,6 +489,11 @@
   company's figures or its Yahoo profile (already loaded for the About box); Adobe always uses `ADOBE_INDUSTRY`, the
   software row the Excel model uses. A company whose industry has no figure gets a grey row and "3 of 4 checks pass.
   1 could not be run."
+- Done: industry beta, step 1 of 2 (6 Dec 2026). Haavard added WACC rows 31-38 (Damodaran software unlevered beta 1.25,
+  relevered to 1.311, WACC 10.64%, price $316.66; C38 checks the formula gives $305.60 at the old WACC).
+  `valuation.debt_to_equity` and `valuation.relevered_beta` match them; `INDUSTRY_UNLEVERED_BETA` in `assumptions.py`
+  covers the same four Yahoo industries as the checks. Nothing on the page yet. Next: the page uses it by default,
+  with a tick box for Yahoo's beta.
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:

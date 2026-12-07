@@ -219,6 +219,18 @@ INDUSTRY_COST_OF_CAPITAL = {
 # so Adobe's page uses this even when Yahoo's profile cannot be reached.
 ADOBE_INDUSTRY = "Software - Infrastructure"
 
+# The industry's beta with the effect of debt (and cash) taken out: Damodaran, "Betas by Sector (US)", unlevered beta
+# corrected for cash, data as of January 2026 (pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html). Keyed
+# by Yahoo Finance's industry name, like INDUSTRY_COST_OF_CAPITAL. Software (System & Application) 1.25 (309 firms,
+# Excel: WACC C32), Semiconductor 1.50 (66 firms), Computers/Peripherals 1.32 (36 firms). Averaging a whole industry
+# is less noisy than one company's five years of monthly prices. Chosen as the page's default on 6 Dec 2026.
+INDUSTRY_UNLEVERED_BETA = {
+    "Software - Infrastructure": 1.25,
+    "Software - Application": 1.25,
+    "Semiconductors": 1.50,
+    "Computer Hardware": 1.32,
+}
+
 # How far our WACC may sit from the industry's, either way, before the check turns yellow. Damodaran's figure is an
 # average of hundreds of firms, so a band of 2 percentage points flags real outliers rather than noise.
 WACC_INDUSTRY_GAP_WARNING = 0.02

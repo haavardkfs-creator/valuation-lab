@@ -1555,6 +1555,21 @@ def adjusted_beta(observed_beta, weight_on_observed, market_beta):
     return weight_on_observed * observed_beta + (1 - weight_on_observed) * market_beta
 
 
+def debt_to_equity(debt, market_value_of_equity):
+    """Divide debt by the market value of the shares: how much the company borrows for every dollar its shares are
+    worth (workbook: WACC C33).
+    """
+    return debt / market_value_of_equity
+
+
+def relevered_beta(unlevered_beta, tax_rate, debt_to_equity_ratio):
+    """Turn an industry's beta without debt (unlevered) into one for this company, by adding back the extra risk its
+    own borrowing gives its shareholders: unlevered x (1 + (1 - tax) x debt-to-equity), the Hamada formula
+    (workbook: WACC C34).
+    """
+    return unlevered_beta * (1 + (1 - tax_rate) * debt_to_equity_ratio)
+
+
 def starting_point_assumptions(
     ratios, terminal_growth_rate, years, normal_tax_rate=None, margin_target=None, years_to_target=None,
 ):
