@@ -897,3 +897,24 @@ beta, and adds back this company's own debt (`WACC` rows 32-38, `valuation.debt_
 
 The workbook's base case keeps Yahoo's beta in C9, so every earlier figure still matches. The website uses the industry
 beta by default (Haavard, 6 Dec 2026), with a tick box to use Yahoo's beta instead.
+
+## The stock screen: oversold, but still healthy
+
+Haavard's screen (7 Dec 2026) looks for stocks whose price fell much more than their business did. The limits are in
+`assumptions.py`; the maths is `price_test`, `quality_checks`, `f_score` and `quality_verdict` in `valuation.py`.
+
+- **Oversold (price test).** Price at least 20% below its 52-week high, or at least 12 percentage points behind its sector
+  fund over three months. Adobe on 7 Dec 2026: $214.91 against a $362.71 high is 40.7% below, so it passes.
+- **Healthy (five checks).** Free cash flow (cash from operations minus capex) above zero; operating profit above zero;
+  net debt (debt minus cash) under 2.5 times EBITDA (operating profit plus D&A), and always a pass with more cash than
+  debt; revenue not down more than 5%; operating margin not down more than 5 points. All five must pass. Banks, insurers
+  and property trusts (Yahoo sectors "Financial Services" and "Real Estate") are "not tested", and a missing figure gives
+  "data missing", never a guess.
+- **F-score (the `f-score` sheet, built by Haavard 7 Dec 2026).** Piotroski's nine yes/no tests on two years of results
+  (Piotroski 2000, *Journal of Accounting Research* 38, Supplement): ROA above zero, cash from operations above zero,
+  ROA up, cash from operations ÷ assets above ROA, long-term debt ÷ average assets down, current ratio up, shares not up,
+  gross margin up, asset turnover up. Ratios use assets at the start of the year. Adobe FY2025 scores 7 (F25): debt rose
+  and the current ratio fell to 0.996. The score is shown beside the five checks, not part of the pass.
+- **The limit of a screen.** Micron's boom year (FY2026) passes all five checks and scores 8: a screen cannot tell a
+  peak from a healthy business, so the news test and cyclical mode in the DCF still matter. Its bust year (FY2023) fails
+  four of the five.

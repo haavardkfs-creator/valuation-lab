@@ -594,9 +594,17 @@
   the nightly screen is built. Cloud test, 7 Dec 2026: 2,081 US stocks on the main exchanges (1,981 companies), 42 in
   Oslo at 9.8886 kroner per dollar, 945 of 2,023 at least 20% below their 52-week high. Next: step 2, `screen.py`
   (the price test, five quality checks and the F-score), after Haavard's Adobe F-score sheet in Excel.
+- Done (this pull request): full-market screener, step 2 of 8 (7 Dec 2026). Haavard built the `f-score` sheet (Adobe
+  FY2025 = 7 of 9). `price_test`, `quality_checks`, `f_score` and `quality_verdict` in `valuation.py`, the limits in
+  `assumptions.py`, 13 new tests: the F-score matches every cell of the sheet, and Micron's boom year (passes everything,
+  F-score 8) and bust year (fails four checks) are covered. The plan named a new `screen.py`; the maths went into
+  `valuation.py` instead, because guard rail 5 keeps all maths there. Next: step 3, fetching the list and the
+  statements for the screen.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
+  - Screener: the F-score is shown, not part of the pass. Should a low score (say 3 or under) fail a stock? Ask Haavard
+    once the first nightly results show how many stocks it would drop.
   - Screener: Yahoo's list holds preferred shares (JPM-PC, BAC-PB) with the parent's market value, and some companies
     only as preferreds (EIDP). Step 3 should drop symbols with "-P" and keep the common share. Yahoo also refused the
     first request of one cloud test with a 401 and answered the next, so every fetch needs a retry.

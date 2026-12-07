@@ -399,3 +399,21 @@ LINK_TICKER_MAX_CHARACTERS = 15         # the longest ticker accepted from a lin
 LINK_PEERS_MAX_CHARACTERS = 200         # the longest list of peer tickers accepted (8 peers of 10 characters, with commas)
 LINK_ONE_OFF_LIMIT_MILLIONS = 1_000_000     # a one-off adjustment above $1 trillion a year is a typing slip, not a number
 
+
+# ---------------------------------------------------------------------------
+# The stock screen: oversold, but still a healthy business
+# ---------------------------------------------------------------------------
+# All from Haavard's screen brief (thread "Find oversold stocks with healthy businesses", 7 Dec 2026).
+
+# Oversold: at least 20% below the 52-week high, or at least 12 percentage points behind the sector fund over 3 months.
+SCREEN_MIN_BELOW_HIGH = 0.20
+SCREEN_MIN_SECTOR_GAP = 0.12
+
+# Healthy: net debt under 2.5 times EBITDA, revenue not down more than 5%, operating margin not down more than 5 points.
+QUALITY_MAX_NET_DEBT_TO_EBITDA = 2.5
+QUALITY_MAX_REVENUE_FALL = 0.05
+QUALITY_MAX_MARGIN_FALL = 0.05
+
+# Yahoo's sectors for banks, insurers and property trusts, which get "not tested" instead of the health checks: for a bank
+# debt is the raw material, and property trusts must pay most profit out (plan doc, Claude's pick, accepted 7 Dec 2026).
+QUALITY_NOT_TESTED_SECTORS = ("Financial Services", "Real Estate")

@@ -1323,6 +1323,12 @@ log moves into the repo as `screener/picks.csv`, and Haavard builds an Adobe F-s
 This first step adds one new file outside the folder table, `.github/workflows/screener-probe.yml` (guard rail 8). It
 runs by hand from the Actions tab and once on its own pull request, saves nothing, and fails if it finds fewer than
 1,000 US or 20 Oslo companies, because that would mean a blocked reply rather than the real market. Its script lives
-inside the workflow file so no Python file is added before `screen.py` exists. Not chosen: running the screen on
+inside the workflow file so no Python file is added before the screen's maths exists. Not chosen: running the screen on
 Streamlit's server (Yahoo blocks shared Streamlit servers at times, and a full pass takes about an hour) or a paid data
 service (Haavard chose free sources, 7 Dec 2026).
+
+**7 Dec 2026 — The screen's maths goes into valuation.py, not a new screen.py.** The plan named a new `screen.py` for
+the price test, the five health checks and the F-score. Guard rail 5 says all maths lives in `valuation.py`, and the rules
+win over the plan, so the four functions sit at the end of `valuation.py` and their tests at the end of
+`test_valuation.py`. No new file. The F-score is shown beside the five checks but does not decide the pass (Claude's pick:
+Haavard's brief lists it without a cut-off; Piotroski's own high group is 8-9 and low group 0-1).

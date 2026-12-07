@@ -2745,3 +2745,178 @@ def test_a_negative_terminal_value_never_passes_the_exit_multiple_check():
     assert checks["exit_multiple"]["implied_multiple"] < 0
     assert checks["exit_multiple"]["status"] == "yellow"
 
+
+
+# ---------------------------------------------------------------------------
+# The stock screen (Haavard's brief, 7 Dec 2026). The F-score matches the `f-score` sheet built by Haavard on
+# 7 Dec 2026; Adobe's five health checks use cells already in the workbook. Micron is the boom-and-bust example
+# (lessons.md, 7 Dec 2026): figures from its 10-Ks on SEC EDGAR (companyfacts, read 7 Dec 2026).
+# ---------------------------------------------------------------------------
+
+import assumptions as a
+
+ADOBE_FY2025 = {                       # f-score C5:C13
+    "net_income": 7130, "total_assets": 29496, "cash_from_operations": 10031, "long_term_debt": 6210,
+    "current_assets": 10163, "current_liabilities": 10200, "shares_outstanding": 413, "revenue": 23769,
+    "gross_profit": 21218,
+}
+ADOBE_FY2024 = {                       # f-score D5:D13
+    "net_income": 5560, "total_assets": 30230, "cash_from_operations": 8056, "long_term_debt": 4129,
+    "current_assets": 11232, "current_liabilities": 10521, "shares_outstanding": 441, "revenue": 21505,
+    "gross_profit": 19147,
+}
+ADOBE_FY2023_ASSETS = 29779            # f-score E6
+
+
+def test_adobe_f_score_matches_the_sheet():
+    result = v.f_score(ADOBE_FY2025, ADOBE_FY2024, ADOBE_FY2023_ASSETS)
+    tests = result["tests"]
+    assert tests["profitable"]["this_year"] == pytest.approx(0.23585841878928218)                  # C16
+    assert tests["more_profitable"]["compared_with"] == pytest.approx(0.18670875449142013)         # D18
+    assert tests["profit_backed_by_cash"]["this_year"] == pytest.approx(0.3318226926893814)        # C19
+    assert tests["less_debt"]["this_year"] == pytest.approx(0.20794963667414526)                   # C20
+    assert tests["less_debt"]["compared_with"] == pytest.approx(0.13761269142961888)               # D20
+    assert tests["better_able_to_pay_bills"]["this_year"] == pytest.approx(0.9963725490196078)     # C21
+    assert tests["better_able_to_pay_bills"]["compared_with"] == pytest.approx(1.067579127459367)  # D21
+    assert tests["better_margin"]["this_year"] == pytest.approx(0.8926753334174765)                # C23
+    assert tests["better_margin"]["compared_with"] == pytest.approx(0.89035108114392)              # D23
+    assert tests["using_assets_better"]["this_year"] == pytest.approx(0.7862719153159113)          # C24
+    assert tests["using_assets_better"]["compared_with"] == pytest.approx(0.7221531952046745)      # D24
+    assert [tests[name]["point"] for name in v.F_SCORE_TESTS] == [1, 1, 1, 1, 0, 0, 1, 1, 1]       # F16:F24
+    assert result["total"] == 7                                                                    # F25
+
+
+def test_f_score_is_missing_when_a_figure_is_missing():
+    gap = dict(ADOBE_FY2025, gross_profit=None)
+    result = v.f_score(gap, ADOBE_FY2024, ADOBE_FY2023_ASSETS)
+    assert result["tests"]["better_margin"]["point"] is None
+    assert result["total"] is None
+
+
+def test_f_score_treats_a_zero_bottom_as_missing():
+    result = v.f_score(dict(ADOBE_FY2025, current_liabilities=0), ADOBE_FY2024, ADOBE_FY2023_ASSETS)
+    assert result["tests"]["better_able_to_pay_bills"]["point"] is None
+
+
+MU_FY2026 = {                          # Micron 10-K, year ended 3 Sep 2026: the boom year
+    "net_income": 84969, "total_assets": 195888, "cash_from_operations": 89675, "long_term_debt": 2792,
+    "current_assets": 91070, "current_liabilities": 27482, "shares_outstanding": 1131.423212, "revenue": 133188,
+    "gross_profit": 107504, "operating_income": 99340, "capex": 30712, "depreciation_and_amortisation": 9503,
+    "debt": 2792 + 491, "cash": 38364,
+}
+MU_FY2025 = {                          # Micron 10-K, year ended 28 Aug 2025
+    "net_income": 8539, "total_assets": 82798, "cash_from_operations": 17525, "long_term_debt": 11533,
+    "current_assets": 28841, "current_liabilities": 11454, "shares_outstanding": 1122.466035, "revenue": 37378,
+    "gross_profit": 14873, "operating_income": 9770,
+}
+MU_FY2024_ASSETS = 69416
+MU_FY2023 = {                          # Micron 10-K, year ended 31 Aug 2023: the bust year
+    "revenue": 15540, "operating_income": -5745, "cash_from_operations": 1559, "capex": 7676,
+    "depreciation_and_amortisation": 7756, "debt": 12049 + 278, "cash": 8577,
+}
+MU_FY2022 = {"revenue": 30758, "operating_income": 9702}
+
+
+def run_quality(year, last_year):
+    return v.quality_checks(year, last_year, a.QUALITY_MAX_NET_DEBT_TO_EBITDA, a.QUALITY_MAX_REVENUE_FALL,
+                            a.QUALITY_MAX_MARGIN_FALL)
+
+
+def test_micron_boom_year_scores_8_because_it_issued_shares():
+    result = v.f_score(MU_FY2026, MU_FY2025, MU_FY2024_ASSETS)
+    assert result["tests"]["profitable"]["this_year"] == pytest.approx(84969 / 82798)    # ROA above 100% in a boom
+    assert result["tests"]["no_new_shares"]["point"] == 0
+    assert result["total"] == 8
+
+
+def test_micron_boom_year_passes_every_health_check():
+    # The screen alone cannot tell a peak from a healthy business: a boom year passes everything. This is why the
+    # morning report still reads the news, and why the DCF uses cyclical mode for Micron.
+    checks = run_quality(MU_FY2026, MU_FY2025)
+    assert all(checks.values())
+    assert v.quality_verdict("Technology", checks, a.QUALITY_NOT_TESTED_SECTORS) == "passed"
+
+
+def test_micron_bust_year_fails_four_health_checks():
+    checks = run_quality(MU_FY2023, MU_FY2022)
+    assert checks == {
+        "free_cash_flow_positive": False,      # 1,559 - 7,676 = -6,117
+        "operating_profit_positive": False,    # -5,745
+        "debt_manageable": True,               # net debt 3,750 / EBITDA 2,011 = 1.86x, under 2.5x
+        "revenue_holding_up": False,           # down 49.5%
+        "margin_holding_up": False,            # -37.0% against 31.5%
+    }
+    assert v.quality_verdict("Technology", checks, a.QUALITY_NOT_TESTED_SECTORS) == "failed"
+
+
+ADOBE_QUALITY_FY2025 = {
+    "revenue": 23769,                          # history F8
+    "operating_income": 8706,                  # history F9
+    "cash_from_operations": 10031,             # f-score C7
+    "capex": 179,                              # Projection: data.ADOBE_SNAPSHOT capex, 10-K p. 51
+    "depreciation_and_amortisation": 818,      # data.ADOBE_SNAPSHOT, 10-K p. 51
+    "debt": 6210,                              # f-score C8
+    "cash": 6595,                              # data.ADOBE_SNAPSHOT cash and short-term investments, 10-K p. 47
+}
+ADOBE_QUALITY_FY2024 = {"revenue": 21505, "operating_income": 7741}      # history E8, E9
+
+
+def test_adobe_passes_the_health_checks():
+    checks = run_quality(ADOBE_QUALITY_FY2025, ADOBE_QUALITY_FY2024)
+    assert all(checks.values())
+    assert v.quality_verdict("Technology", checks, a.QUALITY_NOT_TESTED_SECTORS) == "passed"
+
+
+def test_debt_check_with_net_cash_and_with_no_earnings():
+    with_net_cash = dict(ADOBE_QUALITY_FY2025)              # Multiples C63: net debt / EBITDA is -0.04, net cash
+    assert run_quality(with_net_cash, ADOBE_QUALITY_FY2024)["debt_manageable"] is True
+    debt_no_earnings = dict(ADOBE_QUALITY_FY2025, cash=0, operating_income=-900, depreciation_and_amortisation=818)
+    assert run_quality(debt_no_earnings, ADOBE_QUALITY_FY2024)["debt_manageable"] is False
+    just_over = dict(ADOBE_QUALITY_FY2025, cash=0, debt=2.5 * (8706 + 818))            # exactly 2.5x is not under
+    assert run_quality(just_over, ADOBE_QUALITY_FY2024)["debt_manageable"] is False
+
+
+def test_revenue_and_margin_limits_sit_at_five():
+    last = {"revenue": 100.0, "operating_income": 30.0}
+    base = dict(ADOBE_QUALITY_FY2025)
+    on_the_line = dict(base, revenue=95.0, operating_income=95.0 * 0.25)       # down 5% exactly, margin down 5 points
+    assert run_quality(on_the_line, last)["revenue_holding_up"] is True
+    assert run_quality(on_the_line, last)["margin_holding_up"] is True
+    worse = dict(base, revenue=94.0, operating_income=94.0 * 0.24)
+    assert run_quality(worse, last)["revenue_holding_up"] is False
+    assert run_quality(worse, last)["margin_holding_up"] is False
+
+
+def test_banks_and_property_trusts_are_not_tested_and_gaps_are_marked():
+    checks = run_quality(ADOBE_QUALITY_FY2025, ADOBE_QUALITY_FY2024)
+    assert v.quality_verdict("Financial Services", checks, a.QUALITY_NOT_TESTED_SECTORS) == "not tested"
+    assert v.quality_verdict("Real Estate", checks, a.QUALITY_NOT_TESTED_SECTORS) == "not tested"
+    gap = run_quality(dict(ADOBE_QUALITY_FY2025, capex=None), ADOBE_QUALITY_FY2024)
+    assert gap["free_cash_flow_positive"] is None
+    assert v.quality_verdict("Technology", gap, a.QUALITY_NOT_TESTED_SECTORS) == "data missing"
+
+
+def run_price(price, high, stock_3m, sector_3m):
+    return v.price_test(price, high, stock_3m, sector_3m, a.SCREEN_MIN_BELOW_HIGH, a.SCREEN_MIN_SECTOR_GAP)
+
+
+def test_adobe_price_is_oversold_on_the_fall_from_its_high():
+    # Plan doc example, Yahoo 7 Dec 2026: price $214.91, 52-week high $362.71, so 40.7% below the high.
+    result = run_price(214.91, 362.71, None, None)
+    assert result["below_high"] == pytest.approx(214.91 / 362.71 - 1)
+    assert result["below_high"] == pytest.approx(-0.4075, abs=1e-4)
+    assert result["passed"] is True
+
+
+def test_price_test_on_the_sector_gap_alone():
+    # Plan doc example: tech up 6% in 3 months, the stock down 8%, so 14 points behind; only 10% below its high.
+    result = run_price(90, 100, -0.08, 0.06)
+    assert result["sector_gap"] == pytest.approx(-0.14)
+    assert result["passed"] is True
+    assert run_price(90, 100, -0.05, 0.06)["passed"] is False                   # 11 points behind, 10% below high
+
+
+def test_price_test_limits_are_inclusive_and_gaps_do_not_pass():
+    assert run_price(80, 100, None, None)["passed"] is True                     # exactly 20% below
+    assert run_price(100, 100, 0.0, 0.12)["passed"] is True                     # exactly 12 points behind
+    assert run_price(None, 100, None, None) == {"below_high": None, "sector_gap": None, "passed": False}
