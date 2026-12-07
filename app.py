@@ -182,6 +182,7 @@ LAST_TICKER_KEY = "last_ticker"         # the company the page last drew, so the
 HOME_KEY = "on_home"                    # True while the home screen is showing (a first visit with no link), see draw_home
 
 LINK_TICKER_PATTERN = re.compile(r"[A-Za-z0-9.^=\-]+")
+COMPARE_MAX_OTHERS = 3                  # the Compare tab puts up to three companies next to the one on the page (four in all)
 LINK_PEERS_PATTERN = re.compile(r"[A-Za-z0-9.^=\-, ]+")
 
 
@@ -200,15 +201,20 @@ def number_from_link(text, low, high, step):
 
 def settings_from_link(params):
     """Turn the words after the ? in the page's address (a dictionary of text) into the settings it holds: "ticker", "compare"
-    (the second company), "live_rf" (True when today's 10-year yield is used as the risk-free rate), "yahoo_beta" (True when Yahoo's beta is used instead of the industry's), "growth" and "margin" (in points), "terminal_growth" and "wacc" (decimals), "oneoff" ($ millions a year) and "peers" (text). The
+    (up to three more companies, separated by commas), "live_rf" (True when today's 10-year yield is used as the risk-free rate), "yahoo_beta" (True when Yahoo's beta is used instead of the industry's), "growth" and "margin" (in points), "terminal_growth" and "wacc" (decimals), "oneoff" ($ millions a year) and "peers" (text). The
     address is typed by anyone, so a setting that is missing, is not a number, lies outside what the sliders can show or has
     odd characters in it is simply left out, and the page starts that setting at its usual value.
     """
     settings = {}
-    for name in ("ticker", "compare"):
-        ticker = params.get(name, "")
-        if ticker and len(ticker) <= assumptions.LINK_TICKER_MAX_CHARACTERS and LINK_TICKER_PATTERN.fullmatch(ticker):
-            settings[name] = ticker.upper()
+    ticker = params.get("ticker", "")
+    if ticker and len(ticker) <= assumptions.LINK_TICKER_MAX_CHARACTERS and LINK_TICKER_PATTERN.fullmatch(ticker):
+        settings["ticker"] = ticker.upper()
+    # The Compare box holds up to COMPARE_MAX_OTHERS tickers separated by commas; each must be a sensible ticker.
+    compare = [part.strip() for part in params.get("compare", "").split(",") if part.strip()]
+    if compare and len(compare) <= COMPARE_MAX_OTHERS and all(
+        len(part) <= assumptions.LINK_TICKER_MAX_CHARACTERS and LINK_TICKER_PATTERN.fullmatch(part) for part in compare
+    ):
+        settings["compare"] = ",".join(part.upper() for part in compare)
     for name, low, high, step in (
         ("growth", assumptions.GROWTH_SHIFT_MIN_POINTS, assumptions.GROWTH_SHIFT_MAX_POINTS, assumptions.GROWTH_SHIFT_STEP_POINTS),
         ("margin", assumptions.MARGIN_SHIFT_MIN_POINTS, assumptions.MARGIN_SHIFT_MAX_POINTS, assumptions.MARGIN_SHIFT_STEP_POINTS),
@@ -254,9 +260,9 @@ def link_from_state(state):
     params = {}
     if ticker != DEFAULT_TICKER:
         params["ticker"] = ticker
-    compare = str(state.get(COMPARE_KEY, "")).strip().upper()
+    compare = [part.strip().upper() for part in str(state.get(COMPARE_KEY, "")).split(",") if part.strip()]
     if compare:
-        params["compare"] = compare
+        params["compare"] = ",".join(compare)
     if state.get(LIVE_RF_KEY):
         params["live_rf"] = "1"
     if state.get(YAHOO_BETA_KEY):
@@ -3676,12 +3682,10 @@ def compare_column(valued):
     }
 
 
-def comparison_table(first, second):
-    """Lay the two companies side by side: one row for each number, one column for each company, named by ticker."""
-    return pd.DataFrame({
-        first["company"]["ticker"]: compare_column(first),
-        second["company"]["ticker"]: compare_column(second),
-    })
+def comparison_table(first, *others):
+    """Lay the companies side by side, the page's own first: one row for each number, one column for each company, named
+    by ticker."""
+    return pd.DataFrame({valued["company"]["ticker"]: compare_column(valued) for valued in (first, *others)})
 
 
 def method_upsides(valued):
@@ -3698,14 +3702,20 @@ def method_upsides(valued):
     ]
 
 
-def compare_figure(first, second):
-    """Draw each way of valuing the two companies as a bar of how far its price is above (right) or below (left) the
+# The bar colours in the Compare chart, in order: gold for the company on the page, then cream, taupe and bronze, which
+# differ in lightness as well as in colour.
+COMPARE_COLOURS = [theme.ACCENT, theme.TEXT, theme.GREY, theme.BRONZE]
+
+
+def compare_figure(first, *others):
+    """Draw each way of valuing the companies as a bar of how far its price is above (right) or below (left) the
     company's own market price. Because each bar is measured against its own company's price, a $50 stock and a $500 stock
-    can be compared. The first company is gold (the one on the page), the second cream; the numbers are written on the
-    bars and the exact prices are in the hover, so colour is never the only signal.
+    can be compared. The first company is gold (the one on the page), the others cream, taupe and bronze; the numbers are
+    written on the bars and the exact prices are in the hover, so colour is never the only signal.
     """
     figure = go.Figure()
-    for valued, colour in ((first, theme.ACCENT), (second, theme.TEXT)):
+    companies = (first, *others)
+    for valued, colour in zip(companies, COMPARE_COLOURS):
         rows = [row for row in method_upsides(valued) if row[1] is not None]
         figure.add_trace(go.Bar(
             y=[label for label, _upside, _price in rows], x=[upside for _label, upside, _price in rows],
@@ -3716,43 +3726,61 @@ def compare_figure(first, second):
         ))
     figure.update_xaxes(tickformat="+.0%", zeroline=True, zerolinecolor=theme.GREY)
     figure.update_yaxes(autorange="reversed")
-    theme.style_figure(figure, height=60 + 70 * len(COMPARE_METHODS))
+    per_method = 70 + 35 * (len(companies) - 2)        # px: 70 for two companies, as before, and 35 more for each one added
+    theme.style_figure(figure, height=60 + per_method * len(COMPARE_METHODS))
     figure.update_layout(barmode="group", legend={"orientation": "h", "y": 1.08, "x": 0})
     return figure
 
 
+def compare_tickers(text, own_ticker):
+    """Read the Compare box: the tickers typed, separated by commas or spaces, in capitals, each once, without the company
+    already on the page, and at most COMPARE_MAX_OTHERS. Returns the tickers and whether any were left out for being too many."""
+    tickers = []
+    for part in re.split(r"[,\s]+", text.upper()):
+        if part and part != own_ticker and part not in tickers:
+            tickers.append(part)
+    return tickers[:COMPARE_MAX_OTHERS], len(tickers) > COMPARE_MAX_OTHERS
+
+
 def draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free=None):
-    """Draw the Compare tab: a box for a second company, then the two side by side in a table and in a chart of how far each
-    way of valuing them is from their own market prices. Both get the same sliders and the same typed-in WACC, each its own
-    figures and its own peers. A second company that cannot be found, or is the same as the first, says so.
+    """Draw the Compare tab: a box for up to three more companies, then all of them side by side in a table and in a chart
+    of how far each way of valuing them is from their own market prices. All get the same sliders and the same typed-in WACC,
+    each its own figures and its own peers. A company that cannot be found, or is the same as the first, says so.
     """
-    st.subheader("Compare with another company")
+    st.subheader("Compare with other companies")
     typed = st.text_input(
-        "Second company ticker", key=COMPARE_KEY, placeholder="For example MSFT",
-        help="The company to put next to " + company["company_name"] + ". It gets the same sliders and the same typed-in WACC as this one, "
-        "its own figures and its own peers (the ones Yahoo suggests).",
+        "Company tickers, up to three", key=COMPARE_KEY, placeholder="For example MSFT, AAPL",
+        help="The companies to put next to " + company["company_name"] + ", separated by commas. Each gets the same sliders and "
+        "the same typed-in WACC as this one, its own figures and its own peers (the ones Yahoo suggests).",
     ).strip().upper()
     if not typed:
-        st.caption("Type a second ticker to see the two side by side.")
+        st.caption("Type up to three tickers, separated by commas, to see them side by side.")
         return
-    if typed == company["ticker"]:
-        st.caption(f"{typed} is the company already on the page. Type a different one.")
+    tickers, too_many = compare_tickers(typed, company["ticker"])
+    if not tickers:
+        st.caption(f"{company['ticker']} is the company already on the page. Type a different one.")
         return
-    with st.spinner(f"Loading {typed}…"):
-        try:
-            second = value_for_compare(typed, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free)
-        except ValueError as error:
-            st.caption(f"Could not load {typed}. {error}")
-            return
+    if too_many:
+        st.caption(f"Only the first {number_word(COMPARE_MAX_OTHERS)} are shown: {', '.join(tickers)}.")
+    others = []
+    for ticker in tickers:
+        with st.spinner(f"Loading {ticker}…"):
+            try:
+                others.append(value_for_compare(ticker, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free))
+            except ValueError as error:
+                st.caption(f"Could not load {ticker}. {error}")
+    if not others:
+        return
     first = {"company": company, "dcf": dcf, "multiples": multiples, "overview": company_overview(company), "dcf_error": None}
-    draw_table(comparison_table(first, second))
-    if second["dcf_error"] is not None:
-        st.caption(f"No DCF for {typed}: {second['dcf_error']}")
+    draw_table(comparison_table(first, *others))
+    for other in others:
+        if other["dcf_error"] is not None:
+            st.caption(f"No DCF for {other['company']['ticker']}: {other['dcf_error']}")
     st.markdown("**How far each way of valuing them is from their own market price**", help=explanations.help_text("compare_chart"))
-    st.plotly_chart(compare_figure(first, second), width="stretch", config=CHART_CONFIG)
+    st.plotly_chart(compare_figure(first, *others), width="stretch", config=CHART_CONFIG)
     with reading_notes("compare"):
         st.caption(
-            "Both companies get the same sliders, the same typed-in WACC and the same risk-free rate (if you set them), each its own figures and peers. Numbers "
+            "All the companies get the same sliders, the same typed-in WACC and the same risk-free rate (if you set them), each its own figures and peers. Numbers "
             "marked last year are from the last full fiscal year. A comparison of models' outputs, not a recommendation."
         )
 

@@ -550,11 +550,15 @@
   never breaks across two lines, and a table wider than the screen scrolls sideways in its own box instead of squeezing
   (the Scenarios table on a phone used to wrap "−2.0 points" onto two lines). Numbers were already on the right in
   fixed-width digits. Click-to-sort is left out: it needs st.dataframe, which cannot take the page's table style. 1 new test.
-- Done (in the open pull request): revenue read from "Operating Revenue" when Yahoo has no "Total Revenue". On 7 Dec
+- Done (merged, PR 110): revenue read from "Operating Revenue" when Yahoo has no "Total Revenue". On 7 Dec
   2026 Yahoo's income statements for Microsoft and Adobe came back without the "Total Revenue" line, so every company but
   Adobe (which uses its snapshot) said "Yahoo Finance did not supply revenue". `data.REVENUE_LINES` tries "Total Revenue"
   first, then "Operating Revenue" (the same figure: Microsoft FY2025 $281,724m), in the yearly figures, the history and
   the last twelve months. 2 new tests.
+- Done (in the open pull request): compare up to four. The Compare box takes up to three tickers separated by commas
+  (`compare_tickers`: capitals, each once, never the page's own company, the first three if more). The table gets a column
+  and the chart a bar set for each (gold, cream, taupe, bronze; numbers on the bars), the link holds them as
+  `compare=OTHR,AAPL`, and one that cannot be found says so without hiding the others. 4 new tests, one caption updated.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year

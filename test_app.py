@@ -4613,7 +4613,7 @@ def test_the_compare_tab_sits_before_the_explanations_tab(monkeypatch):
 def test_with_no_second_company_the_tab_asks_for_one_and_shows_no_table(monkeypatch):
     page = run_linked(monkeypatch, {"ticker": "EXMP"}, yahoo=two_companies())
     assert_footer_and_no_crash(page)
-    assert "Type a second ticker to see the two side by side." in texts(tab_named(page, "Compare").caption)
+    assert "Type up to three tickers, separated by commas, to see them side by side." in texts(tab_named(page, "Compare").caption)
     assert list(tab_named(page, "Compare").table) == []
 
 
@@ -5367,3 +5367,41 @@ def test_a_ticker_that_cannot_be_found_leaves_no_placeholder(monkeypatch):
     page = run_page(monkeypatch, ticker="nope", yahoo=nothing)
     assert not page.exception
     assert not any('class="vl-skeleton"' in block for block in html_blocks(page))
+
+
+
+# ---------------------------------------------------------------------------
+# Compare up to four companies: the one on the page and three more (7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def test_the_compare_box_reads_up_to_three_tickers_once_each_without_the_page_company():
+    assert app.compare_tickers("othr", "EXMP") == (["OTHR"], False)
+    assert app.compare_tickers("msft, aapl  nvda", "EXMP") == (["MSFT", "AAPL", "NVDA"], False)
+    assert app.compare_tickers("MSFT, msft, EXMP, AAPL", "EXMP") == (["MSFT", "AAPL"], False)
+    assert app.compare_tickers("A, B, C, D", "EXMP") == (["A", "B", "C"], True)
+    assert app.compare_tickers("exmp", "EXMP") == ([], False)
+
+
+def test_several_companies_are_part_of_the_link():
+    assert app.settings_from_link({"compare": "othr,aapl"}) == {"compare": "OTHR,AAPL"}
+    assert app.settings_from_link({"compare": "a,b,c,d"}) == {}                  # more than three is not a link the page writes
+    assert app.settings_from_link({"compare": "othr,<b>"}) == {}
+    assert app.link_from_state({app.COMPARE_KEY: " othr, aapl "}) == {"compare": "OTHR,AAPL"}
+
+
+def test_three_companies_get_a_column_and_a_bar_set_each(monkeypatch):
+    page = run_compared(monkeypatch, {"compare": "OTHR,ADBE"})
+    assert_footer_and_no_crash(page)
+    table = compare_table_of(page)
+    assert list(table.columns) == ["EXMP", "OTHR", "ADBE"]
+    [chart] = [e for e in tab_named(page, "Compare").get("plotly_chart")]
+    figure = json.loads(chart.proto.spec)
+    assert [trace["name"] for trace in figure["data"]] == ["EXMP", "OTHR", "ADBE"]
+    assert [trace["marker"]["color"] for trace in figure["data"]] == app.COMPARE_COLOURS[:3]
+
+
+def test_one_company_that_cannot_be_loaded_does_not_hide_the_others(monkeypatch):
+    page = run_compared(monkeypatch, {"compare": "NOPE,OTHR"})
+    assert_footer_and_no_crash(page)
+    assert any(c.startswith("Could not load NOPE.") for c in texts(tab_named(page, "Compare").caption))
+    assert list(compare_table_of(page).columns) == ["EXMP", "OTHR"]
