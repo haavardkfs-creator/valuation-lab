@@ -626,3 +626,10 @@ def test_on_a_phone_the_five_multiple_prices_sit_two_to_a_row():
 
 def test_the_glow_never_makes_the_page_scroll_sideways():
     assert ".vl-header { overflow-x: clip; }" in theme.CARD_CSS
+
+
+def test_tables_are_dense_keep_numbers_on_one_line_and_scroll_sideways_when_too_wide():
+    assert '[data-testid="stTable"] th, [data-testid="stTable"] td { border-color: ' in theme.CARD_CSS
+    assert "padding: 0.375rem 0.75rem; }" in theme.CARD_CSS
+    assert '[data-testid="stTable"] { overflow-x: auto; }' in theme.CARD_CSS
+    assert '[data-testid="stTable"] td, [data-testid="stTable"] td * { white-space: nowrap !important; }' in theme.CARD_CSS

@@ -178,7 +178,12 @@ CARD_CSS = f"""
    headers as small taupe capitals like the section labels, the row names on the left in sand, a hovered row lifts.
    Streamlit writes its own left alignment into each cell, so these rules need !important to win. */
 [data-testid="stTable"] table {{ font-size: 0.8125rem; line-height: 1.25rem; border-collapse: collapse; }}
-[data-testid="stTable"] th, [data-testid="stTable"] td {{ border-color: {BORDER}; padding: 0.5rem 0.75rem; }}
+[data-testid="stTable"] th, [data-testid="stTable"] td {{ border-color: {BORDER}; padding: 0.375rem 0.75rem; }}
+/* Terminal-style density (7 Dec 2026): tighter rows, and a number never breaks across two lines. A table wider than
+   the screen scrolls sideways inside its own box instead of squeezing its columns (on a phone, mostly). Streamlit's own
+   table style sets the wrapping, so only !important keeps a number whole. */
+[data-testid="stTable"] {{ overflow-x: auto; }}
+[data-testid="stTable"] td, [data-testid="stTable"] td * {{ white-space: nowrap !important; }}
 [data-testid="stTable"] thead th {{ color: {GREY}; font-weight: {WEIGHT_MEDIUM}; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: bottom; }}
 [data-testid="stTable"] td, [data-testid="stTable"] thead th {{ text-align: right !important; }}
 [data-testid="stTable"] tbody th, [data-testid="stTable"] thead th:first-child {{ text-align: left !important; color: {SAND}; font-weight: {WEIGHT_REGULAR}; }}
