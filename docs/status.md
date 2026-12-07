@@ -504,8 +504,12 @@
   quality numbers, one-off adjustment, checks) moved out of `app.py` word for word; no maths changed and no Streamlit in the
   engine. `test_engine.py` (8 tests): Adobe $316.66 with the industry beta, $305.60 with Yahoo's, the five multiples prices.
   All 477 page tests unchanged; 1,391 tests pass.
-- Next: `engine.py` part 2, one call (`value_company`) that the page and the Compare tab both use; then the keep-awake job,
-  then the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at a time.
+- Done (in the open pull request): `engine.py`, part 2 of 2. `value_company` returns every number for one company in one call;
+  its two halves, `value_dcf` (DCF, multiples, the model's WACC, or the reason a DCF cannot be built) and `overview_numbers`
+  (the Overview on the last fiscal year, the last twelve months and the quality numbers), are what the page and the Compare tab
+  now call. No maths changed. 4 new tests; 1,395 tests pass.
+- Next: the keep-awake job, then the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
+  a time.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:

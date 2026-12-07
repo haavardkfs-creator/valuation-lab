@@ -3523,13 +3523,9 @@ def value_for_compare(ticker, growth_shift, margin_shift, terminal_growth_rate, 
     company = add_industry(company)
     company = apply_beta_choice(company, st.session_state.get(YAHOO_BETA_KEY, False))
     company = apply_live_risk_free(company, live_risk_free)
-    try:
-        dcf, multiples = run_valuation(company, build_dcf_inputs(company, growth_shift, margin_shift), terminal_growth_rate, wacc_override)
-        dcf_error = None
-    except ValueError as error:
-        dcf = multiples = None
-        dcf_error = str(error)
-    return {"company": company, "dcf": dcf, "multiples": multiples, "overview": company_overview(company), "dcf_error": dcf_error}
+    valued = engine.value_dcf(company, growth_shift, margin_shift, terminal_growth_rate, wacc_override)
+    dcf_error = None if valued["dcf_error"] is None else str(valued["dcf_error"])
+    return {"company": company, "dcf": valued["dcf"], "multiples": valued["multiples"], "overview": company_overview(company), "dcf_error": dcf_error}
 
 
 def compare_column(valued):
@@ -3691,17 +3687,12 @@ def draw_page():
         # for when a company is found again.
         st.html(f"<style>.st-key-{STRIP_KEY} {{ display: none; }}</style>")
         return
-    try:
-        dcf_inputs = build_dcf_inputs(company, growth_shift, margin_shift)
-        dcf, multiples = run_valuation(company, dcf_inputs, terminal_growth_rate, wacc_override)
-        base_wacc = model_wacc(dcf_inputs)
-        dcf_error = None
-    except ValueError as error:
-        # The company itself loaded, but a DCF cannot be built from its figures (a company that lost money
-        # has no tax rate to start from). The overview and the history do not need one, so they are still drawn.
-        dcf_inputs = dcf = multiples = base_wacc = None
-        dcf_error = error
-    overview = company_overview(company)
+    # If a DCF cannot be built from the company's figures (a company that lost money has no tax rate to start from),
+    # dcf_error says why; the overview and the history do not need one, so they are still drawn.
+    valued = engine.value_dcf(company, growth_shift, margin_shift, terminal_growth_rate, wacc_override)
+    dcf_inputs, dcf, multiples, base_wacc, dcf_error = (
+        valued["dcf_inputs"], valued["dcf"], valued["multiples"], valued["base_wacc"], valued["dcf_error"],
+    )
     draw_presets(presets_box)
     if dcf is not None:
         fill_slider_hints(hint_boxes, dcf_inputs, terminal_growth_rate, wacc_override)
@@ -3725,8 +3716,7 @@ def draw_page():
             history, history_error = load_history(company["ticker"], company.get("usd_per_statement_unit", 1.0)), None
         except ValueError as error:
             history, history_error = None, str(error)
-    overview = apply_ttm(overview, company, apply_adjustment_to_ttm(ttm, adjustment), ttm_error)
-    overview = apply_quality(overview, company, history)
+    overview = engine.overview_numbers(company, ttm, history, ttm_error, adjustment)
     year_labels = forecast_year_labels(company, assumptions.STARTING_POINT_YEARS if dcf_inputs is None else len(dcf_inputs["growth_rates"]))
     if dcf_error is not None:
         # No DCF to draw, so only the tabs that do not need one: the overview (with the reason on top) and the glossary.

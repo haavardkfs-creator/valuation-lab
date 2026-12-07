@@ -91,3 +91,40 @@ def test_the_engine_does_not_use_streamlit():
     imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
     assert "streamlit" not in imported
     assert imported <= {"assumptions", "valuation"}
+
+
+def test_value_company_gives_every_number_for_adobe_in_one_call():
+    company = engine.apply_beta_choice(data.snapshot_source("ADBE"), False)
+    valued = engine.value_company(company)
+    assert valued["dcf_error"] is None
+    assert valued["dcf"]["implied_share_price"] == close(316.66477745473156)   # WACC sheet C37
+    assert valued["base_wacc"] == close(valued["dcf"]["wacc"])                 # no WACC typed in, so the two agree
+    assert valued["multiples"]["median_price"] == close(390.5925)
+    assert valued["overview"]["ttm_period_end"] is None                        # no last twelve months given
+    assert valued["overview"]["ev_sales"] == close(engine.company_overview(company)["ev_sales"])
+
+
+def test_value_company_follows_the_sliders_and_a_typed_in_wacc():
+    company = engine.apply_beta_choice(data.snapshot_source("ADBE"), True)
+    moved = engine.value_company(company, growth_shift=0.01, margin_shift=0.01, wacc_override=0.09)
+    assert moved["dcf"]["wacc"] == close(0.09)
+    assert moved["base_wacc"] == close(0.1092663186975655)          # the heatmap stays centred on the model's WACC
+    assert moved["dcf"]["implied_share_price"] > 305.60
+
+
+def test_a_company_whose_dcf_cannot_be_built_still_gets_its_overview():
+    loss = dict(data.snapshot_source("ADBE"), ticker="LOSS", ebit=-900.0, income_before_tax=-1000.0, income_tax=50.0,
+                net_income=-1050.0)
+    valued = engine.value_company(loss)
+    assert isinstance(valued["dcf_error"], ValueError)
+    assert valued["dcf"] is None and valued["multiples"] is None and valued["base_wacc"] is None
+    assert valued["overview"]["ev_sales"] is not None
+
+
+def test_the_overview_moves_onto_the_last_twelve_months_with_the_adjustment():
+    company = data.snapshot_source("ADBE")
+    ttm = {"debt": 6000.0, "cash_and_investments": 7000.0, "revenue": 24000.0, "operating_income": 9000.0,
+           "depreciation_and_amortisation": 800.0, "net_income": 7000.0, "period_end": "2026-08-31"}
+    overview = engine.overview_numbers(company, ttm=ttm, adjustment=-500.0)
+    assert overview["ttm_period_end"] == "2026-08-31"
+    assert overview["operating_margin"] == close(8500.0 / 24000.0)      # 9,000 minus the 500 adjustment, over revenue

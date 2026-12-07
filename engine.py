@@ -408,3 +408,39 @@ def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, profil
         wacc_gap_floor=assumptions.WACC_GAP_WARNING,
     )
     return checks, industry
+
+
+def value_dcf(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,
+              wacc_override=None):
+    """Value a company with the page's settings: its DCF inputs, the DCF, the multiples and the model's own WACC (which the
+    heatmap is centred on). When a DCF cannot be built, for example for a company that lost money, those four are None and
+    "dcf_error" holds the reason; otherwise "dcf_error" is None.
+    """
+    try:
+        dcf_inputs = build_dcf_inputs(company, growth_shift, margin_shift)
+        dcf, multiples = run_valuation(company, dcf_inputs, terminal_growth_rate, wacc_override)
+        base_wacc = model_wacc(dcf_inputs)
+    except ValueError as error:
+        return {"dcf_inputs": None, "dcf": None, "multiples": None, "base_wacc": None, "dcf_error": error}
+    return {"dcf_inputs": dcf_inputs, "dcf": dcf, "multiples": multiples, "base_wacc": base_wacc, "dcf_error": None}
+
+
+def overview_numbers(company, ttm=None, history=None, ttm_error=None, adjustment=0.0):
+    """Work out the Overview's numbers: the last fiscal year's, with the ones compared with peers moved onto the last
+    twelve months when they are available, and the quality numbers from the history. The one-off adjustment is applied to
+    the last twelve months here; the company's own figures should already carry it (see apply_adjustment).
+    """
+    overview = company_overview(company)
+    overview = apply_ttm(overview, company, apply_adjustment_to_ttm(ttm, adjustment), ttm_error)
+    return apply_quality(overview, company, history)
+
+
+def value_company(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,
+                  wacc_override=None, ttm=None, history=None, ttm_error=None, adjustment=0.0):
+    """Return every number the page shows for one company in one call: the DCF and multiples from value_dcf, plus the
+    Overview's numbers under "overview". With no settings given it is the base case (no slider moved, the model's own WACC).
+    """
+    return dict(
+        value_dcf(company, growth_shift, margin_shift, terminal_growth_rate, wacc_override),
+        overview=overview_numbers(company, ttm, history, ttm_error, adjustment),
+    )

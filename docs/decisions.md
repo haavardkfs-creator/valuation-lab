@@ -1251,3 +1251,9 @@ and its 477 tests work unchanged. `test_engine.py` checks Adobe's snapshot again
 beta (WACC sheet C37), $305.60 with Yahoo's beta (valuation C26), the five multiples prices, and that the engine imports
 nothing but `assumptions` and `valuation`. Next: one call, `value_company`, that returns everything for the page and the
 Compare tab.
+
+**7 Dec 2026 — `engine.py` part 2: one call for the page's numbers.** `value_company(company, sliders...)` returns the DCF
+inputs, the DCF, the multiples, the model's own WACC, the reason when no DCF can be built, and the Overview numbers. It is
+made of two halves, `value_dcf` and `overview_numbers`, because the page draws its header from the DCF before the history and
+the last twelve months have loaded, and the Compare tab needs only the first half. Picking the peers, the one-off amount, the
+beta tick box and today's Treasury rate stay in `app.py`, because they read the page's boxes. No maths changed.
