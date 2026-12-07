@@ -529,12 +529,16 @@
   took (measured locally, 7 Dec 2026). `theme.CHART_LAYOUT_TEMPLATE` is now built once when the page starts, and a redraw
   takes about 0.7 seconds. Nothing looks different. 1 new test; 1,396 tests pass. Part 2, drawing only the open tab, goes
   with "each tab gets its own link", because about 125 page tests then need to open their tab first.
-- Done (in the open pull request): the home screen. A first visit with nothing in the address lands on a home screen instead
+- Done (merged, PR 105): the home screen. A first visit with nothing in the address lands on a home screen instead
   of Adobe's page: the question "What is a company really worth?", one sentence on what the tool does, four example tickers
   as buttons (ADBE, AMD, AKRBP.OL, BKNG), a sample result (Adobe from the Excel model through `engine.value_dcf`: $316.66
   against the 2 Nov 2026 price of $251.47) and three short steps. Typing a ticker, clicking a match or an example opens the
   company; a shared link skips the home screen, and the home screen's address stays bare. No glow (it stays the large
   number's alone). 5 new tests; the page tests start past the home screen.
+- Done (in the open pull request): the key numbers strip. One dense line under the company's name, like a terminal's
+  quote line: the 52-week range (from the price chart's closes; left out without them), market value, enterprise value,
+  EV/EBITDA, P/E and operating margin (marked TTM or FY, as in the Overview) and last year's revenue growth. No new maths:
+  every figure is one the page already works out. On a phone it scrolls sideways. 3 new tests.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year

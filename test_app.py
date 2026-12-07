@@ -5249,3 +5249,47 @@ def test_a_shared_link_skips_the_home_screen(monkeypatch):
     page = run_linked(monkeypatch, {"ticker": "ADBE"})
     assert_footer_and_no_crash(page)
     assert "<h1>Adobe Inc.</h1>" in header_of(page)
+
+
+# ---------------------------------------------------------------------------
+# The key numbers strip: one dense line of figures under the header (7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def strip_of(page):
+    """The key numbers strip's HTML."""
+    [strip] = [block for block in html_blocks(page) if 'class="vl-strip"' in block]
+    return strip
+
+
+def test_adobes_page_shows_the_key_numbers_strip_from_the_overview(monkeypatch):
+    page = snapshot_page(monkeypatch)                  # the snapshot: no Yahoo, so no price year and no last twelve months
+    assert_footer_and_no_crash(page)
+    strip = strip_of(page)
+    company = data.snapshot_source("ADBE")
+    overview = app.company_overview(company)
+    for label, value in [
+        ("Market value", theme.money_short(overview["market_value"])),
+        ("Enterprise value", theme.money_short(overview["enterprise_value"])),
+        ("EV/EBITDA (FY)", f"{overview['ev_ebitda']:.1f}x"),
+        ("P/E (FY)", f"{overview['pe']:.1f}x"),
+        ("Revenue growth (FY)", app.percent(overview["revenue_growth"])),
+    ]:
+        assert f'<span class="vl-strip-label">{label}</span><span class="vl-strip-value">{value}</span>' in strip
+    assert "52-week range" not in strip                # no price year, so no range rather than a made-up one
+
+
+def test_the_strip_gives_the_52_week_range_and_moves_to_ttm_when_the_page_has_it():
+    company = data.snapshot_source("ADBE")
+    overview = dict(app.company_overview(company), ttm_period_end="2026-08-31")
+    prices = [{"date": "2025-12-08", "close": 310.0}, {"date": "2026-06-01", "close": 240.5}, {"date": "2026-12-04", "close": 251.0}]
+    items = dict(app.key_numbers(overview, prices))
+    assert items["52-week range"] == "$240.50 – $310.00"
+    assert "EV/EBITDA (TTM)" in items and "P/E (TTM)" in items and "Op. margin (TTM)" in items
+    assert "Revenue growth (FY)" in items              # growth stays on the fiscal year, as in the Overview
+
+
+def test_a_company_with_no_dcf_still_gets_its_key_numbers(monkeypatch):
+    loss = dict(ADOBE_YAHOO_INCOME, **{"Pretax Income": (-100e6, 50e6)})
+    page = run_page(monkeypatch, ticker="loss", yahoo=fake_statements_ticker(income=loss))
+    assert_footer_and_no_crash(page)
+    assert "Market value" in strip_of(page)

@@ -346,6 +346,14 @@ CARD_CSS = f"""
 .vl-home-step-title {{ color: {TEXT}; font-size: 0.9375rem; font-weight: {WEIGHT_MEDIUM}; margin: 0.375rem 0 0.375rem 0; }}
 .vl-home-step-text {{ color: {SAND}; font-size: 0.8125rem; line-height: 1.25rem; }}
 
+/* The key numbers strip under the header (7 Dec 2026): one dense line of figures, like a terminal's quote line, each
+   a small label over its value, with a hairline between them. On a phone it scrolls sideways instead of wrapping. */
+.vl-strip {{ display: flex; flex-wrap: wrap; border-top: 1px solid {BORDER}; border-bottom: 1px solid {BORDER}; margin: 0 0 1.25rem 0; }}
+.vl-strip-item {{ display: flex; flex-direction: column; gap: 0.25rem; padding: 0.625rem 1.25rem; border-left: 1px solid {BORDER}; }}
+.vl-strip-item:first-child {{ padding-left: 0; border-left: 0; }}
+.vl-strip-label {{ color: {GREY}; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }}
+.vl-strip-value {{ color: {TEXT}; font-size: 0.875rem; font-weight: {WEIGHT_MEDIUM}; white-space: nowrap; }}
+
 /* On a phone: the 16 px gutter, and a little less padding in the cards so the numbers are not squeezed. */
 @media (max-width: 640px) {{
     .block-container {{ padding-left: 1rem; padding-right: 1rem; padding-top: 3.5rem; }}     /* clear of Streamlit's own top bar */
@@ -363,6 +371,8 @@ CARD_CSS = f"""
     .vl-name h1 {{ font-size: 1.75rem; }}
     .vl-hero-row {{ gap: 1.5rem; padding: 1.5rem 0; }}
     .vl-home {{ padding: 1.5rem 0 1rem 0; }}
+    .vl-strip {{ flex-wrap: nowrap; overflow-x: auto; }}
+    .vl-strip-item {{ padding: 0.5rem 0.875rem; }}
     .vl-home h1 {{ font-size: 1.75rem; line-height: 2.25rem; }}
     /* The four example tickers sit two to a row instead of four buttons stacked down the screen. */
     .st-key-{HOME_TRY_KEY} [data-testid="stHorizontalBlock"] {{ flex-flow: row wrap; gap: 0.5rem; }}
@@ -593,6 +603,17 @@ def home_steps_html():
         for number, (title, text) in enumerate(HOME_STEPS, start=1)
     )
     return f'<div class="vl-home-steps">{steps}</div>'
+
+
+def key_numbers_html(items):
+    """Write the key numbers strip: one line of (label, value) pairs, each a small label over its value. The values are
+    already written as text by the page."""
+    cells = "".join(
+        f'<div class="vl-strip-item"><span class="vl-strip-label">{html.escape(label)}</span>'
+        f'<span class="vl-strip-value">{html.escape(value)}</span></div>'
+        for label, value in items
+    )
+    return f'<div class="vl-strip">{cells}</div>'
 
 
 def header_html(company_name, ticker, verdict, cards, basis, verdict_help=None, side_cards=()):
