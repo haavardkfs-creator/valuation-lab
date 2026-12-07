@@ -494,6 +494,11 @@
   `valuation.debt_to_equity` and `valuation.relevered_beta` match them; `INDUSTRY_UNLEVERED_BETA` in `assumptions.py`
   covers the same four Yahoo industries as the checks. Nothing on the page yet. Next: the page uses it by default,
   with a tick box for Yahoo's beta.
+- Done: industry beta, step 2 of 2 (7 Dec 2026). The page now uses the industry beta by default for every company whose
+  Yahoo industry has a Damodaran figure (the same four as the checks tab), relevered for its own debt. Adobe's page:
+  beta 1.31, WACC 10.64%, $316.66 (WACC C34-C37). "Use Yahoo's beta instead of the industry's" under "WACC and rates"
+  brings back the old beta (Adobe 1.38 and $305.60; others the adjusted Yahoo beta), and is part of the shareable link
+  (`yahoo_beta=1`). The WACC table names the source. Page tests that check the workbook's Yahoo-beta cells tick that box.
 - Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:

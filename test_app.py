@@ -65,12 +65,17 @@ def forget_remembered_figures():
     st.cache_data.clear()
 
 
-def run_page(monkeypatch, ticker=None, yahoo=None):
+def run_page(monkeypatch, ticker=None, yahoo=None, yahoo_beta=False):
     """Run the page with a fake Yahoo (Adobe-like figures unless told otherwise), optionally
-    after typing a ticker into the box. Returns the page as the test runner sees it.
+    after typing a ticker into the box. `yahoo_beta=True` ticks "Use Yahoo's beta", which is how the
+    Excel base case is built, so the page's numbers can be checked against the workbook's cells.
+    Returns the page as the test runner sees it.
     """
     monkeypatch.setattr("yfinance.Ticker", yahoo or fake_statements_ticker())
-    page = AppTest.from_file(APP_FILE, default_timeout=60).run()
+    page = AppTest.from_file(APP_FILE, default_timeout=60)
+    if yahoo_beta:
+        page.session_state[app.YAHOO_BETA_KEY] = True
+    page = page.run()
     if ticker is not None:
         page.text_input(key=app.TICKER_BOX_KEY).set_value(ticker).run()
     return page
@@ -149,7 +154,7 @@ def test_adobe_falls_back_to_the_snapshot_when_yahoo_cannot_be_reached(monkeypat
         def __init__(self, ticker):
             raise ConnectionError("no internet")
 
-    page = run_page(monkeypatch, yahoo=BrokenTicker)
+    page = run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)
     assert_footer_and_no_crash(page)
     assert any("could not be reached" in warning for warning in texts(page.warning))
     assert metrics(page)["DCF implied price"] == "$305.60"
@@ -191,7 +196,7 @@ def test_the_page_shows_the_base_case_sentence_under_the_price(monkeypatch):
         def __init__(self, ticker):
             raise ConnectionError("no internet")
 
-    page = run_page(monkeypatch, yahoo=BrokenTicker)          # the snapshot, so the exact Excel numbers
+    page = run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)          # the snapshot, so the exact Excel numbers
     assert_footer_and_no_crash(page)
     assert story_of(page) == app.price_story("Adobe Inc.", 0.081, 0.3765, 305.60, 305.60 / 251.47 - 1, 251.47)
 
@@ -218,12 +223,13 @@ def test_a_company_with_no_dcf_gets_no_sentence(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def snapshot_page(monkeypatch):
-    """The page with Yahoo out of reach, so Adobe comes from the snapshot and the numbers are the Excel model's."""
+    """The page with Yahoo out of reach and Yahoo's beta ticked, so Adobe comes from the snapshot and the numbers are
+    the Excel model's."""
     class BrokenTicker:
         def __init__(self, ticker):
             raise ConnectionError("no internet")
 
-    return run_page(monkeypatch, yahoo=BrokenTicker)
+    return run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)
 
 
 def test_the_hint_says_what_the_slider_means_and_what_one_point_is_worth():
@@ -627,7 +633,7 @@ def test_the_limits_themselves_do_not_trigger_a_caution():
 
 
 def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_caution(monkeypatch):
-    page = run_page(monkeypatch)
+    page = run_page(monkeypatch, yahoo_beta=True)
     assert not page.warning
     assert any("The terminal value is 70% of the enterprise value." in caption for caption in texts(page.caption))
 
@@ -1119,7 +1125,7 @@ def test_the_wacc_table_says_where_adobes_inputs_come_from():
 
 
 def test_the_wacc_table_is_on_the_page_and_its_wacc_is_the_one_the_dcf_uses(monkeypatch):
-    page = run_page(monkeypatch)
+    page = run_page(monkeypatch, yahoo_beta=True)
     assert "How the WACC is built" in texts(page.subheader)
     table = wacc_table_of(page)
     assert table.loc["Beta", "Where it comes from"] == "Yahoo Finance, 5-year monthly"      # live, not the snapshot
@@ -1627,7 +1633,7 @@ def test_the_pages_implied_figures_match_the_solver_for_the_pages_price(monkeypa
     page = run_page(monkeypatch, yahoo=adobe_with_four_years())
     company = data.get_company_data_with_fallback("ADBE")[0]
     answers = valuation.reverse_dcf(
-        app.build_dcf_inputs(company, 0, 0), company["share_price"], assumptions.TERMINAL_GROWTH_RATE, None,
+        app.build_dcf_inputs(app.apply_beta_choice(company, False), 0, 0), company["share_price"], assumptions.TERMINAL_GROWTH_RATE, None,
         assumptions.REVERSE_DCF_SEARCH_RANGE, assumptions.REVERSE_DCF_TOLERANCE,
     )
     assert metrics(page)["Operating margin it implies"] == app.percent(answers["margin"]["implied_average"])
@@ -1717,7 +1723,7 @@ def test_the_tables_prices_are_the_models_for_each_pair_of_shifts(monkeypatch):
     table = margin_growth_table_of(page)
     company = data.get_company_data_with_fallback("ADBE")[0]
     expected = valuation.margin_growth_table(
-        app.build_dcf_inputs(company, 0, 0), assumptions.TERMINAL_GROWTH_RATE, None,
+        app.build_dcf_inputs(app.apply_beta_choice(company, False), 0, 0), assumptions.TERMINAL_GROWTH_RATE, None,
         assumptions.MARGIN_GROWTH_TABLE_MARGIN_SHIFTS, assumptions.MARGIN_GROWTH_TABLE_GROWTH_SHIFTS,
     )
     assert table.to_numpy().flatten().tolist() == pytest.approx([price for row in expected["prices"] for price in row])
@@ -2432,17 +2438,43 @@ def test_another_company_uses_the_adjusted_beta_and_the_table_shows_both(monkeyp
     assert "adjusted" in wacc.loc["Beta", "Where it comes from"]
 
 
-def test_adobe_keeps_its_observed_beta(monkeypatch):
-    page = run_page(monkeypatch)
+def test_adobe_keeps_its_observed_beta_when_yahoos_beta_is_ticked(monkeypatch):
+    page = run_page(monkeypatch, yahoo_beta=True)
     wacc = wacc_table_of(page)
     assert wacc.loc["Beta", "Value"] == "1.38"
     assert "adjusted" not in wacc.loc["Beta", "Where it comes from"]
 
 
+def test_by_default_adobe_uses_the_software_industry_beta_relevered_like_wacc_c34(monkeypatch):
+    page = run_page(monkeypatch, yahoo=BrokenYahoo)          # the snapshot: Yahoo's beta 1.38, as in the workbook
+    wacc = wacc_table_of(page)
+    assert wacc.loc["Beta", "Value"] == "1.31 (industry 1.25 without debt; Yahoo 1.38)"         # WACC C34
+    assert wacc.loc["Beta", "Where it comes from"].startswith("Damodaran, Betas by Sector (US)")
+    assert wacc.loc["Cost of equity", "Value"] == "11.07%"                                       # WACC C35
+    assert wacc.loc["WACC", "Value"] == "10.64%"                                                 # WACC C36
+    assert metrics(page)["DCF implied price"] == "$316.66"                                       # WACC C37
+
+
+def test_a_company_whose_industry_has_no_beta_keeps_yahoos_adjusted_beta():
+    company = dict(data.get_company_data("ADBE"), ticker="WIDG", industry="Widgets")
+    assert app.apply_beta_choice(company, False) == company
+    assert app.apply_beta_choice(dict(company, industry="Semiconductors"), True)["industry"] == "Semiconductors"
+    assert "industry_unlevered_beta" not in app.apply_beta_choice(dict(company, industry="Semiconductors"), True)
+    chip = app.apply_beta_choice(dict(company, industry="semiconductors"), False)
+    assert chip["industry_unlevered_beta"] == 1.50
+
+
+def test_yahoos_beta_is_part_of_the_link():
+    assert app.settings_from_link({"yahoo_beta": "1"}) == {"yahoo_beta": True}
+    assert app.settings_from_link({"yahoo_beta": "0"}) == {}
+    assert app.link_from_state({app.YAHOO_BETA_KEY: True}) == {"yahoo_beta": "1"}
+    assert app.link_from_state({app.YAHOO_BETA_KEY: False}) == {}
+
+
 def test_the_model_beta_is_the_observed_one_for_adobe_and_adjusted_for_others():
     adobe = dict(data.get_company_data("ADBE"), beta=1.5)
-    assert app.model_beta(adobe) == 1.5
-    assert app.model_beta(dict(adobe, ticker="PFE", beta=0.3)) == pytest.approx(2 / 3 * 0.3 + 1 / 3)
+    assert app.model_beta(adobe, 0.18) == 1.5
+    assert app.model_beta(dict(adobe, ticker="PFE", beta=0.3), 0.21) == pytest.approx(2 / 3 * 0.3 + 1 / 3)
 
 
 def test_the_adjusted_beta_lifts_a_low_beta_companys_wacc_and_lowers_a_high_beta_companys(monkeypatch):
@@ -4140,7 +4172,7 @@ def test_the_analyst_cards_have_a_question_mark_with_their_own_text(monkeypatch)
 
 
 def test_the_analyst_headline_compares_the_target_with_the_price_and_with_the_dcf(monkeypatch):
-    page = run_page(monkeypatch, yahoo=yahoo_with_analysts())
+    page = run_page(monkeypatch, yahoo=yahoo_with_analysts(), yahoo_beta=True)
     overview = tab_named(page, "Overview")
     headline = next(element for element in overview.markdown if element.value.startswith("**Analysts rate"))
     assert headline.value.startswith(
@@ -4704,7 +4736,7 @@ class BrokenYahoo:
 
 def run_snapshot_with_live_rate(monkeypatch, percent=4.5, tick=True):
     monkeypatch.setattr("data.get_macro_backdrop", lambda: macro_rows_with_yield(percent))
-    page = run_page(monkeypatch, yahoo=BrokenYahoo)
+    page = run_page(monkeypatch, yahoo=BrokenYahoo, yahoo_beta=True)          # the workbook's beta, to match its cells
     if tick:
         page.checkbox(key=app.LIVE_RF_KEY).check().run()
     return page
@@ -4745,7 +4777,7 @@ def test_the_rates_box_says_which_rates_are_swapped_and_warns_about_the_risk_pre
 
 def test_a_yield_fred_cannot_give_leaves_the_models_own_rate_and_says_so(monkeypatch):
     monkeypatch.setattr("data.get_macro_backdrop", lambda: (_ for _ in ()).throw(data.SourceUnavailable("No FRED key is set.")))
-    page = run_page(monkeypatch, yahoo=BrokenYahoo)
+    page = run_page(monkeypatch, yahoo=BrokenYahoo, yahoo_beta=True)
     page.checkbox(key=app.LIVE_RF_KEY).check().run()
     assert_footer_and_no_crash(page)
     assert "Today's yield is not available (No FRED key is set.) so the model's own risk-free rate is used." in texts(page.warning)
@@ -4807,10 +4839,11 @@ def test_the_live_rate_is_part_of_the_link(monkeypatch):
     assert app.link_from_state({app.LIVE_RF_KEY: True}) == {"live_rf": "1"}
     assert app.link_from_state({app.LIVE_RF_KEY: False}) == {}
     monkeypatch.setattr("data.get_macro_backdrop", lambda: macro_rows_with_yield(4.5))
-    page = run_linked(monkeypatch, {"live_rf": "1"}, yahoo=BrokenYahoo)
+    page = run_linked(monkeypatch, {"live_rf": "1", "yahoo_beta": "1"}, yahoo=BrokenYahoo)
     assert page.checkbox(key=app.LIVE_RF_KEY).value is True
+    assert page.checkbox(key=app.YAHOO_BETA_KEY).value is True
     assert metrics(page)["DCF implied price"] == "$336.18"
-    assert address_of(page) == {"live_rf": "1"}
+    assert address_of(page) == {"live_rf": "1", "yahoo_beta": "1"}
 
 
 def test_the_macro_caption_says_the_numbers_become_an_input_only_if_the_box_is_ticked(monkeypatch):
@@ -4996,7 +5029,7 @@ def test_an_industry_already_in_the_figures_is_used_without_asking_yahoo(monkeyp
 # ---------------------------------------------------------------------------
 
 def test_adobes_checks_tab_shows_four_passes_and_growth_for_free(monkeypatch):
-    page = run_page(monkeypatch)
+    page = run_page(monkeypatch, yahoo_beta=True)          # Yahoo's beta, as in the checks sheet
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
     assert "**4 of 5 checks pass.**" in lines

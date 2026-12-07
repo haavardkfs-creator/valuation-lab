@@ -229,6 +229,12 @@ HELP_TEXTS = {
         "against the forecast years (five, or ten for a fast grower). Above {terminal_limit} the ring turns red: the price then rests mostly on the far future, so "
         "a small change in the WACC or terminal growth can move it a lot.",
     ),
+    "yahoo_beta": (
+        "Industry beta or Yahoo's beta",
+        "Unticked, the model uses the industry's beta from Damodaran, with debt taken out, then put back for this "
+        "company's own borrowing. It averages hundreds of companies, so it is steadier than one company's five years "
+        "of monthly prices. Ticked, it uses Yahoo's beta for this company alone, as the Excel base case does.",
+    ),
     "check_exit_multiple": (
         "Exit multiple check",
         "The terminal value divided by the last forecast year's EBITDA: the EV/EBITDA multiple the DCF quietly "
