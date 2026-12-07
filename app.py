@@ -170,6 +170,14 @@ PEERS_KEY_START = "peers_"
 ONE_OFF_KEY_START = "oneoff_"
 LINK_LOADED_KEY = "link_loaded"
 COMPARE_KEY = "compare_ticker"          # the box in the Compare tab where the second company is typed
+TAB_KEY = "open_tab"                    # which tab is open (its question, from TAB_LABELS); the link holds its short name
+PEER_CHART_KEY = "peer_chart_multiple"  # the switch above the peer bar chart (Multiples tab)
+# Only the open tab is drawn, and Streamlit forgets a box that is not drawn. These boxes sit inside a tab, so their
+# settings are handed back to Streamlit on every redraw (keep_tab_settings) and survive a visit to another tab.
+KEPT_TAB_SETTINGS = (PEERS_KEY_START, COMPARE_KEY, PEER_CHART_KEY)
+# The page tests set this to check every tab's content in one run, as before tabs were drawn only when open. The page
+# itself never sets it, so a reader always gets the lazy tabs.
+DRAW_EVERY_TAB_KEY = "draw_every_tab"
 SOURCE_NOTE_KEY = "source_note"        # the box under the header that says where the figures came from (CSS class st-key-source_note)
 ABOUT_KEY = "about_company"          # the closed "About" box under the header (see draw_company_profile)
 STORY_KEY = "price_story"            # the box under the headline cards with the plain sentence (see price_story)
@@ -246,6 +254,9 @@ def settings_from_link(params):
     peers = params.get("peers", "")
     if peers and len(peers) <= assumptions.LINK_PEERS_MAX_CHARACTERS and LINK_PEERS_PATTERN.fullmatch(peers):
         settings["peers"] = peers
+    tab = params.get("tab", "")
+    if tab in TAB_LINK_NAMES:
+        settings["tab"] = TAB_LINK_NAMES[tab]
     return settings
 
 
@@ -280,6 +291,9 @@ def link_from_state(state):
     peers = list(state.get(PEERS_KEY_START + ticker) or [])
     if peers and not (ticker == DEFAULT_TICKER and peers == ADOBE_PEERS):      # Adobe's own Excel peers need no mention
         params["peers"] = ", ".join(peers)
+    tab = state.get(TAB_KEY, PAGE_TABS[0])
+    if tab != PAGE_TABS[0]:                                                   # the Overview, the first tab, needs no mention
+        params["tab"] = next(name for name, label in TAB_LINK_NAMES.items() if label == tab)
     return params
 
 
@@ -314,6 +328,16 @@ def load_link():
     if "peers" in settings:
         # The peer box holds a list of tickers; the address holds them as text, separated by commas.
         st.session_state[PEERS_KEY_START + ticker] = parse_peer_tickers(settings["peers"], ticker, assumptions.MAX_TYPED_PEERS)[0]
+    if "tab" in settings:
+        st.session_state[TAB_KEY] = settings["tab"]
+
+
+def keep_tab_settings():
+    """Hand the settings of the boxes inside tabs (the peers, the Compare box, the peer chart switch) back to Streamlit at
+    the start of every redraw, so they are kept while another tab is open and the box is not drawn."""
+    for key in list(st.session_state):
+        if str(key).startswith(KEPT_TAB_SETTINGS):
+            st.session_state[key] = st.session_state[key]
 
 
 def write_link():
@@ -2494,7 +2518,8 @@ def draw_peer_charts(multiples, peers, own_label, overview, company_name):
     shows.
     """
     labels = [label for label, _peer, _own, _median in PEER_CHART_MULTIPLES]
-    chosen = st.radio("Compare one multiple", labels, index=labels.index("EV/EBITDA"), horizontal=True, key="peer_chart_multiple")
+    start = {} if PEER_CHART_KEY in st.session_state else {"index": labels.index("EV/EBITDA")}     # only the first time
+    chosen = st.radio("Compare one multiple", labels, horizontal=True, key=PEER_CHART_KEY, **start)
     label, peer_key, own_key, median_key = next(entry for entry in PEER_CHART_MULTIPLES if entry[0] == chosen)
     st.markdown(
         f"**{peer_bar_headline(label, company_name, overview[own_key], multiples[median_key])}**",
@@ -3824,6 +3849,8 @@ TAB_LABELS = {
     "Explanations": "What do the terms mean?",
 }
 PAGE_TABS = list(TAB_LABELS.values())
+# Each tab has its own link: the short name in lower case, for example ?tab=dcf for "What is it worth?".
+TAB_LINK_NAMES = {name.lower(): label for name, label in TAB_LABELS.items()}
 
 
 # The tickers offered on the home screen, from the plan of 7 Dec 2026: Adobe (the Excel model), a fast grower (AMD), a
@@ -3873,6 +3900,7 @@ def draw_page():
     only the Overview and Explanations tabs.
     """
     load_link()
+    keep_tab_settings()
     ticker = draw_search_bar()
     if st.session_state.get(HOME_KEY):
         draw_home()
@@ -3960,41 +3988,52 @@ def draw_page():
             draw_explanations_tab()
         draw_footer()
         return
-    overview_tab, dcf_tab, multiples_tab, sensitivity_tab, checks_tab, compare_tab, explanations_tab = st.tabs(PAGE_TABS)
-    with overview_tab:
-        draw_football_field(company, dcf, multiples, dcf_inputs, base_wacc, prices, analysts)
-        draw_analyst_view(company, analysts, dcf["implied_share_price"])
-        draw_overview(overview)
-        draw_history(history, history_error, overview, company["company_name"])
-        draw_news_and_management(company["ticker"])
-        draw_macro_backdrop()
-    with dcf_tab:
-        draw_dcf(company, dcf, wacc_override is not None, terminal_growth_rate)
-        draw_excel_download(company, dcf_inputs, dcf, terminal_growth_rate, year_labels)
-        draw_reverse_dcf(company, dcf_inputs, terminal_growth_rate, wacc_override, history)
-        draw_scenarios(company, dcf_inputs, terminal_growth_rate, wacc_override, scenario_settings)
-        draw_assumptions(
-            company, dcf_inputs, year_labels, dcf, terminal_growth_rate, wacc_override is not None,
-            growth_shift, margin_shift,
-        )
-        draw_wacc_build(company, dcf_inputs, source_used, dcf, wacc_override is not None)
-        draw_charts(dcf, year_labels, dcf_inputs["operating_margins"], history)
-    with multiples_tab:
-        draw_multiples(
-            company, suggested_peers, multiples, peers, peer_notes,
-            own_label=f"{company['ticker']} (this company)", overview=overview,
-            company_name=company["company_name"],
-        )
-        draw_precedent_deals(company, overview)
-    with sensitivity_tab:
-        draw_heatmap(company, dcf_inputs, base_wacc)
-        draw_margin_growth_table(company, dcf_inputs, dcf, terminal_growth_rate, wacc_override)
-    with checks_tab:
-        draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate)
-    with compare_tab:
-        draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free)
-    with explanations_tab:
-        draw_explanations_tab()
+    overview_tab, dcf_tab, multiples_tab, sensitivity_tab, checks_tab, compare_tab, explanations_tab = st.tabs(
+        PAGE_TABS, key=TAB_KEY, on_change="rerun",
+    )
+    # Only the open tab is drawn (Streamlit's lazy tabs, design upgrade 4): a slider move redraws one tab, not seven.
+    every_tab = st.session_state.get(DRAW_EVERY_TAB_KEY, False)
+    if every_tab or overview_tab.open:
+        with overview_tab:
+            draw_football_field(company, dcf, multiples, dcf_inputs, base_wacc, prices, analysts)
+            draw_analyst_view(company, analysts, dcf["implied_share_price"])
+            draw_overview(overview)
+            draw_history(history, history_error, overview, company["company_name"])
+            draw_news_and_management(company["ticker"])
+            draw_macro_backdrop()
+    if every_tab or dcf_tab.open:
+        with dcf_tab:
+            draw_dcf(company, dcf, wacc_override is not None, terminal_growth_rate)
+            draw_excel_download(company, dcf_inputs, dcf, terminal_growth_rate, year_labels)
+            draw_reverse_dcf(company, dcf_inputs, terminal_growth_rate, wacc_override, history)
+            draw_scenarios(company, dcf_inputs, terminal_growth_rate, wacc_override, scenario_settings)
+            draw_assumptions(
+                company, dcf_inputs, year_labels, dcf, terminal_growth_rate, wacc_override is not None,
+                growth_shift, margin_shift,
+            )
+            draw_wacc_build(company, dcf_inputs, source_used, dcf, wacc_override is not None)
+            draw_charts(dcf, year_labels, dcf_inputs["operating_margins"], history)
+    if every_tab or multiples_tab.open:
+        with multiples_tab:
+            draw_multiples(
+                company, suggested_peers, multiples, peers, peer_notes,
+                own_label=f"{company['ticker']} (this company)", overview=overview,
+                company_name=company["company_name"],
+            )
+            draw_precedent_deals(company, overview)
+    if every_tab or sensitivity_tab.open:
+        with sensitivity_tab:
+            draw_heatmap(company, dcf_inputs, base_wacc)
+            draw_margin_growth_table(company, dcf_inputs, dcf, terminal_growth_rate, wacc_override)
+    if every_tab or checks_tab.open:
+        with checks_tab:
+            draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate)
+    if every_tab or compare_tab.open:
+        with compare_tab:
+            draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free)
+    if every_tab or explanations_tab.open:
+        with explanations_tab:
+            draw_explanations_tab()
     draw_footer()
 
 
