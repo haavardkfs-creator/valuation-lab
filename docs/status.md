@@ -518,6 +518,8 @@
   of "Does it hold up?" when the DCF price is below zero or more than 10 times the market price (Haavard's pick), with
   the headline starting the same way. `valuation.model_cannot_value`, `CANNOT_VALUE_PRICE_MULTIPLE` in `assumptions.py`,
   `engine.run_checks` adds it, terracotta line in `theme.py`. Today Intel (−$3.20) gets it.
+- Done: the exit multiple check no longer says "Passes" when the terminal value is negative (Intel showed −0.0x against
+  peers' 24.6x on 7 Dec 2026). A negative multiple is now yellow, with a sentence saying why.
 - Next: the keep-awake job, then the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year

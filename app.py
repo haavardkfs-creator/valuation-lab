@@ -1549,7 +1549,12 @@ def check_rows(checks, industry, terminal_cautions):
             f"The terminal value is {exit_check['implied_multiple']:.1f}x year {years} EBITDA, against "
             f"{exit_check['peer_median']:.1f}x for peers today ({exit_check['share_of_peers']:.0%} of it)."
         )
-        if exit_check["status"] == "yellow":
+        if exit_check["implied_multiple"] < 0:
+            exit_sentence = (
+                f"The terminal value is negative ({exit_check['implied_multiple']:.1f}x year {years} EBITDA): after the "
+                "forecast, the model says the company is worth less than nothing, because its free cash flow is below zero."
+            )
+        elif exit_check["status"] == "yellow":
             exit_sentence += " The DCF values the company more richly in the future than peers are valued now."
 
     reinvest = checks["reinvestment"]

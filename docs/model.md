@@ -844,6 +844,8 @@ forecast year, so they work for five-year and ten-year forecasts alike.
    multiple the DCF quietly assumes at the end of the forecast. Adobe: 147,989 ÷ 14,699 = 10.07x, against a peer median
    of 18.20x today (Multiples E12), 55% of it. Yellow when it is above the peer median: a mature company in year 5
    should not be worth more per dollar of EBITDA than its peers are today.
+   A negative multiple (negative terminal value, as for Intel on 7 Dec 2026) is yellow too: it is not cheaper than
+   peers, it says the company is worth less than nothing after the forecast.
 2. **Is growth paid for?** (`checks` C11:C17). A company can only grow by putting money back into the business. Net
    reinvestment = NOPAT − free cash flow; the reinvestment rate is that ÷ NOPAT; the return each new dollar must earn is
    terminal growth ÷ reinvestment rate. Adobe year 5: NOPAT 11,219, free cash flow 12,166, so net reinvestment is −947
