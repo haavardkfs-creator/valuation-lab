@@ -633,3 +633,14 @@ def test_tables_are_dense_keep_numbers_on_one_line_and_scroll_sideways_when_too_
     assert "padding: 0.375rem 0.75rem; }" in theme.CARD_CSS
     assert '[data-testid="stTable"] { overflow-x: auto; }' in theme.CARD_CSS
     assert '[data-testid="stTable"] td, [data-testid="stTable"] td * { white-space: nowrap !important; }' in theme.CARD_CSS
+
+
+def test_on_a_phone_number_cards_sit_two_to_a_row_and_the_tabs_wrap():
+    css = phone_css()
+    assert '[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) { flex-flow: row wrap;' in css
+    assert "flex: 1 1 calc(50% - 0.75rem); min-width: calc(50% - 0.75rem);" in css
+    assert '[data-testid="stTabs"] [role="tablist"] { flex-wrap: wrap;' in css
+
+
+def test_the_quiet_tab_colours_reach_streamlits_current_tabs():
+    assert f'[data-testid="stTab"][aria-selected="false"] p {{ color: {theme.GREY}; }}' in theme.CARD_CSS
