@@ -65,15 +65,17 @@ def forget_remembered_figures():
     st.cache_data.clear()
 
 
-def run_page(monkeypatch, ticker=None, yahoo=None, yahoo_beta=False):
+def run_page(monkeypatch, ticker=None, yahoo=None, yahoo_beta=False, lazy=False):
     """Run the page with a fake Yahoo (Adobe-like figures unless told otherwise), optionally
     after typing a ticker into the box. `yahoo_beta=True` ticks "Use Yahoo's beta", which is how the
     Excel base case is built, so the page's numbers can be checked against the workbook's cells.
+    Every tab is drawn, so one run can check them all; `lazy=True` draws only the open tab, as the page does for a reader.
     Returns the page as the test runner sees it.
     """
     monkeypatch.setattr("yfinance.Ticker", yahoo or fake_statements_ticker())
     page = AppTest.from_file(APP_FILE, default_timeout=60)
     page.session_state[app.HOME_KEY] = False                 # straight to the company page, as after a click on the home screen
+    page.session_state[app.DRAW_EVERY_TAB_KEY] = not lazy
     if yahoo_beta:
         page.session_state[app.YAHOO_BETA_KEY] = True
     page = page.run()
@@ -2798,6 +2800,7 @@ def test_when_yahoo_is_busy_the_section_says_so_and_the_rest_of_the_page_still_w
     monkeypatch.setattr("data._yahoo_busy_until", 10**12)         # Adobe then comes from its snapshot, without Yahoo
     page = AppTest.from_file(APP_FILE, default_timeout=60)
     page.session_state[app.HOME_KEY] = False                 # straight to Adobe's page, past the home screen
+    page.session_state[app.DRAW_EVERY_TAB_KEY] = True
     page = page.run()
     assert_footer_and_no_crash(page)
     assert any(caption.startswith("The news and the officers are not available right now.") for caption in texts(page.caption))
@@ -4409,11 +4412,12 @@ def test_the_sources_line_names_fred():
 # ---------------------------------------------------------------------------
 
 
-def run_linked(monkeypatch, params, yahoo=None):
-    """Open the page the way a link does: with `params` after the ? in the address."""
+def run_linked(monkeypatch, params, yahoo=None, lazy=False):
+    """Open the page the way a link does: with `params` after the ? in the address. Every tab is drawn unless `lazy`."""
     monkeypatch.setattr("yfinance.Industry", FakeIndustry)
     monkeypatch.setattr("yfinance.Ticker", yahoo or example_with_peers())
     page = AppTest.from_file(APP_FILE, default_timeout=60)
+    page.session_state[app.DRAW_EVERY_TAB_KEY] = not lazy
     for name, value in params.items():
         page.query_params[name] = value
     return page.run()
@@ -5422,3 +5426,52 @@ def test_chicago_now_text_says_the_time_in_chicago():
     text = app.chicago_now_text()
     assert text.endswith("Chicago time")
     assert ("AM" in text) or ("PM" in text)
+
+
+# ---------------------------------------------------------------------------
+# Each tab its own link, and only the open tab drawn (design upgrade 4)
+# ---------------------------------------------------------------------------
+
+def test_a_reader_gets_only_the_open_tab_drawn(monkeypatch):
+    page = run_page(monkeypatch, lazy=True)
+    assert_footer_and_no_crash(page)
+    assert [tab.label for tab in page.tabs] == app.PAGE_TABS                    # all seven tabs are still there
+    headings = texts(page.subheader)
+    assert "Where the price sits" in headings                                   # the Overview, open to start
+    assert "Discounted cash flow (DCF)" not in headings                         # the DCF tab waits for a click
+
+
+def test_opening_a_tab_draws_it_and_writes_it_into_the_link(monkeypatch):
+    page = run_page(monkeypatch, lazy=True)
+    page.session_state[app.TAB_KEY] = app.TAB_LABELS["DCF"]
+    page.run()
+    assert_footer_and_no_crash(page)
+    headings = texts(page.subheader)
+    assert "Discounted cash flow (DCF)" in headings
+    assert "Where the price sits" not in headings
+    assert address_of(page) == {"tab": "dcf"}
+
+
+def test_a_link_with_a_tab_opens_on_that_tab(monkeypatch):
+    page = run_linked(monkeypatch, {"ticker": "EXMP", "tab": "sensitivity"}, lazy=True)
+    assert_footer_and_no_crash(page)
+    assert page.session_state[app.TAB_KEY] == app.TAB_LABELS["Sensitivity"]
+    assert "Discounted cash flow (DCF)" not in texts(page.subheader)
+    assert address_of(page) == {"ticker": "EXMP", "tab": "sensitivity"}
+
+
+def test_a_tab_name_the_page_does_not_know_is_left_out():
+    assert app.settings_from_link({"tab": "nonsense"}) == {}
+    assert app.settings_from_link({"tab": "checks"}) == {"tab": app.TAB_LABELS["Checks"]}
+
+
+def test_the_peers_and_the_compare_box_are_kept_while_another_tab_is_open(monkeypatch):
+    page = run_linked(monkeypatch, {"ticker": "EXMP", "peers": "AAA, BBB", "compare": "OTHR", "tab": "multiples"}, lazy=True)
+    page.session_state[app.TAB_KEY] = app.TAB_LABELS["Overview"]
+    page.run()
+    page.run()                                                                  # a second redraw, e.g. a slider move
+    assert_footer_and_no_crash(page)
+    assert address_of(page) == {"ticker": "EXMP", "peers": "AAA, BBB", "compare": "OTHR"}
+    page.session_state[app.TAB_KEY] = app.TAB_LABELS["Multiples"]
+    page.run()
+    assert page.multiselect(key=app.PEERS_KEY_START + "EXMP").value == ["AAA", "BBB"]
