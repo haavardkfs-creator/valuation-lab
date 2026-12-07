@@ -1235,6 +1235,29 @@ only if the sleeping screen or Yahoo blocks still hurt; a FastAPI + Next.js fron
 development, and the engine is its first step too. Not chosen: Reflex and Dash (a full page rewrite for little gain), free
 tiers that sleep sooner than Streamlit (Render's free plan after 15 minutes), and count-up number animations. No code changed.
 
+## 2026-12-07 — A new `engine.py` (and `test_engine.py`) between the data and the page
+
+Guard rail 8 asks for a paragraph before any new file. `engine.py` holds the steps that turn a company's figures and the
+page's settings into the numbers the page shows: picking the forecast assumptions (Adobe's hand-chosen ones or the
+starting point, the fast-grower plan), the beta (industry or Yahoo's) and the cost of debt, gathering the DCF's inputs,
+running the DCF, the multiples and the "Does it hold up?" checks through `valuation.py`, the overview and quality numbers,
+the last twelve months and the one-off adjustment. These steps used to sit in `app.py` next to the drawing code. They
+moved word for word, with no change to the maths: `valuation.py` still does every calculation (guard rail 5), and `engine.py`
+only connects it. Why: it was step 1 of the platform decision above, because a file that imports no Streamlit can feed any
+future page (a paid host, or a web frontend if Haavard ever wants one) and can be tested without running the page. The few
+steps that need the company's industry from its Yahoo profile take the lookup as an argument (`profile_lookup`), so the page
+passes in its own remembered lookup and the engine stays free of Streamlit. `app.py` imports the moved names, so the page
+and its 477 tests work unchanged. `test_engine.py` checks Adobe's snapshot against the workbook: $316.66 with the industry
+beta (WACC sheet C37), $305.60 with Yahoo's beta (valuation C26), the five multiples prices, and that the engine imports
+nothing but `assumptions` and `valuation`. Next: one call, `value_company`, that returns everything for the page and the
+Compare tab.
+
+**7 Dec 2026 — `engine.py` part 2: one call for the page's numbers.** `value_company(company, sliders...)` returns the DCF
+inputs, the DCF, the multiples, the model's own WACC, the reason when no DCF can be built, and the Overview numbers. It is
+made of two halves, `value_dcf` and `overview_numbers`, because the page draws its header from the DCF before the history and
+the last twelve months have loaded, and the Compare tab needs only the first half. Picking the peers, the one-off amount, the
+beta tick box and today's Treasury rate stay in `app.py`, because they read the page's boxes. No maths changed.
+
 **7 Dec 2026 — Cyclical companies get a capped start, five years and their industry's margin.** Micron's DCF said
 $447,722 a share against a market price of about $673, because a single boom year (+256% revenue, 74.6% margin) went
 into the fast-grower path, which fades growth over ten years and never lowers a margin. Haavard picked option B (7 Dec
