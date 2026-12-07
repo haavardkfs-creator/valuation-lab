@@ -499,7 +499,9 @@
   beta 1.31, WACC 10.64%, $316.66 (WACC C34-C37). "Use Yahoo's beta instead of the industry's" under "WACC and rates"
   brings back the old beta (Adobe 1.38 and $305.60; others the adjusted Yahoo beta), and is part of the shareable link
   (`yahoo_beta=1`). The WACC table names the source. Page tests that check the workbook's Yahoo-beta cells tick that box.
-- Next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
+- Next: the platform decision of 7 Dec 2026 (see `docs/decisions.md`): stay on Streamlit; first `engine.py` (the page's glue in one
+  tested function), then the keep-awake job, then the design upgrades one pull request at a time.
+- Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
   - Adobe's base case grows 2.5% a year forever with no net reinvestment (year 5 free cash flow 12,166 is above NOPAT
