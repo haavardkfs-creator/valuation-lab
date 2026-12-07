@@ -314,7 +314,9 @@ def sanity_checks(
     if exit_multiple is None or peer_ev_ebitda_median is None:
         exit_status = "none"
     else:
-        exit_status = "yellow" if exit_multiple > peer_ev_ebitda_median else "green"
+        # A negative multiple (a negative terminal value) is not "cheaper than peers": it means the company is worth
+        # less than nothing after the forecast, so it never passes.
+        exit_status = "yellow" if exit_multiple > peer_ev_ebitda_median or exit_multiple < 0 else "green"
 
     rate = reinvestment_rate(final_nopat, final_cash_flow)
     new_capital_return = return_on_new_capital(terminal_growth_rate, rate)

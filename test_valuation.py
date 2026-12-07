@@ -2729,3 +2729,12 @@ def test_no_market_price_cannot_say_too_high():
     result = v.model_cannot_value(50.0, 0, 10)
     assert result["reason"] is None and result["times_market"] is None
 
+
+def test_a_negative_terminal_value_never_passes_the_exit_multiple_check():
+    # Intel on 7 Dec 2026 showed "Passes" with a -0.0x exit multiple against peers' 24.6x.
+    dcf = dict(run_base_case(), terminal_value=-500.0)
+    checks = v.sanity_checks(dcf, OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE, 18.2, 0.0934, 0.0404,
+                             0.75, 0.02)
+    assert checks["exit_multiple"]["implied_multiple"] < 0
+    assert checks["exit_multiple"]["status"] == "yellow"
+

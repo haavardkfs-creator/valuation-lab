@@ -5135,6 +5135,13 @@ def test_a_price_below_zero_gets_the_red_backstop_row():
     assert row["sentence"].startswith("The DCF price is below zero.")
 
 
+def test_a_negative_terminal_value_says_so_in_the_exit_row():
+    checks = adobe_checks(exit_multiple={"status": "yellow", "implied_multiple": -0.02})
+    [row] = [row for row in app.check_rows(checks, "Semiconductors", []) if row["key"] == "exit"]
+    assert row["status"] == "yellow"
+    assert row["sentence"].startswith("The terminal value is negative (-0.0x year 5 EBITDA)")
+
+
 def test_a_usable_price_adds_no_row_and_keeps_the_headline():
     checks = adobe_checks()
     checks["cannot_value"] = valuation.model_cannot_value(316.66, 251.47, 10)
