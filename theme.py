@@ -354,6 +354,15 @@ CARD_CSS = f"""
 .vl-strip-label {{ color: {GREY}; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }}
 .vl-strip-value {{ color: {TEXT}; font-size: 0.875rem; font-weight: {WEIGHT_MEDIUM}; white-space: nowrap; }}
 
+/* The loading placeholder (7 Dec 2026): quiet blocks in the shape of the header while a new company loads, instead of
+   an empty page. Plain surface colour, no shimmer; the real header simply replaces it. */
+.vl-skeleton {{ padding: 2.5rem 0 1rem 0; }}
+.vl-skeleton-block {{ background: {SURFACE}; border-radius: 6px; margin-bottom: 0.75rem; }}
+.vl-skeleton-name {{ width: 16rem; max-width: 70%; height: 1.75rem; }}
+.vl-skeleton-hero {{ width: 14rem; max-width: 60%; height: 3.75rem; margin-bottom: 1.5rem; }}
+.vl-skeleton-strip {{ width: 100%; height: 3rem; }}
+.vl-skeleton-chart {{ width: 100%; height: 10rem; }}
+
 /* On a phone: the 16 px gutter, and a little less padding in the cards so the numbers are not squeezed. */
 @media (max-width: 640px) {{
     .block-container {{ padding-left: 1rem; padding-right: 1rem; padding-top: 3.5rem; }}     /* clear of Streamlit's own top bar */
@@ -603,6 +612,13 @@ def home_steps_html():
         for number, (title, text) in enumerate(HOME_STEPS, start=1)
     )
     return f'<div class="vl-home-steps">{steps}</div>'
+
+
+def skeleton_html():
+    """Write the loading placeholder: four plain blocks where the company's name, the large number, the key numbers strip
+    and the price chart will appear. Fixed HTML, no text, hidden from screen readers (the spinner says what is loading)."""
+    blocks = "".join(f'<div class="vl-skeleton-block vl-skeleton-{part}"></div>' for part in ("name", "hero", "strip", "chart"))
+    return f'<div class="vl-skeleton" aria-hidden="true">{blocks}</div>'
 
 
 def key_numbers_html(items):

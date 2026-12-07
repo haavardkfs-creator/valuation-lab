@@ -5342,3 +5342,28 @@ def test_two_close_lines_are_labelled_one_above_and_one_below():
     figure = app.price_sparkline(prices, dcf_price=317.70, target=263.88)
     positions = {annotation.text: annotation.yanchor for annotation in figure.layout.annotations}
     assert positions["DCF $317.70"] == "bottom" and positions["Analysts $263.88"] == "top"     # text above, text below
+
+
+# ---------------------------------------------------------------------------
+# The loading placeholder: grey blocks in the shape of the header while a new company loads (7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def test_the_loading_placeholder_is_plain_blocks_hidden_from_screen_readers():
+    skeleton = theme.skeleton_html()
+    assert 'aria-hidden="true"' in skeleton
+    assert [part for part in ("name", "hero", "strip", "chart") if f"vl-skeleton-{part}" in skeleton] == ["name", "hero", "strip", "chart"]
+
+
+def test_the_placeholder_is_gone_once_the_header_is_drawn(monkeypatch):
+    page = run_page(monkeypatch)
+    assert_footer_and_no_crash(page)
+    assert not any('class="vl-skeleton"' in block for block in html_blocks(page))
+    assert page.session_state[app.LAST_TICKER_KEY] == "ADBE"
+
+
+def test_a_ticker_that_cannot_be_found_leaves_no_placeholder(monkeypatch):
+    nothing = fake_statements_ticker(income={}, cash_flow={}, balance={}, info={})
+    monkeypatch.setattr("data._start_yahoo_cooldown", lambda: None)
+    page = run_page(monkeypatch, ticker="nope", yahoo=nothing)
+    assert not page.exception
+    assert not any('class="vl-skeleton"' in block for block in html_blocks(page))

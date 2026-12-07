@@ -178,6 +178,7 @@ PRESETS_KEY = "strip_presets"           # the "Try this" row of buttons under th
 TOOLS_KEY = "strip_tools"               # the row of buttons under the sliders: WACC and rates, Scenarios, One-off items
 YAHOO_BETA_KEY = "yahoo_beta"            # the tick box that swaps the industry beta for Yahoo's own
 LIVE_RF_KEY = "live_risk_free"          # the tick box that swaps in today's 10-year Treasury yield
+LAST_TICKER_KEY = "last_ticker"         # the company the page last drew, so the loading placeholder shows only for a new one
 HOME_KEY = "on_home"                    # True while the home screen is showing (a first visit with no link), see draw_home
 
 LINK_TICKER_PATTERN = re.compile(r"[A-Za-z0-9.^=\-]+")
@@ -3823,6 +3824,11 @@ def draw_page():
         draw_footer()
         return
     header_area = st.container()                       # filled once the numbers are known, so the header sits above the sliders
+    # A new company (not a slider move, which redraws from remembered figures at once) gets grey blocks in the shape of
+    # the header while it loads, so the page never sits empty.
+    placeholder = header_area.empty()
+    if st.session_state.get(LAST_TICKER_KEY) != ticker:
+        placeholder.html(theme.skeleton_html())
     growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free, tools, hint_boxes, presets_box = draw_sliders()
     scenario_settings = draw_scenario_boxes(tools)
     adjustment = 0.0
@@ -3844,6 +3850,7 @@ def draw_page():
         except ValueError as error:
             load_error = error
     if load_error is not None:
+        placeholder.empty()
         with header_area:
             draw_error(ticker, load_error)
         # Nothing to move on this page, so the sliders are hidden; they are still drawn, so they keep their settings
@@ -3862,6 +3869,8 @@ def draw_page():
 
     prices = price_history_or_none(company)
     analysts = analyst_view_or_none(company)
+    st.session_state[LAST_TICKER_KEY] = ticker
+    placeholder.empty()                                 # the real header takes the placeholder's place
     with header_area:
         strip_slot = draw_header(company, dcf, multiples, prices, dcf_inputs, analysts)
         with st.container(key=SOURCE_NOTE_KEY):            # styled as small quiet notes under the header (see theme.py)
