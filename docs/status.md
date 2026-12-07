@@ -543,9 +543,13 @@
   a dashed line at the DCF value per share and a dotted one at the analysts' mean price target when Yahoo has one, each
   labelled. Picking a range redraws only the chart (`st.fragment`). One Yahoo request for five years (`data.PRICE_HISTORY_PERIOD`);
   the page cuts the shorter ranges itself (`prices_since`), and the strip's 52-week range uses the last 52 weeks. 5 new tests.
-- Done (in the open pull request): calmer loading. While a new company loads, plain blocks in the shape of the header
+- Done (merged, PR 108): calmer loading. While a new company loads, plain blocks in the shape of the header
   (name, large number, key numbers strip, chart) hold its place, next to the spinner's message, instead of an empty page.
   Only for a new company: a slider move redraws from remembered figures at once, so it never flashes. 3 new tests.
+- Done (in the open pull request): terminal-style tables. Tighter rows (6 px instead of 8 px above and below), a number
+  never breaks across two lines, and a table wider than the screen scrolls sideways in its own box instead of squeezing
+  (the Scenarios table on a phone used to wrap "−2.0 points" onto two lines). Numbers were already on the right in
+  fixed-width digits. Click-to-sort is left out: it needs st.dataframe, which cannot take the page's table style. 1 new test.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
