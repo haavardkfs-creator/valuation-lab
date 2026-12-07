@@ -2738,3 +2738,155 @@ def test_fmp_figures_without_an_industry_leave_it_out(monkeypatch):
     with_fmp(monkeypatch)
     assert data.fetch_fmp_statements("ADBE")["industry"] is None
     assert "industry" not in data.fmp_source("XYZ")
+
+
+# ---------------------------------------------------------------------------
+# The stock screen's data (screener step 3). Made-up Yahoo and Norges Bank replies, never the internet; Adobe's
+# statement figures are its 10-K numbers from Haavard's `f-score` sheet, in dollars as Yahoo gives them.
+# ---------------------------------------------------------------------------
+
+import assumptions
+
+
+def screen_row(symbol, name, market_cap, exchange="NMS", price=100.0, high=125.0, currency="USD"):
+    """A made-up row from Yahoo's screener, with only the fields the lab reads."""
+    return {"symbol": symbol, "longName": name, "marketCap": market_cap, "exchange": exchange,
+            "regularMarketPrice": price, "fiftyTwoWeekHigh": high, "currency": currency}
+
+
+def fake_screen_rows(market, sector, min_market_cap):
+    """Yahoo's screener as the tests imagine it: a few US tech and bank stocks and two Oslo energy stocks."""
+    rows = {
+        ("us", "Technology"): [
+            screen_row("ADBE", "Adobe Inc.", 83.6e9, price=214.91, high=362.71),
+            screen_row("GOOGL", "Alphabet Inc.", 3.5e12), screen_row("GOOG", "Alphabet Inc.", 3.5e12),
+            screen_row("XYZF", "Some Foreign Co.", 9e9, exchange="PNK"),
+        ],
+        ("us", "Financial Services"): [
+            screen_row("JPM-PC", "JPMorgan Chase & Co.", 836e9), screen_row("JPM", "JPMorgan Chase & Co.", 836e9),
+            screen_row("EIDP-PA", "EIDP, Inc.", 25e9, exchange="NYQ"),
+        ],
+        ("oslo", "Energy"): [
+            screen_row("EQNR.OL", "Equinor ASA", 932.99e9, exchange="OSL", price=394.7, high=454.6, currency="NOK"),
+            screen_row("AKRBP.OL", "Aker BP ASA", 197.8e9, exchange="OSL", currency="NOK"),
+        ],
+    }
+    assert min_market_cap == (2e9 if market == "us" else 2e9 * 9.8886)      # the floor reaches Yahoo in its currency
+    return rows.get((market, sector), [])
+
+
+def test_screen_universe_keeps_one_line_per_company_and_converts_oslo():
+    universe = data.screen_universe(9.8886, assumptions.SCREEN_MIN_MARKET_CAP_USD_MILLIONS,
+                                    assumptions.SCREEN_US_EXCHANGES, list(assumptions.SCREEN_SECTOR_FUNDS),
+                                    fetch_rows=fake_screen_rows)
+    tickers = [row["ticker"] for row in universe]
+    assert tickers == ["JPM", "ADBE", "GOOG", "EQNR.OL", "AKRBP.OL"]     # no GOOGL, no preferreds, no PNK line
+    by_ticker = {row["ticker"]: row for row in universe}
+    assert by_ticker["ADBE"]["sector"] == "Technology"
+    assert by_ticker["JPM"]["sector"] == "Financial Services"
+    assert by_ticker["ADBE"]["market_cap_usd_millions"] == pytest.approx(83_600)
+    assert by_ticker["EQNR.OL"]["market"] == "Oslo"
+    assert by_ticker["EQNR.OL"]["currency"] == "NOK"
+    assert by_ticker["EQNR.OL"]["price"] == 394.7                                   # left in kroner
+    assert by_ticker["EQNR.OL"]["market_cap_usd_millions"] == pytest.approx(932_990 / 9.8886)   # about $94.3B
+
+
+def test_preferred_shares_are_spotted():
+    assert data.is_preferred_share("JPM-PC") is True
+    assert data.is_preferred_share("BML-PG") is True
+    assert data.is_preferred_share("BRK-B") is False
+    assert data.is_preferred_share("ADBE") is False
+
+
+NORGES_BANK_REPLY = (
+    "FREQ,BASE_CUR,QUOTE_CUR,TENOR,DECIMALS,CALCULATED,UNIT_MULT,COLLECTION,TIME_PERIOD,OBS_VALUE\n"
+    "B,USD,NOK,SP,4,false,0,C,2026-12-07,9.8886\n"
+)    # Norges Bank's real reply on 7 Dec 2026
+
+
+def test_norges_bank_rate_is_read_with_its_date():
+    assert data.parse_norges_bank_rate(NORGES_BANK_REPLY) == {"nok_per_usd": 9.8886, "date": "2026-12-07"}
+
+
+def test_norges_bank_error_page_is_not_a_rate():
+    with pytest.raises(data.SourceUnavailable):
+        data.parse_norges_bank_rate("<html>Service unavailable</html>")
+
+
+def test_retries_wait_then_give_up_as_source_unavailable(monkeypatch):
+    waits = []
+    monkeypatch.setattr(data, "_pause", waits.append)
+    answers = iter([RuntimeError("401 Unauthorized"), "the list"])
+
+    def ask():
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    assert data.with_retries(ask) == "the list"
+    assert waits == [data.SCREEN_RETRY_PAUSE_SECONDS]
+
+    def always_fails():
+        raise RuntimeError("blocked")
+
+    with pytest.raises(data.SourceUnavailable):
+        data.with_retries(always_fails)
+    assert len(waits) == 1 + data.SCREEN_TRIES - 1
+
+
+ADOBE_SCREEN_YEARS = [pd.Timestamp(day) for day in ("2025-11-30", "2024-11-30", "2023-11-30")]
+
+
+NAN = float("nan")      # how Yahoo marks a year it has no figure for
+
+
+def adobe_statements(ticker):
+    """Adobe's statements as Yahoo would send them: dollars, newest year first (f-score sheet C5:E13, the history
+    sheet, and the 10-K on SEC EDGAR for current debt 1,499 in FY2024). Figures the tests do not need are left empty.
+    """
+    income = pd.DataFrame({
+        "Operating Revenue": [23769e6, 21505e6, 19409e6], "Gross Profit": [21218e6, 19147e6, 17055e6],
+        "Operating Income": [8706e6, 7741e6, 6650e6], "Net Income": [7130e6, 5560e6, 5428e6],
+    }, index=ADOBE_SCREEN_YEARS).T
+    balance = pd.DataFrame({
+        "Total Assets": [29496e6, 30230e6, 29779e6], "Current Assets": [10163e6, 11232e6, 11084e6],
+        "Current Liabilities": [10200e6, 10521e6, 8251e6], "Long Term Debt": [6210e6, 4129e6, 3634e6],
+        "Current Debt": [NAN, 1499e6, NAN],
+        "Cash Cash Equivalents And Short Term Investments": [6595e6, NAN, NAN],
+        "Ordinary Shares Number": [413e6, 441e6, 455e6],
+    }, index=ADOBE_SCREEN_YEARS).T
+    cash_flow = pd.DataFrame({
+        "Operating Cash Flow": [10031e6, 8056e6, 7302e6], "Capital Expenditure": [-179e6, NAN, NAN],
+        "Depreciation And Amortization": [818e6, NAN, NAN],
+    }, index=ADOBE_SCREEN_YEARS).T
+    return income, balance, cash_flow
+
+
+def test_screen_statements_feed_the_f_score_to_the_sheet():
+    figures = data.screen_statements("ADBE", fetch_statements=adobe_statements)
+    assert figures["year_end"] == "2025-11-30"
+    assert figures["year"]["revenue"] == 23769                   # "Total Revenue" missing: the fallback line is used
+    assert figures["year"]["capex"] == 179                       # a positive amount
+    assert figures["year"]["debt"] == 6210                       # no current debt line that year: counts as 0
+    assert figures["last_year"]["debt"] == 4129 + 1499
+    assert figures["assets_two_years_ago"] == 29779
+    result = v.f_score(figures["year"], figures["last_year"], figures["assets_two_years_ago"])
+    assert result["total"] == 7                                  # f-score F25
+
+
+def test_screen_statements_mark_a_missing_line_as_missing():
+    def no_gross_profit(ticker):
+        income, balance, cash_flow = adobe_statements(ticker)
+        return income.drop(index="Gross Profit"), balance, cash_flow
+
+    figures = data.screen_statements("ADBE", fetch_statements=no_gross_profit)
+    assert figures["year"]["gross_profit"] is None
+    assert v.f_score(figures["year"], figures["last_year"], figures["assets_two_years_ago"])["total"] is None
+
+
+def test_closes_by_ticker_skips_days_a_market_was_shut():
+    days = pd.to_datetime(["2026-12-03", "2026-12-04", "2026-12-07"])
+    table = pd.DataFrame({"XLK": [160.1, 160.81, 157.23], "OBX.OL": [2030.0, 2039.98, float("nan")]}, index=days)
+    closes = data.closes_by_ticker(["XLK", "OBX.OL", "GONE"], fetch_closes=lambda tickers: table)
+    assert closes == {"XLK": [160.1, 160.81, 157.23], "OBX.OL": [2030.0, 2039.98], "GONE": []}

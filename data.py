@@ -1747,3 +1747,220 @@ def get_company_data_with_fallback(ticker):
         except SourceUnavailable:
             pass
     return get_company_data(ticker, source=FALLBACK_SOURCE), FALLBACK_SOURCE
+
+
+# ---------------------------------------------------------------------------
+# The stock screen: the list of stocks, the dollar rate, statements and prices (screener step 3, 7 Dec 2026)
+# ---------------------------------------------------------------------------
+# The nightly job (step 4) calls these. Each fetch_ function only asks the internet and hands back the raw answer; the
+# function after it tidies that answer and is what the tests check, with made-up replies.
+
+# Yahoo's screener sends at most 250 stocks per request, so the list is read in pages of 250.
+SCREEN_PAGE_SIZE = 250
+
+# Yahoo sometimes refuses the first request of a session (a 401 reply in a cloud test, 7 Dec 2026, gone on the next try),
+# so each request is tried up to 3 times, 10 seconds apart.
+SCREEN_TRIES = 3
+SCREEN_RETRY_PAUSE_SECONDS = 10
+
+# Norges Bank's official daily rate, in Norwegian kroner per US dollar, from its open data service (data.norges-bank.no).
+NORGES_BANK_USD_NOK_URL = "https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP?format=csvdata&lastNObservations=1"
+
+# How far back the price history for the price test goes: six months covers the 63 trading days with room to spare.
+SCREEN_PRICE_PERIOD = "6mo"
+
+
+def with_retries(ask):
+    """Ask once, and if the answer is an error, wait and ask again, up to SCREEN_TRIES times in all. After the last
+    try the error is passed on as SourceUnavailable, so the nightly job can say the source was down.
+    """
+    for attempt in range(1, SCREEN_TRIES + 1):
+        try:
+            return ask()
+        except Exception as error:
+            if attempt == SCREEN_TRIES:
+                raise SourceUnavailable(f"No answer after {SCREEN_TRIES} tries: {error}") from error
+            _pause(SCREEN_RETRY_PAUSE_SECONDS)
+
+
+def fetch_yahoo_screen_rows(market, sector, min_market_cap):
+    """Ask Yahoo's screener for every stock in one market ("us" or "oslo") and one sector worth more than min_market_cap
+    in the market's own currency (dollars for the US, kroner for Oslo), 250 at a time. Returns Yahoo's rows as they come.
+    This is the only function that asks Yahoo for the list of stocks.
+    """
+    import yfinance
+    from yfinance import EquityQuery
+
+    where = EquityQuery("eq", ["region", "us"]) if market == "us" else EquityQuery("is-in", ["exchange", "OSL"])
+    query = EquityQuery("and", [
+        where, EquityQuery("eq", ["sector", sector]), EquityQuery("gt", ["intradaymarketcap", min_market_cap]),
+    ])
+    rows, offset = [], 0
+    while True:
+        page = with_retries(lambda: yfinance.screen(
+            query, offset=offset, size=SCREEN_PAGE_SIZE, sortField="intradaymarketcap"))
+        quotes = page.get("quotes", [])
+        rows += quotes
+        offset += SCREEN_PAGE_SIZE
+        if not quotes or offset >= page.get("total", 0):
+            return rows
+
+
+def is_preferred_share(symbol):
+    """Say whether a Yahoo symbol is a preferred share (JPM-PC, BAC-PB): Yahoo lists them with the parent's market
+    value, but they are a kind of bond, not the company's ordinary shares.
+    """
+    return "-P" in symbol
+
+
+def one_line_per_company(rows):
+    """Keep one row per company name: preferred shares are dropped, and of two share classes (GOOG and GOOGL, ACGL and
+    ACGLO) the one with the shorter symbol is kept, which is the main one in every case found on 7 Dec 2026.
+    """
+    kept = {}
+    for row in rows:
+        if is_preferred_share(row["symbol"]):
+            continue
+        name = row.get("longName") or row.get("shortName") or row["symbol"]
+        if name not in kept or len(row["symbol"]) < len(kept[name]["symbol"]):
+            kept[name] = row
+    return list(kept.values())
+
+
+def screen_universe(nok_per_usd, min_market_cap_usd_millions, us_exchanges, sectors, fetch_rows=fetch_yahoo_screen_rows):
+    """List every US and Oslo company worth more than min_market_cap_usd_millions, one row per company, with its sector
+    (Yahoo's list carries none, so it is asked one sector at a time), price and 52-week high in the currency it trades
+    in, and market value in $ millions. Oslo's floor and market values are turned from kroner into dollars at nok_per_usd.
+    US stocks only count on the exchanges in us_exchanges.
+    """
+    floors = {"us": min_market_cap_usd_millions * MILLION, "oslo": min_market_cap_usd_millions * MILLION * nok_per_usd}
+    usd_per_unit = {"us": 1.0, "oslo": 1 / nok_per_usd}
+    universe = []
+    for market in ("us", "oslo"):
+        rows = []
+        for sector in sectors:
+            for row in fetch_rows(market, sector, floors[market]):
+                if market == "us" and row.get("exchange") not in us_exchanges:
+                    continue
+                rows.append(dict(row, sector=sector))
+        for row in one_line_per_company(rows):
+            market_cap = row.get("marketCap")
+            universe.append({
+                "ticker": row["symbol"],
+                "name": row.get("longName") or row.get("shortName") or row["symbol"],
+                "market": "US" if market == "us" else "Oslo",
+                "exchange": row.get("exchange"),
+                "sector": row["sector"],
+                "currency": row.get("currency"),
+                "price": row.get("regularMarketPrice"),
+                "high_52_weeks": row.get("fiftyTwoWeekHigh"),
+                "market_cap_usd_millions": None if market_cap is None else market_cap * usd_per_unit[market] / MILLION,
+            })
+    return universe
+
+
+def parse_norges_bank_rate(csv_text):
+    """Read the rate and its date from Norges Bank's CSV reply: {"nok_per_usd": 9.8886, "date": "2026-12-07"}.
+    A reply without them (an error page) raises SourceUnavailable rather than guessing a rate.
+    """
+    import csv
+    import io
+
+    rows = list(csv.DictReader(io.StringIO(csv_text)))
+    try:
+        return {"nok_per_usd": float(rows[-1]["OBS_VALUE"]), "date": rows[-1]["TIME_PERIOD"]}
+    except (IndexError, KeyError, TypeError, ValueError) as error:
+        raise SourceUnavailable("Norges Bank's reply had no exchange rate in it.") from error
+
+
+def fetch_norges_bank_usd_nok():
+    """Ask Norges Bank for its latest official US dollar rate in kroner, with the date it is for. This is the only
+    function that asks Norges Bank.
+    """
+    import urllib.request
+
+    def ask():
+        with urllib.request.urlopen(NORGES_BANK_USD_NOK_URL, timeout=30) as reply:
+            return reply.read().decode()
+
+    return parse_norges_bank_rate(with_retries(ask))
+
+
+def fetch_yahoo_annual_statements(ticker):
+    """Ask Yahoo for a company's yearly income statement, balance sheet and cash flow statement, latest year first.
+    This is the only function that asks Yahoo for the screen's statements.
+    """
+    import yfinance
+
+    stock = yfinance.Ticker(ticker)
+    return with_retries(lambda: (stock.income_stmt, stock.balance_sheet, stock.cashflow))
+
+
+def screen_statements(ticker, fetch_statements=fetch_yahoo_annual_statements):
+    """Get the figures the health checks and the F-score need, in $ millions of the company's reporting currency (all
+    the checks are ratios, so the currency does not matter): this year, last year, and the total assets the year before
+    that. A figure Yahoo does not have is None. Yahoo leaves out a debt line when a company has none, so in a year that
+    has a balance sheet a missing debt line counts as 0.
+    """
+    income, balance, cash_flow = fetch_statements(ticker)
+
+    def millions(frame, names, column, positive=False):
+        value = _statement_line(frame, names, column)
+        if value is None:
+            return None
+        value = value / MILLION
+        return abs(value) if positive else value
+
+    def year(column):
+        has_balance_sheet = millions(balance, ["Total Assets"], column) is not None
+        def debt_line(names):
+            value = millions(balance, names, column)
+            return 0.0 if value is None and has_balance_sheet else value
+        long_term_debt, current_debt = debt_line(["Long Term Debt"]), debt_line(["Current Debt"])
+        return {
+            "revenue": millions(income, REVENUE_LINES, column),
+            "gross_profit": millions(income, ["Gross Profit"], column),
+            "operating_income": millions(income, ["Operating Income"], column),
+            "net_income": millions(income, ["Net Income"], column),
+            "cash_from_operations": millions(cash_flow, ["Operating Cash Flow"], column),
+            "capex": millions(cash_flow, ["Capital Expenditure"], column, positive=True),
+            "depreciation_and_amortisation": millions(
+                cash_flow, ["Depreciation And Amortization", "Depreciation Amortization Depletion"], column),
+            "total_assets": millions(balance, ["Total Assets"], column),
+            "current_assets": millions(balance, ["Current Assets"], column),
+            "current_liabilities": millions(balance, ["Current Liabilities"], column),
+            "long_term_debt": long_term_debt,
+            "debt": None if long_term_debt is None else valuation.financial_debt(current_debt, long_term_debt),
+            "cash": millions(balance, ["Cash Cash Equivalents And Short Term Investments"], column),
+            "shares_outstanding": millions(balance, ["Ordinary Shares Number", "Share Issued"], column),
+        }
+
+    latest_year_end = None if len(income.columns) == 0 else income.columns[0].strftime("%Y-%m-%d")
+    return {
+        "ticker": ticker,
+        "year_end": latest_year_end,
+        "year": year(0),
+        "last_year": year(1),
+        "assets_two_years_ago": millions(balance, ["Total Assets"], 2),
+    }
+
+
+def fetch_yahoo_closes(tickers):
+    """Ask Yahoo for the daily dividend-adjusted closing prices of many shares at once, over SCREEN_PRICE_PERIOD.
+    Returns Yahoo's table (one column per share). This is the only function that asks Yahoo for the screen's prices.
+    """
+    import yfinance
+
+    return with_retries(lambda: yfinance.download(
+        list(tickers), period=SCREEN_PRICE_PERIOD, auto_adjust=True, progress=False)["Close"])
+
+
+def closes_by_ticker(tickers, fetch_closes=fetch_yahoo_closes):
+    """Get each share's closing prices, oldest first, as {"AAPL": [271.2, 273.9, ...]}. Days a share did not trade (an
+    Oslo holiday, or a US one) are left out of that share's list, not filled in. A share with no prices gets an empty list.
+    """
+    table = fetch_closes(tickers)
+    return {
+        ticker: [float(close) for close in table[ticker].dropna()] if ticker in table.columns else []
+        for ticker in tickers
+    }

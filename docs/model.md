@@ -918,3 +918,9 @@ Haavard's screen (7 Dec 2026) looks for stocks whose price fell much more than t
 - **The limit of a screen.** Micron's boom year (FY2026) passes all five checks and scores 8: a screen cannot tell a
   peak from a healthy business, so the news test and cyclical mode in the DCF still matter. Its bust year (FY2023) fails
   four of the five.
+- **Where the numbers come from (step 3).** Yahoo's screener lists the stocks (one sector at a time, so each has its
+  sector), Yahoo's yearly statements give the checks' figures, and Yahoo's dividend-adjusted closes give the 3-month
+  return (63 trading days, `valuation.period_return`). Each US sector is compared with its Select Sector SPDR fund
+  (Technology with XLK, and so on); every Oslo stock with the OBX index. Oslo market values are turned into dollars at
+  Norges Bank's official rate for the day. The checks are ratios, so statements stay in the currency the company reports
+  in (Equinor, for one, reports in dollars although its shares trade in kroner).
