@@ -1311,3 +1311,18 @@ a typed list of memory makers (needs updating by hand). Live data: Micron $544.9
 limits: Nvidia's fast-grower price is 2.9 times its market price, and Micron's FY2023 loss leaves Yahoo's four-year window
 in about a year, when it would drop out of cyclical mode unless the window grows.
 
+
+**7 Dec 2026 — A full-market screener that runs on GitHub, and a first job to prove GitHub can reach Yahoo.** Haavard
+asked for his oversold-but-healthy screen to run over the whole market every weekday, not by hand on a short list
+(plan thread "Plan full-market stock screener", "go on, lets work on it. take your recomended order", 7 Dec 2026). The
+plan is eight pull requests: a probe job, `screen.py` (the maths, no internet), fetching, a nightly job writing results
+to a `screener-data` branch (not `main`, so the app does not redeploy every night), a Screener tab, a "Value it" button,
+hit-rate maths and a hit-rate panel. Claude's picks, which Haavard's "go" accepted: banks, insurers and REITs are marked
+"not tested" in the quality test (their debt and cash flow mean something else), US-listed ADRs are included, the picks
+log moves into the repo as `screener/picks.csv`, and Haavard builds an Adobe F-score sheet in Excel before the maths.
+This first step adds one new file outside the folder table, `.github/workflows/screener-probe.yml` (guard rail 8). It
+runs by hand from the Actions tab and once on its own pull request, saves nothing, and fails if it finds fewer than
+1,000 US or 20 Oslo companies, because that would mean a blocked reply rather than the real market. Its script lives
+inside the workflow file so no Python file is added before `screen.py` exists. Not chosen: running the screen on
+Streamlit's server (Yahoo blocks shared Streamlit servers at times, and a full pass takes about an hour) or a paid data
+service (Haavard chose free sources, 7 Dec 2026).

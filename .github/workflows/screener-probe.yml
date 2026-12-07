@@ -1,0 +1,125 @@
+name: Screener probe
+
+# Step 1 of the full-market screener (plan: docs/decisions.md, 7 Dec 2026). Before building a nightly
+# screen, this job checks one thing: can GitHub's computers reach Yahoo Finance and Norges Bank at all?
+# It lists every US and Oslo stock worth more than $2 billion and prints how many it found. It changes
+# nothing and saves nothing. Haavard can run it by hand from the Actions tab.
+
+on:
+  workflow_dispatch:
+  # Runs once on a pull request that changes this file, to prove it works before merging.
+  pull_request:
+    paths:
+      - ".github/workflows/screener-probe.yml"
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The same pinned yfinance as the app, so what works here works there.
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Count the stocks
+        shell: python
+        run: |
+          import csv, io, time, urllib.request
+          import yfinance as yf
+          from yfinance import EquityQuery
+
+          # Market value floor in US dollars, from Haavard's screen brief (7 Dec 2026): companies above $2B.
+          MIN_MARKET_CAP_USD = 2e9
+          # Yahoo's codes for the main US exchanges: Nasdaq (NMS, NGM, NCM), NYSE (NYQ) and NYSE American
+          # (ASE). Leaves out over-the-counter listings (PNK and others), which Yahoo also calls "us".
+          US_EXCHANGES = {"NMS", "NGM", "NCM", "NYQ", "ASE"}
+          # Yahoo returns at most 250 rows per request, so the list is read in pages of 250.
+          PAGE_SIZE = 250
+          # Yahoo sometimes refuses the first request of a session (a 401 "Unauthorized" reply, seen in a cloud
+          # test on 7 Dec 2026, gone on the next try). So each page is tried up to 3 times, 10 seconds apart.
+          TRIES, WAIT_SECONDS = 3, 10
+          # Norges Bank's official daily US dollar rate, in Norwegian kroner per dollar (their open data API).
+          NORGES_BANK_USD_NOK = (
+              "https://data.norges-bank.no/api/data/EXR/B.USD.NOK.SP?format=csvdata&lastNObservations=1"
+          )
+
+          def ask_yahoo(query, offset):
+              """Asks Yahoo for one page of 250 stocks, trying again if Yahoo refuses at first."""
+              for attempt in range(1, TRIES + 1):
+                  try:
+                      return yf.screen(query, offset=offset, size=PAGE_SIZE, sortField="intradaymarketcap")
+                  except Exception as error:
+                      print(f"Yahoo refused try {attempt} of {TRIES}: {error}")
+                      if attempt == TRIES:
+                          raise
+                      time.sleep(WAIT_SECONDS)
+
+          def all_rows(query):
+              """Asks Yahoo for every stock that matches the query, one page of 250 at a time."""
+              rows, offset = [], 0
+              while True:
+                  page = ask_yahoo(query, offset)
+                  quotes = page.get("quotes", [])
+                  rows += quotes
+                  offset += PAGE_SIZE
+                  if not quotes or offset >= page.get("total", 0):
+                      return rows
+
+          def one_per_company(rows):
+              """Keeps one line per company: drops second share classes (GOOG beside GOOGL) and preferred shares (JPM-PC beside JPM)."""
+              seen, kept = set(), []
+              for row in rows:
+                  name = row.get("longName") or row.get("shortName") or row["symbol"]
+                  if name not in seen:
+                      seen.add(name)
+                      kept.append(row)
+              return kept
+
+          # 1. US stocks. Yahoo gives market values in dollars here.
+          us_query = EquityQuery("and", [
+              EquityQuery("eq", ["region", "us"]),
+              EquityQuery("gt", ["intradaymarketcap", MIN_MARKET_CAP_USD]),
+          ])
+          us_all = all_rows(us_query)
+          us_listed = [r for r in us_all if r.get("exchange") in US_EXCHANGES]
+          us = one_per_company(us_listed)
+          print(f"US: Yahoo found {len(us_all)} stocks over $2B, {len(us_listed)} on the main exchanges, "
+                f"{len(us)} companies after removing second share classes.")
+
+          # 2. The dollar rate from Norges Bank, to turn Oslo market values (in kroner) into dollars.
+          with urllib.request.urlopen(NORGES_BANK_USD_NOK, timeout=30) as reply:
+              row = next(csv.DictReader(io.StringIO(reply.read().decode())))
+          nok_per_usd, rate_date = float(row["OBS_VALUE"]), row["TIME_PERIOD"]
+          print(f"Norges Bank: {nok_per_usd} kroner per dollar on {rate_date}.")
+
+          # 3. Oslo stocks. Yahoo gives these market values in kroner, so the floor is converted first.
+          oslo_query = EquityQuery("and", [
+              EquityQuery("is-in", ["exchange", "OSL"]),
+              EquityQuery("gt", ["intradaymarketcap", MIN_MARKET_CAP_USD * nok_per_usd]),
+          ])
+          oslo = one_per_company(all_rows(oslo_query))
+          print(f"Oslo: {len(oslo)} companies over $2B (NOK {MIN_MARKET_CAP_USD * nok_per_usd / 1e9:.1f}B).")
+
+          # 4. A sample, so a person can check the list makes sense. 52-week change is a fraction (-0.20 = 20% below).
+          def show(rows, rate=1.0):
+              """Prints the five largest companies with their market value in dollars."""
+              for r in rows[:5]:
+                  cap = r.get("marketCap", 0) / rate / 1e9
+                  print(f"  {r['symbol']:<10} ${cap:,.0f}B  {r.get('fiftyTwoWeekHighChangePercent', 0):+.1%} vs 52-week high")
+          print("Largest US:"); show(us)
+          print("Largest Oslo:"); show(oslo, nok_per_usd)
+
+          below = [r for r in us + oslo if r.get("fiftyTwoWeekHighChangePercent", 0) <= -0.20]
+          print(f"{len(below)} of {len(us) + len(oslo)} companies are at least 20% below their 52-week high.")
+
+          # Fail loudly if the numbers look like a blocked or empty reply rather than the real market.
+          # On 7 Dec 2026 a cloud test found about 2,070 US and about 42 Oslo companies.
+          if len(us) < 1000 or len(oslo) < 20:
+              raise SystemExit("Too few stocks: Yahoo may be blocking GitHub, or its reply changed.")
+          print("GitHub can reach Yahoo and Norges Bank.")
