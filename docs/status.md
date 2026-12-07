@@ -524,11 +524,17 @@
   live app every 6 hours (minute 17 UTC) in a hidden browser, clicks "Yes, get this app back up!" if the app is asleep, and
   passes only when it sees the app's footer. Playwright 1.65.2 is installed inside the GitHub job only. It also runs once on
   the pull request that adds it.
-- Done (in the open pull request): snappier sliders, part 1. Every chart used to hand Plotly the chart style as a plain
+- Done (merged, PR 104): snappier sliders, part 1. Every chart used to hand Plotly the chart style as a plain
   dictionary, which Plotly checked again for each of the ten charts on every slider move: 0.9 of the 1.4 seconds a redraw
   took (measured locally, 7 Dec 2026). `theme.CHART_LAYOUT_TEMPLATE` is now built once when the page starts, and a redraw
   takes about 0.7 seconds. Nothing looks different. 1 new test; 1,396 tests pass. Part 2, drawing only the open tab, goes
   with "each tab gets its own link", because about 125 page tests then need to open their tab first.
+- Done (in the open pull request): the home screen. A first visit with nothing in the address lands on a home screen instead
+  of Adobe's page: the question "What is a company really worth?", one sentence on what the tool does, four example tickers
+  as buttons (ADBE, AMD, AKRBP.OL, BKNG), a sample result (Adobe from the Excel model through `engine.value_dcf`: $316.66
+  against the 2 Nov 2026 price of $251.47) and three short steps. Typing a ticker, clicking a match or an example opens the
+  company; a shared link skips the home screen, and the home screen's address stays bare. No glow (it stays the large
+  number's alone). 5 new tests; the page tests start past the home screen.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year

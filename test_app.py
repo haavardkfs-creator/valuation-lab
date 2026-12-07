@@ -73,6 +73,7 @@ def run_page(monkeypatch, ticker=None, yahoo=None, yahoo_beta=False):
     """
     monkeypatch.setattr("yfinance.Ticker", yahoo or fake_statements_ticker())
     page = AppTest.from_file(APP_FILE, default_timeout=60)
+    page.session_state[app.HOME_KEY] = False                 # straight to the company page, as after a click on the home screen
     if yahoo_beta:
         page.session_state[app.YAHOO_BETA_KEY] = True
     page = page.run()
@@ -2795,7 +2796,9 @@ def test_headlines_that_cannot_be_fetched_still_leave_the_officers(monkeypatch):
 
 def test_when_yahoo_is_busy_the_section_says_so_and_the_rest_of_the_page_still_works(monkeypatch):
     monkeypatch.setattr("data._yahoo_busy_until", 10**12)         # Adobe then comes from its snapshot, without Yahoo
-    page = AppTest.from_file(APP_FILE, default_timeout=60).run()
+    page = AppTest.from_file(APP_FILE, default_timeout=60)
+    page.session_state[app.HOME_KEY] = False                 # straight to Adobe's page, past the home screen
+    page = page.run()
     assert_footer_and_no_crash(page)
     assert any(caption.startswith("The news and the officers are not available right now.") for caption in texts(page.caption))
     assert "DCF implied price" in metrics(page)                 # the valuation is unaffected (Adobe's snapshot)
@@ -5188,3 +5191,61 @@ def test_a_company_that_reinvests_shows_the_return_its_new_money_must_earn():
 def test_the_industry_cost_of_capital_is_found_however_the_provider_writes_the_name():
     assert app.industry_cost_of_capital(" software - application ") == pytest.approx(0.0934)
     assert app.industry_cost_of_capital("Widgets") is None and app.industry_cost_of_capital(None) is None
+
+
+# ---------------------------------------------------------------------------
+# The home screen: what a first visit with nothing in the address lands on (7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def run_home(monkeypatch):
+    """Open the page the way a first visit does: no link, no click yet."""
+    monkeypatch.setattr("yfinance.Ticker", fake_statements_ticker())
+    return AppTest.from_file(APP_FILE, default_timeout=60).run()
+
+
+def html_blocks(page):
+    """Every block of HTML the page wrote, as text."""
+    return [element.value for element in page.get("html")]
+
+
+def test_a_first_visit_lands_on_the_home_screen_with_examples_a_sample_and_three_steps(monkeypatch):
+    page = run_home(monkeypatch)
+    assert_footer_and_no_crash(page)
+    shown = "".join(html_blocks(page))
+    assert "<h1>What is a company really worth?</h1>" in shown
+    assert [button.label for button in page.button if button.key.startswith("home_")] == app.HOME_EXAMPLES
+    assert "$316.66" in shown and "$251.47" in shown          # Adobe from the Excel model: WACC C37 and the 2 Nov price
+    assert all(title in shown for title, _ in theme.HOME_STEPS)
+    assert not page.tabs and not page.slider                  # no company yet, so no tabs and no sliders
+    assert not any('class="vl-header"' in block for block in html_blocks(page))
+    assert dict(page.query_params) == {}                       # the home screen's address stays bare
+
+
+def test_the_home_sample_is_adobe_from_the_engine_at_the_industry_beta():
+    sample = app.home_sample()
+    assert sample["dcf_price"] == pytest.approx(316.66477745473156)          # WACC sheet C37
+    assert sample["market_price"] == pytest.approx(251.47)
+    assert sample["upside"] == pytest.approx(316.66477745473156 / 251.47 - 1)
+
+
+def test_clicking_an_example_opens_that_company(monkeypatch):
+    page = run_home(monkeypatch)
+    page.button(key="home_ADBE").click().run()
+    assert_footer_and_no_crash(page)
+    header = header_of(page)
+    assert "<h1>Adobe Inc.</h1>" in header and ">ADBE</span>" in header
+    assert page.tabs and page.slider
+
+
+def test_typing_a_ticker_on_the_home_screen_opens_that_company(monkeypatch):
+    monkeypatch.setattr("yfinance.Ticker", other_company())
+    page = AppTest.from_file(APP_FILE, default_timeout=60).run()
+    page.text_input(key=app.TICKER_BOX_KEY).set_value("exmp").run()
+    assert_footer_and_no_crash(page)
+    assert "<h1>Example Corp</h1>" in header_of(page)
+
+
+def test_a_shared_link_skips_the_home_screen(monkeypatch):
+    page = run_linked(monkeypatch, {"ticker": "ADBE"})
+    assert_footer_and_no_crash(page)
+    assert "<h1>Adobe Inc.</h1>" in header_of(page)

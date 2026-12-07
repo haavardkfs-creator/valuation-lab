@@ -68,6 +68,8 @@ WEIGHT_MEDIUM = 500
 HEATMAP_KEY_PREFIX = "heatmap_"
 # The search bar at the top of the page (app.py's draw_search_bar): the app's name, the ticker box and the name search.
 SEARCH_BAR_KEY = "search_bar"
+# The row of example ticker buttons on the home screen (app.py's draw_home).
+HOME_TRY_KEY = "home_try"
 # The boxes round two tables that get a little more than the shared table style (app.py's draw_table): the WACC table
 # ends in its total, and the peer table starts with the company itself and ends in the peer median. Both have a last
 # column of words.
@@ -325,6 +327,25 @@ CARD_CSS = f"""
 .st-key-assumption_strip [data-testid="stWidgetLabel"] p {{ color: {SAND}; font-size: 0.8125rem; }}
 .st-key-assumption_strip [data-testid="stSliderThumbValue"] {{ font-size: 0.8125rem; }}
 
+/* The home screen (7 Dec 2026), without the glow, which stays the large number's alone: one question as the headline, a sentence under it, the example tickers as quiet buttons,
+   a sample result and three short steps. The same cards and type as the company page, so it reads as the same product. */
+.vl-home {{ padding: 3rem 0 1.5rem 0; max-width: 46rem; }}
+.vl-home-kicker {{ color: {ACCENT}; font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 0.75rem 0; }}
+.vl-home h1 {{ color: {TEXT}; font-size: 2.5rem; line-height: 3rem; letter-spacing: -0.02em; font-weight: {WEIGHT_MEDIUM}; margin: 0; padding: 0; }}
+.vl-home-lead {{ color: {SAND}; font-size: 1rem; line-height: 1.625rem; margin: 1rem 0 0 0; }}
+.st-key-{HOME_TRY_KEY} {{ margin: 0.25rem 0 1.5rem 0; }}
+.st-key-{HOME_TRY_KEY} [data-testid="stWidgetLabel"] p, .vl-home-label {{ color: {GREY}; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; }}
+.vl-home-sample {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 1.25rem 1.5rem; margin: 0 0 1.5rem 0; }}
+.vl-home-sample-row {{ display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; align-items: flex-end; margin-top: 0.75rem; }}
+.vl-home-sample .vl-kpi {{ background: transparent; border: 0; padding: 0; }}
+.vl-home-sample .vl-kpi-value {{ font-size: 1.5rem; line-height: 1.75rem; margin-top: 0.25rem; }}
+.vl-home-note {{ color: {GREY}; font-size: 0.75rem; line-height: 1.125rem; margin-top: 0.75rem; }}
+.vl-home-steps {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 0 0 2rem 0; }}
+.vl-home-step {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 1.25rem; }}
+.vl-home-step-number {{ color: {ACCENT}; font-size: 0.75rem; font-weight: {WEIGHT_MEDIUM}; }}
+.vl-home-step-title {{ color: {TEXT}; font-size: 0.9375rem; font-weight: {WEIGHT_MEDIUM}; margin: 0.375rem 0 0.375rem 0; }}
+.vl-home-step-text {{ color: {SAND}; font-size: 0.8125rem; line-height: 1.25rem; }}
+
 /* On a phone: the 16 px gutter, and a little less padding in the cards so the numbers are not squeezed. */
 @media (max-width: 640px) {{
     .block-container {{ padding-left: 1rem; padding-right: 1rem; padding-top: 3.5rem; }}     /* clear of Streamlit's own top bar */
@@ -341,6 +362,11 @@ CARD_CSS = f"""
     [data-testid="stMetric"], .vl-kpi {{ padding: 1rem; }}
     .vl-name h1 {{ font-size: 1.75rem; }}
     .vl-hero-row {{ gap: 1.5rem; padding: 1.5rem 0; }}
+    .vl-home {{ padding: 1.5rem 0 1rem 0; }}
+    .vl-home h1 {{ font-size: 1.75rem; line-height: 2.25rem; }}
+    /* The four example tickers sit two to a row instead of four buttons stacked down the screen. */
+    .st-key-{HOME_TRY_KEY} [data-testid="stHorizontalBlock"] {{ flex-flow: row wrap; gap: 0.5rem; }}
+    .st-key-{HOME_TRY_KEY} [data-testid="stColumn"] {{ flex: 1 1 calc(50% - 0.5rem); min-width: calc(50% - 0.5rem); }}
     .vl-kpi-hero .vl-kpi-value {{ font-size: 2.5rem; line-height: 2.75rem; }}
     .vl-kpi-hero .vl-kpi-value.vl-muted {{ font-size: 1.25rem; line-height: 2.75rem; }}
     .vl-stats {{ width: 100%; }}
@@ -522,6 +548,51 @@ BRAND_MARK = '<span class="vl-mark" aria-hidden="true"></span>'
 def topbar_html():
     """Write the app's name with its small mark, at the left of the search bar at the very top of every page. Fixed text."""
     return f'<div class="vl-topbar"><span class="vl-brand-name">{BRAND_MARK}<span class="vl-brand">Valuation Lab</span></span></div>'
+
+
+# The words of the home screen. Fixed text written here; the sample numbers come from the engine.
+HOME_KICKER = "Company valuation, step by step"
+HOME_HEADLINE = "What is a company really worth?"
+HOME_LEAD = (
+    "Value any listed company the way an analyst does: a discounted cash flow, what similar companies trade at, "
+    "and the checks that show how far to trust the answer. Every formula is matched to a hand-built Excel model, "
+    "and every amount is in US dollars."
+)
+HOME_STEPS = (
+    ("Pick a company", "Type a ticker or a name in the search bar, or try one of the examples. Figures come "
+                       "from the company's reports through Yahoo Finance."),
+    ("Move the assumptions", "Change revenue growth, operating margin, terminal growth and the WACC, and watch every "
+                             "number follow."),
+    ("See if it holds up", "Peer multiples, two sensitivity tables and five sanity checks show how much the answer "
+                           "depends on the inputs."),
+)
+
+
+def home_intro_html():
+    """Write the top of the home screen: a small label, the question as the headline and one sentence on what the tool does."""
+    return (
+        f'<div class="vl-home"><p class="vl-home-kicker">{html.escape(HOME_KICKER)}</p>'
+        f'<h1>{html.escape(HOME_HEADLINE)}</h1><p class="vl-home-lead">{html.escape(HOME_LEAD)}</p></div>'
+    )
+
+
+def home_sample_html(title, cards, note):
+    """Write the sample result on the home screen: a small title, a row of numbers (`cards`, from kpi_card_html) and a note
+    saying where they come from."""
+    return (
+        f'<div class="vl-home-sample"><div class="vl-home-label">{html.escape(title)}</div>'
+        f'<div class="vl-home-sample-row">{"".join(cards)}</div><div class="vl-home-note">{html.escape(note)}</div></div>'
+    )
+
+
+def home_steps_html():
+    """Write the three short steps on the home screen, numbered 1 to 3."""
+    steps = "".join(
+        f'<div class="vl-home-step"><div class="vl-home-step-number">{number}</div>'
+        f'<div class="vl-home-step-title">{html.escape(title)}</div><div class="vl-home-step-text">{html.escape(text)}</div></div>'
+        for number, (title, text) in enumerate(HOME_STEPS, start=1)
+    )
+    return f'<div class="vl-home-steps">{steps}</div>'
 
 
 def header_html(company_name, ticker, verdict, cards, basis, verdict_help=None, side_cards=()):
