@@ -499,12 +499,12 @@
   beta 1.31, WACC 10.64%, $316.66 (WACC C34-C37). "Use Yahoo's beta instead of the industry's" under "WACC and rates"
   brings back the old beta (Adobe 1.38 and $305.60; others the adjusted Yahoo beta), and is part of the shareable link
   (`yahoo_beta=1`). The WACC table names the source. Page tests that check the workbook's Yahoo-beta cells tick that box.
-- Done (in the open pull request): `engine.py`, part 1 of 2. The steps between the figures and the page (forecast assumptions,
+- Done (merged, PR 98): `engine.py`, part 1 of 2. The steps between the figures and the page (forecast assumptions,
   fast-grower plan, beta choice, cost of debt, DCF inputs, DCF and multiples, model WACC, overview, last twelve months,
   quality numbers, one-off adjustment, checks) moved out of `app.py` word for word; no maths changed and no Streamlit in the
   engine. `test_engine.py` (8 tests): Adobe $316.66 with the industry beta, $305.60 with Yahoo's, the five multiples prices.
   All 477 page tests unchanged; 1,391 tests pass.
-- Done (in the open pull request): `engine.py`, part 2 of 2. `value_company` returns every number for one company in one call;
+- Done (merged, PR 98): `engine.py`, part 2 of 2. `value_company` returns every number for one company in one call;
   its two halves, `value_dcf` (DCF, multiples, the model's WACC, or the reason a DCF cannot be built) and `overview_numbers`
   (the Overview on the last fiscal year, the last twelve months and the quality numbers), are what the page and the Compare tab
   now call. No maths changed. 4 new tests; 1,395 tests pass.
@@ -518,7 +518,11 @@
   of "Does it hold up?" when the DCF price is below zero or more than 10 times the market price (Haavard's pick), with
   the headline starting the same way. `valuation.model_cannot_value`, `CANNOT_VALUE_PRICE_MULTIPLE` in `assumptions.py`,
   `engine.run_checks` adds it, terracotta line in `theme.py`. Today Intel (−$3.20) gets it.
-- Next: the keep-awake job, then the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
+- Done (in the open pull request): the keep-awake job (written 25 Nov 2026). `.github/workflows/keep-awake.yml` visits the
+  live app every 6 hours (minute 17 UTC) in a hidden browser, clicks "Yes, get this app back up!" if the app is asleep, and
+  passes only when it sees the app's footer. Playwright 1.65.2 is installed inside the GitHub job only. It also runs once on
+  the pull request that adds it.
+- Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
   (+256% revenue, 74.6% margin) went into the ten-year fast-grower path. `is_cyclical`, `cap_starting_growth` and a
