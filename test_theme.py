@@ -493,6 +493,18 @@ def test_every_chart_gets_the_shared_template_with_quiet_axes():
     assert axis.tickfont.color == theme.GREY and axis.tickfont.size == 11
 
 
+def test_the_chart_template_is_built_once_and_matches_the_plain_settings():
+    # Built once when the page starts, so each chart only applies it (snappier sliders, 7 Dec 2026); it must still hold
+    # exactly the settings written out in CHART_TEMPLATE.
+    import plotly.graph_objects as go
+
+    assert isinstance(theme.CHART_LAYOUT_TEMPLATE, go.layout.Template)
+    assert theme.CHART_LAYOUT_TEMPLATE == go.layout.Template(theme.CHART_TEMPLATE)
+    figure = theme.style_figure(go.Figure(go.Bar(x=[1, 2], y=[1, 2])), height=200)
+    assert figure.layout.template == theme.CHART_LAYOUT_TEMPLATE
+    assert figure.layout.template.layout.bargap == 0.35
+
+
 def test_a_chart_that_turns_its_gridlines_off_keeps_them_off():
     import plotly.graph_objects as go
 
