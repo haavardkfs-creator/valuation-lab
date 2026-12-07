@@ -159,10 +159,11 @@ CARD_CSS = f"""
 .stApp h5 {{ color: {GREY}; font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: {WEIGHT_MEDIUM}; }}
 /* No link icons beside headings: they are noise on a dashboard. */
 [data-testid="stHeaderActionElements"] {{ display: none; }}
-/* The tabs: quiet until chosen, the chosen one in cream with the brass line under it. */
-[data-baseweb="tab"] p {{ font-size: 0.875rem; }}
-[data-baseweb="tab"][aria-selected="false"] p {{ color: {GREY}; }}
-[data-baseweb="tab"]:hover p {{ color: {TEXT}; }}
+/* The tabs: quiet until chosen, the chosen one in brass with the brass line under it. Streamlit 1.64 draws tabs with
+   role="tab" (data-testid stTab) instead of the older data-baseweb="tab", so the rules name both. */
+[data-baseweb="tab"] p, [data-testid="stTab"] p {{ font-size: 0.875rem; }}
+[data-baseweb="tab"][aria-selected="false"] p, [data-testid="stTab"][aria-selected="false"] p {{ color: {GREY}; }}
+[data-baseweb="tab"]:hover p, [data-testid="stTab"]:hover p {{ color: {TEXT}; }}
 [data-baseweb="tab-list"] {{ gap: 2rem; }}
 /* Closed boxes: a quiet header line, the content inside a card. */
 [data-testid="stExpander"] summary p {{ font-size: 0.875rem; color: {TEXT}; }}
@@ -380,7 +381,6 @@ CARD_CSS = f"""
     .st-key-assumption_strip [data-testid="stColumn"] {{ min-width: 100%; }}
     .st-key-source_note {{ margin-top: 0; }}
     [data-testid="stElementContainer"]:has(h3) {{ margin-top: 2rem; }}
-    [data-baseweb="tab-list"] {{ gap: 1.25rem; }}
     [data-testid="stMetric"], .vl-kpi {{ padding: 1rem; }}
     .vl-name h1 {{ font-size: 1.75rem; }}
     .vl-hero-row {{ gap: 1.5rem; padding: 1.5rem 0; }}
@@ -404,6 +404,20 @@ CARD_CSS = f"""
     /* The five multiple prices sit two to a row instead of five cards stacked down the screen. */
     .st-key-{MULTIPLE_PRICES_KEY} [data-testid="stHorizontalBlock"] {{ flex-flow: row wrap; gap: 0.75rem; }}
     .st-key-{MULTIPLE_PRICES_KEY} [data-testid="stColumn"] {{ flex: 1 1 calc(50% - 0.75rem); min-width: calc(50% - 0.75rem); }}
+    /* Every row of number cards (the Overview's ratios, the DCF's three numbers, ...) sits two to a row instead of one
+       card per screen line, with a smaller number so "Not meaningful" still fits half the width. */
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {{ flex-flow: row wrap; gap: 0.75rem; }}
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) > [data-testid="stColumn"] {{
+        flex: 1 1 calc(50% - 0.75rem); min-width: calc(50% - 0.75rem);
+    }}
+    [data-testid="stMetric"] {{ padding: 0.75rem 0.875rem; }}
+    [data-testid="stMetricValue"] {{ font-size: 1.375rem; }}
+    [data-testid="stMetricValue"] * {{ white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }}
+    /* The seven tab questions wrap onto a few short rows, so every tab can be seen and tapped without scrolling the bar
+       sideways; the open tab keeps its gold text and underline. */
+    [data-testid="stTabs"] [role="tablist"] {{ flex-wrap: wrap; height: auto; gap: 0.25rem 1rem; overflow-x: visible; }}
+    [data-testid="stTabs"] [role="tablist"]::after {{ display: none; }}
+    [data-testid="stTab"] {{ height: 2.25rem; }}
     /* The upside under each heatmap price gets smaller, so "+127%" still fits inside its cell. */
     [class*="st-key-{HEATMAP_KEY_PREFIX}"] .heatmap-label tspan.line + tspan.line tspan {{ font-size: 10px !important; }}
 }}

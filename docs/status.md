@@ -564,12 +564,18 @@
   in blue, and every other number as an Excel formula, ending in the price and a row that checks it against the page's.
   Adobe's base case works out to $316.66 in LibreOffice, a difference of 0. Written only on click, so a slider move costs
   nothing. 6 new tests (4 in test_export.py).
-- Done (in the open pull request): each tab its own link, and only the open tab drawn. The address holds the open tab
+- Done (merged, PR 114): each tab its own link, and only the open tab drawn. The address holds the open tab
   (`?tab=dcf`, `?tab=multiples`, ...; the Overview needs none), so a link opens on the tab it was copied from. Only the
   open tab is drawn (Streamlit's lazy tabs), so a slider move redraws one tab instead of seven: 0.28 s to about 0.18 s in
   the test runner (7 Dec 2026), and less sent to the browser. The peers, the Compare box and the peer chart switch keep
   their settings while another tab is open (`keep_tab_settings`). Every tab and its content stay as they were. The page
   tests still draw every tab in one run (`DRAW_EVERY_TAB_KEY`, set only by the tests); 5 new tests use the lazy page.
+- Done (in the open pull request): phone layout. On a phone every row of number cards (the Overview's ratios, the DCF's
+  three numbers, what the market implies, the analysts' view) sits two to a row instead of one card per screen line,
+  which halves how far a reader scrolls; the seven tab questions wrap onto four short rows, so every tab can be seen and
+  tapped without sliding the bar. The quiet grey for tabs that are not open works again: Streamlit 1.64 renamed the tab
+  elements, so the old rule had stopped matching. Checked on an iPhone 13 screen (390 px) in every tab; nothing is wider
+  than the screen except the key numbers strip and wide tables, which scroll in their own box. 2 new tests.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
