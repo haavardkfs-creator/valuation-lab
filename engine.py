@@ -74,7 +74,8 @@ def fast_grower_plan(company):
     the industry is not in the table, the highest industry margin in it is used instead, Haavard's choice 4 Dec 2026) and
     the margin it climbs to. Returns None for Adobe and for every company that is not a fast grower (see docs/model.md, "Fast growers").
 
-    A fast grower in a boom-and-bust industry ("cyclical": True, Haavard's option B, 7 Dec 2026) is not projected forward
+    A fast grower in a boom-and-bust industry that made an operating loss in its recent history ("loss_year", see
+    add_industry) is "cyclical": True (Haavard's option B and loss-year rule, 7 Dec 2026). It is not projected forward
     from its boom year: growth starts no higher than CYCLICAL_GROWTH_CEILING ("starting_growth"), the forecast keeps the
     usual five years, and the margin moves to its industry's margin, down as well as up (see docs/model.md, "Cyclical companies").
     """
@@ -87,7 +88,11 @@ def fast_grower_plan(company):
     peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
     own_cap = industry_margin_cap(company.get("industry"))
     cap = own_cap if own_cap is not None else max(assumptions.INDUSTRY_MARGIN_CAPS.values())
-    if valuation.is_cyclical(company.get("industry"), assumptions.CYCLICAL_INDUSTRIES) and own_cap is not None:
+    cyclical = (
+        valuation.is_cyclical(company.get("industry"), assumptions.CYCLICAL_INDUSTRIES)
+        and company.get("loss_year") is True and own_cap is not None
+    )
+    if cyclical:
         return {
             "growth": growth,
             "cyclical": True,
@@ -114,23 +119,35 @@ def fast_grower_plan(company):
     }
 
 
-def add_industry(company, profile_lookup=None):
+def add_industry(company, profile_lookup=None, history_lookup=None):
     """Add the company's industry to its figures when it is a fast grower, because its margin cap depends on it.
     Figures from Financial Modeling Prep already carry it; otherwise it is read from Yahoo's profile. Other companies
     are returned as they are, so they cost no extra request. If neither can give it, the margin target has no cap.
+
+    For a fast grower in a cyclical industry it also adds "loss_year": whether its recent history (history_lookup) shows
+    an operating loss, which decides cyclical mode (Haavard's rule, 7 Dec 2026). None when the history cannot be read.
     """
-    if is_base_case(company) or company.get("industry"):
+    if is_base_case(company):
         return company
     growth = last_year_growth(company)
     if growth is None or not valuation.is_fast_grower(growth, assumptions.FAST_GROWER_THRESHOLD):
         return company
-    if profile_lookup is None:
-        return dict(company, industry=None)
-    try:
-        industry = profile_lookup(company["ticker"])["industry"]
-    except (ValueError, KeyError, TypeError):
-        industry = None
-    return dict(company, industry=industry)
+    industry = company.get("industry")
+    if not industry and profile_lookup is not None:
+        try:
+            industry = profile_lookup(company["ticker"])["industry"]
+        except (ValueError, KeyError, TypeError):
+            industry = None
+    company = dict(company, industry=industry or None)
+    if valuation.is_cyclical(industry, assumptions.CYCLICAL_INDUSTRIES) and "loss_year" not in company:
+        loss_year = None
+        if history_lookup is not None:
+            try:
+                loss_year = valuation.has_loss_year(history_lookup(company["ticker"])["operating_income"])
+            except (ValueError, KeyError, TypeError):
+                loss_year = None
+        company = dict(company, loss_year=loss_year)
+    return company
 
 
 def company_industry(company, profile_lookup=None):

@@ -572,7 +572,10 @@ so the DCF said $447,722 a share. In a boom-and-bust industry one year's figures
 except Adobe whose Yahoo industry is in `CYCLICAL_INDUSTRIES` and that would otherwise be a fast grower (Haavard's
 option B, 7 Dec 2026):
 
-- Cyclical = Yahoo industry in the list (C110, C111). Today only "Semiconductors". Source: Aizcorbe, Oliner and
+- Cyclical = Yahoo industry in the list (C110, C111) **and** an operating loss in the company's own recent history
+  (Yahoo's last four years; C117; Haavard's rule, 7 Dec 2026, after Nvidia came out at $40.76). Micron lost money in
+  FY2023 (−34.8%), so it qualifies; Nvidia (20.7, 54.1, 62.4, 60.4%) and AMD (5.4, 1.8, 8.1, 10.7%) did not, so they keep
+  the fast-grower path (Nvidia about $373, AMD about $140). No history: not cyclical. Today only "Semiconductors". Source: Aizcorbe, Oliner and
   Sichel, Federal Reserve FEDS 2006-44 (Sept 2006): "boom-bust cycles in the DRAM market", and two "cyclical declines"
   in Intel's markup over twenty years.
 - Starting growth = MIN(last year's growth, 15%) (C112 = C92, C113; `CYCLICAL_GROWTH_CEILING`). It fades to terminal

@@ -2849,8 +2849,10 @@ def load_ttm(ticker, usd_per_unit):
 
 
 def add_industry(company):
-    """Add a fast grower's industry to its figures (see engine.add_industry), reading it from the remembered Yahoo profile."""
-    return engine.add_industry(company, load_company_profile)
+    """Add a fast grower's industry to its figures (see engine.add_industry), reading it from the remembered Yahoo profile,
+    and, for a chip maker, whether its remembered history shows a loss year."""
+    usd_per_unit = company.get("usd_per_statement_unit", 1.0)
+    return engine.add_industry(company, load_company_profile, lambda ticker: load_history(ticker, usd_per_unit))
 
 
 def company_industry(company):
@@ -3178,8 +3180,8 @@ def starting_point_note(company):
         direction = "falls" if plan["target_margin"] < plan["last_margin"] else "rises"
         return (
             f"Starting point, not a forecast: {name} grew {percent(plan['growth'])} last year, but its industry "
-            f"({plain_text_for_markdown(company['industry'])}) goes through booms and busts, so one year is not projected "
-            f"forward. Growth starts at {percent(plan['starting_growth'])} and fades to "
+            f"({plain_text_for_markdown(company['industry'])}) goes through booms and busts and it made an operating loss in "
+            f"recent years, so one year is not projected forward. Growth starts at {percent(plan['starting_growth'])} and fades to "
             f"{percent(assumptions.TERMINAL_GROWTH_RATE)} over {years} years, and its operating margin {direction} from "
             f"{percent(plan['last_margin'])} to its industry's {percent(plan['target_margin'])} by year "
             f"{assumptions.YEARS_TO_TARGET_MARGIN} (Damodaran, January 2026). {caveat}"

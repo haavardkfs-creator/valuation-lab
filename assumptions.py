@@ -66,6 +66,8 @@ INDUSTRY_MARGIN_CAPS = {
 # "boom-bust cycles in the DRAM market" and two "cyclical declines" in Intel's markup over twenty years. Other cyclical
 # industries (steel, mining, paper, chemicals: Koller, Goedhart and Wessels, McKinsey "How to value cyclical
 # companies", Oct 2025) wait until each has a Damodaran margin read from his page.
+# A company in the list only gets cyclical mode if its own recent history (Yahoo's last four years) shows an operating
+# loss (valuation.has_loss_year; Haavard's rule, 7 Dec 2026): Micron lost money in FY2023, Nvidia and AMD did not.
 CYCLICAL_INDUSTRIES = ("Semiconductors",)
 CYCLICAL_GROWTH_CEILING = FAST_GROWER_THRESHOLD     # Excel: starting point C112 (=C92)
 

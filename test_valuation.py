@@ -825,6 +825,13 @@ def test_semiconductors_are_cyclical_whatever_the_capitals():
     assert v.is_cyclical("", ["Semiconductors"]) is False
 
 
+def test_a_loss_year_in_the_history_marks_a_bust():
+    assert v.has_loss_year([-5745, 1304, 9771, 99340]) is True        # Micron-like FY2023-26 with a loss, C117
+    assert v.has_loss_year([5641, 32972, 81453, 130387]) is False     # made-up Nvidia-like years: no loss
+    assert v.has_loss_year([None, 100, 0]) is False                   # zero is not a loss; a gap is skipped
+    assert v.has_loss_year([]) is False
+
+
 def test_cyclical_growth_starts_no_higher_than_the_ceiling():
     assert v.cap_starting_growth(MU_GROWTH, CYCLICAL_GROWTH_CEILING) == close(0.15)    # C113
     assert v.cap_starting_growth(0.08, CYCLICAL_GROWTH_CEILING) == close(0.08)          # below it: kept

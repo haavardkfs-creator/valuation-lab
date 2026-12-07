@@ -1302,3 +1302,12 @@ because it computes nothing the page shows: it writes the page's inputs as numbe
 reader's Excel does the maths, and a last row checks Excel's price against the page's. It needs `openpyxl==3.1.5` (pinned,
 guard rail 7), the standard Python library for writing .xlsx files; pandas would also use it underneath, and a CSV cannot
 hold formulas. A test lets LibreOffice work the formulas out when it is installed and checks Adobe's $316.66.
+
+**7 Dec 2026 — Cyclical mode only for chip makers that made a loss in recent years.** Covering every Yahoo
+"Semiconductors" company pulled Nvidia's 60.4% margin down to 35.3% and its price to $40.76 against $130.87. Haavard asked
+why, and chose (decision card, 7 Dec 2026) to require an operating loss in the company's own last four years of Yahoo
+history (`valuation.has_loss_year`), over a 15-point margin swing (Nvidia went 20.7% to 62.4%, so it would still count) and
+a typed list of memory makers (needs updating by hand). Live data: Micron $544.97, Nvidia $373.47, AMD $140.02. Known
+limits: Nvidia's fast-grower price is 2.9 times its market price, and Micron's FY2023 loss leaves Yahoo's four-year window
+in about a year, when it would drop out of cyclical mode unless the window grows.
+
