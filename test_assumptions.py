@@ -292,3 +292,8 @@ def test_industry_unlevered_betas_match_the_wacc_sheet():
     assert a.INDUSTRY_UNLEVERED_BETA[a.ADOBE_INDUSTRY] == 1.25                 # WACC C32
     assert set(a.INDUSTRY_UNLEVERED_BETA) == set(a.INDUSTRY_COST_OF_CAPITAL)    # the same industries as the checks
     assert all(0.5 < beta < 2.5 for beta in a.INDUSTRY_UNLEVERED_BETA.values())
+
+
+def test_cannot_value_limit_is_haavards_ten_times():
+    assert a.CANNOT_VALUE_PRICE_MULTIPLE == 10                      # decision card, 7 Dec 2026
+

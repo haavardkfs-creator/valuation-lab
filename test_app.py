@@ -5119,6 +5119,44 @@ def adobe_checks(**changes):
     return checks
 
 
+def test_micron_old_price_gets_the_red_backstop_row_first():
+    checks = adobe_checks()
+    checks["cannot_value"] = valuation.model_cannot_value(447722.96, 673.08, 10)     # Micron before cyclical mode
+    rows = app.check_rows(checks, "Semiconductors", [])
+    assert rows[0]["status"] == "red" and rows[0]["title"] == "This model can't value this company"
+    assert "665 times today's market price, more than the 10 times limit" in rows[0]["sentence"]
+    assert app.checks_headline(rows) == "This model can't value this company. 4 of 5 checks pass."
+
+
+def test_a_price_below_zero_gets_the_red_backstop_row():
+    checks = adobe_checks()
+    checks["cannot_value"] = valuation.model_cannot_value(-3.20, 55.34, 10)            # Intel, 7 Dec 2026
+    [row] = [row for row in app.check_rows(checks, "Semiconductors", []) if row["status"] == "red"]
+    assert row["sentence"].startswith("The DCF price is below zero.")
+
+
+def test_a_usable_price_adds_no_row_and_keeps_the_headline():
+    checks = adobe_checks()
+    checks["cannot_value"] = valuation.model_cannot_value(316.66, 251.47, 10)
+    rows = app.check_rows(checks, "Software - Infrastructure", [])
+    assert len(rows) == 5 and all(row["status"] != "red" for row in rows)
+    assert app.checks_headline(rows) == "4 of 5 checks pass."
+
+
+def test_the_checks_tab_shows_the_backstop_when_the_limit_is_crossed(monkeypatch):
+    monkeypatch.setattr(assumptions, "CANNOT_VALUE_PRICE_MULTIPLE", 1)   # Adobe's DCF is above its price, so 1x trips it
+    page = run_page(monkeypatch, yahoo_beta=True)
+    assert_footer_and_no_crash(page)
+    lines = texts(tab_named(page, "Checks").markdown)
+    assert "**This model can't value this company. 4 of 5 checks pass.**" in lines
+    assert "**Don't use this price: This model can't value this company**" in lines
+
+
+def test_adobes_checks_tab_has_no_backstop_row(monkeypatch):
+    page = run_page(monkeypatch, yahoo_beta=True)
+    assert not any("can't value" in line for line in texts(tab_named(page, "Checks").markdown))
+
+
 def test_a_company_with_no_industry_figure_gets_a_grey_row_and_the_headline_says_so():
     checks = adobe_checks(wacc_vs_industry={"status": "none", "industry": None, "gap": None})
     rows = app.check_rows(checks, "Widgets", [])

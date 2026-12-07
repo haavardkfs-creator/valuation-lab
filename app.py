@@ -1524,7 +1524,7 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
     return cautions
 
 
-CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked"}
+CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked", "red": "Don't use this price"}
 DAMODARAN_BETA_SOURCE = "Damodaran, Betas by Sector (US), unlevered beta corrected for cash, January 2026"
 DAMODARAN_WACC_SOURCE = "Damodaran, Cost of Equity and Capital (US), data as of January 2026"
 FED_SOURCE = "Federal Reserve, Summary of Economic Projections, 16 Sep 2026, longer-run medians"
@@ -1596,7 +1596,25 @@ def check_rows(checks, industry, terminal_cautions):
             f"the WACC is {share['wacc_gap'] * 100:.1f} points above terminal growth."
         )
 
-    return [
+    backstop = []
+    cannot = checks.get("cannot_value") or {}
+    if cannot.get("reason") == "too_high":
+        backstop = [{"key": "cannot_value", "status": "red", "title": "This model can't value this company",
+                     "sentence": (
+                         f"The DCF price is {cannot['times_market']:,.0f} times today's market price, more than the "
+                         f"{cannot['limit']:g} times limit. That is not a difference of opinion: one or more inputs, often "
+                         "one unusual year, is far from normal, so the price means nothing."),
+                     "help": explanations.help_text("check_cannot_value"),
+                     "source": "From the model's own DCF and today's share price."}]
+    elif cannot.get("reason") == "below_zero":
+        backstop = [{"key": "cannot_value", "status": "red", "title": "This model can't value this company",
+                     "sentence": (
+                         "The DCF price is below zero. A share cannot be worth less than nothing: the forecast cash flows "
+                         "are too low, often because the company lost money last year, and a DCF does not suit loss-makers."),
+                     "help": explanations.help_text("check_cannot_value"),
+                     "source": "From the model's own DCF and today's share price."}]
+
+    return backstop + [
         {"key": "exit", "status": exit_check["status"], "title": "Exit multiple against peers",
          "sentence": exit_sentence, "help": explanations.help_text("check_exit_multiple"),
          "source": "Peers' EV/EBITDA from the peers tab."},
@@ -1616,13 +1634,19 @@ def check_rows(checks, industry, terminal_cautions):
 
 
 def checks_headline(rows):
-    """Say in one sentence how many checks pass, out of those that could be run."""
+    """Say in one sentence how many checks pass, out of those that could be run. When the backstop is red, say first
+    that the model can't value the company; it is not counted as one of the checks.
+    """
+    cannot = any(row["status"] == "red" for row in rows)
+    rows = [row for row in rows if row["status"] != "red"]
     ran = [row for row in rows if row["status"] != "none"]
     passed = sum(row["status"] == "green" for row in ran)
     headline = f"{passed} of {len(ran)} checks pass."
     left_out = len(rows) - len(ran)
     if left_out:
         headline += f" {left_out} could not be run."
+    if cannot:
+        headline = "This model can't value this company. " + headline
     return headline
 
 

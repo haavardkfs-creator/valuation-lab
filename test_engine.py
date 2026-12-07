@@ -128,3 +128,12 @@ def test_the_overview_moves_onto_the_last_twelve_months_with_the_adjustment():
     overview = engine.overview_numbers(company, ttm=ttm, adjustment=-500.0)
     assert overview["ttm_period_end"] == "2026-08-31"
     assert overview["operating_margin"] == close(8500.0 / 24000.0)      # 9,000 minus the 500 adjustment, over revenue
+
+
+def test_the_checks_carry_the_backstop_and_adobe_passes_it():
+    company, dcf_inputs, dcf, multiples = adobe(use_yahoo_beta=True)
+    checks, _ = engine.run_checks(company, dcf, dcf_inputs, multiples, assumptions.TERMINAL_GROWTH_RATE)
+    backstop = checks["cannot_value"]
+    assert backstop["reason"] is None                                  # $305.60 against $251.47
+    assert backstop["times_market"] == close(305.60201673218938 / company["share_price"])
+    assert backstop["limit"] == assumptions.CANNOT_VALUE_PRICE_MULTIPLE

@@ -514,6 +514,10 @@
   the title says why. Every company Yahoo calls "Semiconductors" (Haavard's pick, 7 Dec 2026). On live data with the
   industry beta: Micron about $545 (was $447,720), AMD about $90 (was $140), Nvidia about $41 (was $373). Next: step 3,
   the red "this model can't value this company" row.
+- Done: cyclical mode, step 3 of 3 (7 Dec 2026), the backstop. A red "This model can't value this company" row at the top
+  of "Does it hold up?" when the DCF price is below zero or more than 10 times the market price (Haavard's pick), with
+  the headline starting the same way. `valuation.model_cannot_value`, `CANNOT_VALUE_PRICE_MULTIPLE` in `assumptions.py`,
+  `engine.run_checks` adds it, terracotta line in `theme.py`. Today Intel (−$3.20) gets it.
 - Next: the keep-awake job, then the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
