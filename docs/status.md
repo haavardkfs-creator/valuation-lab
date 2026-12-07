@@ -546,10 +546,15 @@
 - Done (merged, PR 108): calmer loading. While a new company loads, plain blocks in the shape of the header
   (name, large number, key numbers strip, chart) hold its place, next to the spinner's message, instead of an empty page.
   Only for a new company: a slider move redraws from remembered figures at once, so it never flashes. 3 new tests.
-- Done (in the open pull request): terminal-style tables. Tighter rows (6 px instead of 8 px above and below), a number
+- Done (merged, PR 109): terminal-style tables. Tighter rows (6 px instead of 8 px above and below), a number
   never breaks across two lines, and a table wider than the screen scrolls sideways in its own box instead of squeezing
   (the Scenarios table on a phone used to wrap "−2.0 points" onto two lines). Numbers were already on the right in
   fixed-width digits. Click-to-sort is left out: it needs st.dataframe, which cannot take the page's table style. 1 new test.
+- Done (in the open pull request): revenue read from "Operating Revenue" when Yahoo has no "Total Revenue". On 7 Dec
+  2026 Yahoo's income statements for Microsoft and Adobe came back without the "Total Revenue" line, so every company but
+  Adobe (which uses its snapshot) said "Yahoo Finance did not supply revenue". `data.REVENUE_LINES` tries "Total Revenue"
+  first, then "Operating Revenue" (the same figure: Microsoft FY2025 $281,724m), in the yearly figures, the history and
+  the last twelve months. 2 new tests.
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year

@@ -452,6 +452,30 @@ def test_fetch_yahoo_statements_turns_dollars_into_millions_and_picks_the_lines(
     assert got["company_name"] == "Adobe Inc."
 
 
+def operating_revenue_only(income):
+    """The same statement with revenue under "Operating Revenue", as Yahoo sent it on 7 Dec 2026."""
+    renamed = dict(income)
+    renamed["Operating Revenue"] = renamed.pop("Total Revenue")
+    return renamed
+
+
+def test_revenue_is_read_from_operating_revenue_when_yahoo_has_no_total_revenue(monkeypatch):
+    monkeypatch.setattr("yfinance.Ticker", fake_statements_ticker(income=operating_revenue_only(ADOBE_YAHOO_INCOME)))
+    got = data.fetch_yahoo_statements("ADBE")
+    assert got["revenue"] == pytest.approx(23769)
+    assert got["prior_year_revenue"] == pytest.approx(21505)
+
+
+def test_the_history_reads_operating_revenue_too(monkeypatch):
+    income = operating_revenue_only({
+        "Total Revenue": [23769e6, 21505e6, 19409e6, 17606e6],
+        "Operating Income": [8706e6, 7741e6, 6650e6, 6098e6],
+    })
+    monkeypatch.setattr("yfinance.Ticker", history_ticker(income=income))
+    got = data.fetch_yahoo_history("ADBE")
+    assert got["revenue"] == [17606, 19409, 21505, 23769]
+
+
 def test_fetch_yahoo_statements_gives_none_for_a_missing_line_or_year(monkeypatch):
     monkeypatch.setattr(
         "yfinance.Ticker",
