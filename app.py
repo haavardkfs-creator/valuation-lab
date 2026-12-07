@@ -1,7 +1,7 @@
 """The Valuation Lab page: shows a company's DCF and its peer multiples.
 
-This file only draws. It fetches the figures with data.py, takes the assumptions from
-assumptions.py, hands both to valuation.py, and puts what comes back on the page (guard
+This file only draws. It fetches the figures with data.py, hands them to engine.py, which
+works out every number through valuation.py, and puts what comes back on the page (guard
 rail 5). Run it with: streamlit run app.py
 """
 
@@ -18,9 +18,31 @@ from plotly.subplots import make_subplots
 
 import assumptions
 import data
+import engine
 import explanations
 import theme
 import valuation
+# The steps that turn a company's figures into the page's numbers live in engine.py since 7 Dec 2026; their names are
+# brought in here so the page (and its tests, which call some that the page itself no longer needs) can keep calling them as before.
+from engine import (
+    apply_adjustment,
+    apply_adjustment_to_ttm,
+    apply_quality,
+    apply_ttm,
+    build_dcf_inputs,
+    company_overview,
+    cost_of_debt,
+    fast_grower_plan,
+    forecast_assumptions,
+    industry_cost_of_capital,
+    industry_margin_cap,
+    is_base_case,
+    last_year_tax_rate,
+    model_beta,
+    model_wacc,
+    run_valuation,
+    tax_rate_was_replaced,
+)
 
 # The company the page opens on, and the only one with hand-chosen assumptions and peer multiples.
 DEFAULT_TICKER = assumptions.BASE_CASE_TICKER
@@ -117,120 +139,6 @@ def shift_from_points(points):
 
 
 
-def is_base_case(company):
-    """Say whether this is the company the hand-chosen assumptions were made for (Adobe)."""
-    return company["ticker"] == assumptions.BASE_CASE_TICKER
-
-
-def forecast_assumptions(company):
-    """Pick the forecast assumptions for a company: Adobe's hand-chosen ones, or, for any
-    other company, a starting point worked out from its own last reported year.
-
-    Returns growth rates, operating margins, tax rate, D&A %, capex % and working capital %
-    in the shapes the DCF takes. Stops with a plain error if the starting point cannot be
-    worked out, for example when the company made no profit before tax.
-    """
-    if is_base_case(company):
-        return dict(
-            growth_rates=assumptions.GROWTH_RATES,
-            operating_margins=assumptions.OPERATING_MARGINS,
-            tax_rate=assumptions.TAX_RATE,
-            da_pcts=assumptions.DA_PCTS,
-            capex_pcts=assumptions.CAPEX_PCTS,
-            wc_pcts=assumptions.WC_PCTS,
-        )
-    ratios = valuation.last_year_ratios(
-        revenue=company["revenue"],
-        prior_revenue=company["prior_year_revenue"],
-        ebit=company["ebit"],
-        income_tax=company["income_tax"],
-        income_before_tax=company["income_before_tax"],
-        depreciation_and_amortisation=company["depreciation_and_amortisation"],
-        capex=company["capex"],
-        cash_from_working_capital=company["cash_from_working_capital"],
-    )
-    plan = fast_grower_plan(company)
-    if plan is None:
-        return valuation.starting_point_assumptions(
-            ratios, assumptions.TERMINAL_GROWTH_RATE, assumptions.STARTING_POINT_YEARS,
-            normal_tax_rate=assumptions.NORMAL_TAX_RATE,
-        )
-    return valuation.starting_point_assumptions(
-        ratios, assumptions.TERMINAL_GROWTH_RATE, plan["years"],
-        normal_tax_rate=assumptions.NORMAL_TAX_RATE,
-        margin_target=plan["target_margin"], years_to_target=assumptions.YEARS_TO_TARGET_MARGIN,
-    )
-
-
-def last_year_growth(company):
-    """Return a company's revenue growth last year (last year's revenue over the year before's, minus one), or None
-    when either year's revenue is missing or not above zero.
-    """
-    revenue, prior = company.get("revenue"), company.get("prior_year_revenue")
-    if not revenue or not prior or revenue <= 0 or prior <= 0:
-        return None
-    return valuation.revenue_growth(revenue, prior)
-
-
-def fast_grower_plan(company):
-    """For a company other than Adobe that grew faster than the fast-grower threshold last year, say how its starting
-    point differs: its growth last year, the number of forecast years, last year's margin, the peers' median margin
-    (None with too few peers), the margin cap and whether it is the company's own industry's ("cap_is_own_industry": when
-    the industry is not in the table, the highest industry margin in it is used instead, Haavard's choice 4 Dec 2026) and
-    the margin it climbs to. Returns None for Adobe and for every company that is not a fast grower (see docs/model.md, "Fast growers").
-    """
-    if is_base_case(company):
-        return None
-    growth = last_year_growth(company)
-    if growth is None or not valuation.is_fast_grower(growth, assumptions.FAST_GROWER_THRESHOLD):
-        return None
-    margin = valuation.operating_margin(company["ebit"], company["revenue"])
-    peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
-    own_cap = industry_margin_cap(company.get("industry"))
-    cap = own_cap if own_cap is not None else max(assumptions.INDUSTRY_MARGIN_CAPS.values())
-    return {
-        "growth": growth,
-        "years": valuation.forecast_years(
-            growth, assumptions.FAST_GROWER_THRESHOLD, assumptions.STARTING_POINT_YEARS, assumptions.FAST_GROWER_YEARS,
-        ),
-        "last_margin": margin,
-        "peer_median_margin": peer_median,
-        "industry_margin_cap": cap,
-        "cap_is_own_industry": own_cap is not None,
-        "target_margin": valuation.target_margin(margin, peer_median, cap),
-    }
-
-
-def industry_margin_cap(industry):
-    """Look up the industry's margin cap in INDUSTRY_MARGIN_CAPS, ignoring capitals and spaces at the ends, because Yahoo
-    and Financial Modeling Prep can write the same name slightly differently. Returns None for an unknown or missing industry.
-    """
-    if not industry:
-        return None
-    wanted = industry.strip().casefold()
-    for name, cap in assumptions.INDUSTRY_MARGIN_CAPS.items():
-        if name.casefold() == wanted:
-            return cap
-    return None
-
-
-def add_industry(company):
-    """Add the company's industry to its figures when it is a fast grower, because its margin cap depends on it.
-    Figures from Financial Modeling Prep already carry it; otherwise it is read from Yahoo's profile. Other companies
-    are returned as they are, so they cost no extra request. If neither can give it, the margin target has no cap.
-    """
-    if is_base_case(company) or company.get("industry"):
-        return company
-    growth = last_year_growth(company)
-    if growth is None or not valuation.is_fast_grower(growth, assumptions.FAST_GROWER_THRESHOLD):
-        return company
-    try:
-        industry = load_company_profile(company["ticker"])["industry"]
-    except (ValueError, KeyError, TypeError):
-        industry = None
-    return dict(company, industry=industry)
-
-
 def number_word(number):
     """Write a small whole number as a word, for example 5 as "five" and 10 as "ten", for sentences about forecast years."""
     words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
@@ -244,138 +152,6 @@ def forecast_year_labels(company, years):
     if is_base_case(company):
         return assumptions.FORECAST_YEAR_LABELS
     return [f"Year {number}" for number in range(1, years + 1)]
-
-
-def last_year_tax_rate(company):
-    """Return last year's tax rate for a company other than Adobe (income tax divided by pre-tax income),
-    or None for Adobe or when there was no pre-tax profit to divide by.
-    """
-    if is_base_case(company):
-        return None
-    return valuation.ratio_or_none(company["income_tax"], company["income_before_tax"])
-
-
-def tax_rate_was_replaced(company):
-    """Say whether the forecast uses the normal tax rate because last year's was negative."""
-    rate = last_year_tax_rate(company)
-    return rate is not None and rate < 0
-
-
-def model_beta(company, tax_rate):
-    """Return the beta the model uses. By default it is the industry's beta from Damodaran, relevered for this company's
-    own debt (Haavard's choice, 6 Dec 2026). When the industry has no figure, or the reader ticked "Use Yahoo's beta",
-    it is Adobe's observed beta as it is, and for every other company the adjusted beta, pulled part of the way towards
-    the market's beta of 1.
-    """
-    unlevered = company.get("industry_unlevered_beta")
-    if unlevered is not None:
-        ratio = valuation.debt_to_equity(company["debt"], valuation.market_value(company["share_price"], company["shares"]))
-        return valuation.relevered_beta(unlevered, tax_rate, ratio)
-    if is_base_case(company):
-        return company["beta"]
-    return valuation.adjusted_beta(company["beta"], assumptions.BETA_WEIGHT_ON_OBSERVED, assumptions.MARKET_BETA)
-
-
-def industry_unlevered_beta(industry):
-    """Look up the industry's unlevered beta in INDUSTRY_UNLEVERED_BETA, ignoring capitals and spaces at the ends.
-    Returns None for an unknown or missing industry.
-    """
-    if not industry:
-        return None
-    wanted = industry.strip().casefold()
-    for name, beta in assumptions.INDUSTRY_UNLEVERED_BETA.items():
-        if name.casefold() == wanted:
-            return beta
-    return None
-
-
-def apply_beta_choice(company, use_yahoo_beta):
-    """Mark a company to use its industry's beta (the default) by adding its industry and the industry's unlevered
-    beta to its figures. Nothing changes when the reader ticked "Use Yahoo's beta" or the industry has no figure.
-    """
-    if use_yahoo_beta:
-        return company
-    industry = company_industry(company)
-    unlevered = industry_unlevered_beta(industry)
-    if unlevered is None:
-        return company
-    return dict(company, industry=industry, industry_unlevered_beta=unlevered)
-
-
-def cost_of_debt(company):
-    """Use the cost of debt from the company's debt notes if its figures have one (Adobe),
-    otherwise estimate it from interest expense and debt.
-    """
-    if "pre_tax_cost_of_debt" in company:
-        return company["pre_tax_cost_of_debt"]
-    return valuation.estimate_pre_tax_cost_of_debt(company["interest_expense"], company["debt"])
-
-
-def build_dcf_inputs(company, growth_shift, margin_shift):
-    """Gather every input the DCF needs except the terminal growth rate and the WACC.
-
-    The growth and margin shifts move every forecast year by the same amount (0 means the
-    base case). The same inputs feed both the headline DCF and the heatmap.
-    """
-    base = forecast_assumptions(company)
-    return dict(
-        base_revenue=company["revenue"],
-        growth_rates=valuation.shift_rates(base["growth_rates"], growth_shift),
-        operating_margins=valuation.shift_rates(base["operating_margins"], margin_shift),
-        tax_rate=base["tax_rate"],
-        da_pcts=base["da_pcts"],
-        capex_pcts=base["capex_pcts"],
-        wc_pcts=base["wc_pcts"],
-        risk_free_rate=company["risk_free_rate"],
-        beta=model_beta(company, base["tax_rate"]),
-        equity_risk_premium=company["equity_risk_premium"],
-        pre_tax_cost_of_debt=cost_of_debt(company),
-        share_price=company["share_price"],
-        shares=company["shares"],
-        debt=company["debt"],
-        cash_and_investments=company["cash_and_investments"],
-    )
-
-
-def run_valuation(company, dcf_inputs, terminal_growth_rate, wacc_override=None):
-    """Run the DCF and the multiples comparison for one company's figures.
-
-    Leave wacc_override out to use the model's own WACC, or give a rate to use that instead.
-    Returns the DCF results and the multiples results, each as a dictionary of named
-    numbers; the multiples are None for a company without peer figures. The multiples need
-    the DCF's net debt and implied price, so the DCF runs first.
-    """
-    dcf = valuation.run_full_dcf(
-        **dcf_inputs, terminal_growth_rate=terminal_growth_rate, wacc_override=wacc_override
-    )
-    if "peer_ev_sales" not in company:
-        return dcf, None
-    multiples = valuation.run_multiples(
-        revenue=company["revenue"],
-        ebit=company["ebit"],
-        depreciation_and_amortisation=company["depreciation_and_amortisation"],
-        net_income=company["net_income"],
-        net_debt_amount=dcf["net_debt"],
-        shares=company["shares"],
-        peer_ev_sales=company["peer_ev_sales"],
-        peer_ev_ebitda=company["peer_ev_ebitda"],
-        peer_pe=company["peer_pe"],
-        peer_ps=company["peer_ps"],
-        forward_eps=company.get("forward_eps"),
-        peer_forward_pe=company["peer_forward_pe"],
-        dcf_price=dcf["implied_share_price"],
-        minimum_peers=assumptions.MINIMUM_PEERS,
-    )
-    return dcf, multiples
-
-
-def model_wacc(dcf_inputs):
-    """Find the model's own WACC, worked out from the company's figures, ignoring any WACC
-    the user has set with the slider. The heatmap stays centred on this one.
-    """
-    return valuation.run_full_dcf(
-        **dcf_inputs, terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE
-    )["wacc"]
 
 
 # ---------------------------------------------------------------------------
@@ -927,90 +703,6 @@ def sensitivity_heatmap(row_labels, column_labels, prices, share_price, base_cel
 
 
 NOT_MEANINGFUL = "Not meaningful"       # shown when a number would mean nothing (no P/E for a loss)
-
-
-def company_overview(company):
-    """Work out the eight overview numbers for a company from its last full year and today's
-    share price (see valuation.stock_overview).
-    """
-    return valuation.stock_overview(
-        share_price=company["share_price"],
-        shares=company["shares"],
-        debt=company["debt"],
-        cash_and_investments=company["cash_and_investments"],
-        revenue=company["revenue"],
-        prior_year_revenue=company["prior_year_revenue"],
-        ebit=company["ebit"],
-        depreciation_and_amortisation=company["depreciation_and_amortisation"],
-        net_income=company["net_income"],
-        income_tax=company["income_tax"],
-        income_before_tax=company["income_before_tax"],
-        capex=company["capex"],
-        cash_from_working_capital=company["cash_from_working_capital"],
-        forward_eps=company.get("forward_eps"),
-    )
-
-
-def apply_ttm(overview, company, ttm, ttm_error=None):
-    """Put the numbers a reader compares with peers (EV/Sales, EV/EBITDA, P/E and the operating
-    margin) on the company's last twelve months, like the peers', and leave the rest on its last
-    fiscal year. Adds "ttm_period_end" (when the latest quarter ended; None if the last twelve
-    months are not available, and then every number stays on the fiscal year) and "ttm_error".
-    """
-    if ttm is None:
-        return dict(overview, ttm_period_end=None, ttm_error=ttm_error)
-    recent = valuation.ttm_overview(
-        share_price=company["share_price"],
-        shares=company["shares"],
-        debt=ttm["debt"],
-        cash_and_investments=ttm["cash_and_investments"],
-        revenue=ttm["revenue"],
-        operating_income=ttm["operating_income"],
-        depreciation_and_amortisation=ttm["depreciation_and_amortisation"],
-        net_income=ttm["net_income"],
-    )
-    return dict(
-        overview,
-        ev_sales=recent["ev_sales"],
-        ev_ebitda=recent["ev_ebitda"],
-        pe=recent["pe"],
-        ps=recent["ps"],
-        operating_margin=recent["operating_margin"],
-        ttm_period_end=ttm["period_end"],
-        ttm_error=None,
-    )
-
-
-def apply_quality(overview, company, history):
-    """Add the four quality numbers to the overview, for the last fiscal year: the return on invested
-    capital, cash conversion (reported free cash flow over net income, from the history), interest
-    cover, and the change in the share count over the history. A number that cannot be worked out is
-    None. The interest expense itself is kept too, because "no interest" and "not known" read
-    differently.
-    """
-    reported_free_cash_flow = None if history is None else history["free_cash_flow"][-1]
-    shares_by_year = [] if history is None else history["diluted_shares"]
-    quality = valuation.quality_numbers(
-        ebit=company["ebit"],
-        income_tax=company["income_tax"],
-        income_before_tax=company["income_before_tax"],
-        debt=company["debt"],
-        equity=company.get("stockholders_equity"),
-        cash_and_investments=company["cash_and_investments"],
-        free_cash_flow=reported_free_cash_flow,
-        net_income=company["net_income"],
-        interest_expense=company.get("interest_expense"),
-        shares_by_year=shares_by_year,
-    )
-    return dict(
-        overview,
-        roic=quality["roic"],
-        cash_conversion=quality["cash_conversion"],
-        interest_cover=quality["interest_cover"],
-        interest_expense=company.get("interest_expense"),
-        share_count_change=quality["share_count_change"],
-        share_count_years=quality["share_count_years"],
-    )
 
 
 def interest_cover_text(overview):
@@ -1832,33 +1524,6 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
     return cautions
 
 
-def industry_cost_of_capital(industry):
-    """Look up the industry's average cost of capital in INDUSTRY_COST_OF_CAPITAL, ignoring capitals and spaces at the
-    ends, the same way as the margin caps. Returns None for an unknown or missing industry.
-    """
-    if not industry:
-        return None
-    wanted = industry.strip().casefold()
-    for name, rate in assumptions.INDUSTRY_COST_OF_CAPITAL.items():
-        if name.casefold() == wanted:
-            return rate
-    return None
-
-
-def company_industry(company):
-    """Find the company's industry: from its figures when they carry it, Adobe's from the Excel model, otherwise from its
-    profile, which the "About" box has already fetched (so it costs no extra request). None when none has it.
-    """
-    if company.get("industry"):
-        return company["industry"]
-    if is_base_case(company):
-        return assumptions.ADOBE_INDUSTRY
-    try:
-        return load_company_profile(company["ticker"])["industry"]
-    except (ValueError, KeyError, TypeError):
-        return None
-
-
 CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked"}
 DAMODARAN_BETA_SOURCE = "Damodaran, Betas by Sector (US), unlevered beta corrected for cash, January 2026"
 DAMODARAN_WACC_SOURCE = "Damodaran, Cost of Equity and Capital (US), data as of January 2026"
@@ -1959,27 +1624,6 @@ def checks_headline(rows):
     if left_out:
         headline += f" {left_out} could not be run."
     return headline
-
-
-def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
-    """Run the "Does it hold up?" checks for the DCF the page shows, with the peers' EV/EBITDA median, the company's
-    industry and the Fed's long-run growth. Returns the checks and the industry they used.
-    """
-    industry = company_industry(company)
-    checks = valuation.sanity_checks(
-        dcf,
-        dcf_inputs["operating_margins"],
-        dcf_inputs["tax_rate"],
-        dcf_inputs["da_pcts"],
-        terminal_growth_rate,
-        None if multiples is None else multiples["median_ev_ebitda"],
-        industry_cost_of_capital(industry),
-        valuation.long_run_nominal_growth(assumptions.FED_LONG_RUN_REAL_GDP_GROWTH, assumptions.FED_LONG_RUN_INFLATION),
-        assumptions.TERMINAL_VALUE_SHARE_WARNING,
-        assumptions.WACC_INDUSTRY_GAP_WARNING,
-        wacc_gap_floor=assumptions.WACC_GAP_WARNING,
-    )
-    return checks, industry
 
 
 def draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
@@ -3113,6 +2757,26 @@ def load_ttm(ticker, usd_per_unit):
     return data.get_ttm_any(ticker, usd_per_unit)
 
 
+def add_industry(company):
+    """Add a fast grower's industry to its figures (see engine.add_industry), reading it from the remembered Yahoo profile."""
+    return engine.add_industry(company, load_company_profile)
+
+
+def company_industry(company):
+    """Find the company's industry (see engine.company_industry), reading it from the remembered Yahoo profile if needed."""
+    return engine.company_industry(company, load_company_profile)
+
+
+def apply_beta_choice(company, use_yahoo_beta):
+    """Use the industry's beta unless the reader ticked "Use Yahoo's beta" (see engine.apply_beta_choice)."""
+    return engine.apply_beta_choice(company, use_yahoo_beta, load_company_profile)
+
+
+def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
+    """Run the "Does it hold up?" checks (see engine.run_checks), with the industry from the remembered Yahoo profile."""
+    return engine.run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, load_company_profile)
+
+
 def parse_peer_tickers(text, own_ticker, how_many):
     """Turn what was typed in the peer box into a list of tickers: split at commas and spaces,
     in capitals, no repeats, without the company's own ticker, and no more than how_many.
@@ -3148,21 +2812,6 @@ def draw_adjustment_box(company, tools):
             ),
         )
     )
-
-
-def apply_adjustment(company, amount):
-    """Return the company's figures with the last fiscal year's operating income (EBIT) adjusted by
-    the amount. Everything worked out from EBIT afterwards, such as the starting point's margin, uses
-    the adjusted figure; net income, income tax and the tax rate stay as reported.
-    """
-    return dict(company, ebit=company["ebit"] + amount)
-
-
-def apply_adjustment_to_ttm(ttm, amount):
-    """Return the last twelve months with operating income adjusted by the same yearly amount, or
-    None if the last twelve months are not available.
-    """
-    return None if ttm is None else dict(ttm, operating_income=ttm["operating_income"] + amount)
 
 
 def adjustment_note(amount):
