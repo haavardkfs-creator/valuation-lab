@@ -570,14 +570,14 @@
   the test runner (7 Dec 2026), and less sent to the browser. The peers, the Compare box and the peer chart switch keep
   their settings while another tab is open (`keep_tab_settings`). Every tab and its content stay as they were. The page
   tests still draw every tab in one run (`DRAW_EVERY_TAB_KEY`, set only by the tests); 5 new tests use the lazy page.
-- Done (in the open pull request): phone layout. On a phone every row of number cards (the Overview's ratios, the DCF's
+- Done (this pull request): phone layout. On a phone every row of number cards (the Overview's ratios, the DCF's
   three numbers, what the market implies, the analysts' view) sits two to a row instead of one card per screen line,
   which halves how far a reader scrolls; the seven tab questions wrap onto four short rows, so every tab can be seen and
   tapped without sliding the bar. The quiet grey for tabs that are not open works again: Streamlit 1.64 renamed the tab
   elements, so the old rule had stopped matching. Checked on an iPhone 13 screen (390 px) in every tab; nothing is wider
   than the screen except the key numbers strip and wide tables, which scroll in their own box. 2 new tests.
-- Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
-  a time.
+- Next: all ten design upgrades are done (7 Dec 2026). Haavard's look on a phone and a desktop, and his explain-back
+  on lazy tabs and the Excel workbook's formulas.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
   (+256% revenue, 74.6% margin) went into the ten-year fast-grower path. `is_cyclical`, `cap_starting_growth` and a
   `growth_ceiling` for `starting_point_assumptions` in `valuation.py`; `CYCLICAL_INDUSTRIES` ("Semiconductors", Federal
