@@ -522,7 +522,7 @@
   live app every 6 hours (minute 17 UTC) in a hidden browser, clicks "Yes, get this app back up!" if the app is asleep, and
   passes only when it sees the app's footer. Playwright 1.65.2 is installed inside the GitHub job only. It also runs once on
   the pull request that adds it.
-- Done (in the open pull request): snappier sliders, part 1. Every chart used to hand Plotly the chart style as a plain
+- Done (merged, PR 104): snappier sliders, part 1. Every chart used to hand Plotly the chart style as a plain
   dictionary, which Plotly checked again for each of the ten charts on every slider move: 0.9 of the 1.4 seconds a redraw
   took (measured locally, 7 Dec 2026). `theme.CHART_LAYOUT_TEMPLATE` is now built once when the page starts, and a redraw
   takes about 0.7 seconds. Nothing looks different. 1 new test; 1,396 tests pass. Part 2, drawing only the open tab, goes
