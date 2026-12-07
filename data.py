@@ -259,6 +259,10 @@ def get_precedent_deals(ticker):
 # the statements still arrive. The code then asks once more, after this many seconds, before telling the
 # reader. Chosen on 20 Nov 2026, after Yahoo refused the live app twice in three days.
 YAHOO_RETRY_PAUSE_SECONDS = 2
+# The income-statement line that holds revenue. Yahoo has called it "Total Revenue"; on 7 Dec 2026 its statements for
+# Microsoft and Adobe came back with only "Operating Revenue" (the same figure: Microsoft FY2025 $281,724m, as in its
+# 10-K), so every company but Adobe could not be valued. The first line found is used.
+REVENUE_LINES = ["Total Revenue", "Operating Revenue"]
 
 YAHOO_BUSY_MESSAGE = (
     "Yahoo Finance isn't answering the app right now. It sometimes limits shared servers, so try again in "
@@ -424,8 +428,8 @@ def fetch_yahoo_statements(ticker):
         "price_currency": price_currency,
         "usd_per_statement_unit": None if statement_currency is None else _fetch_usd_per_unit(statement_currency),
         "usd_per_price_unit": None if price_currency is None else _fetch_usd_per_unit(price_currency),
-        "revenue": millions(income, ["Total Revenue"]),
-        "prior_year_revenue": millions(income, ["Total Revenue"], column=1),
+        "revenue": millions(income, REVENUE_LINES),
+        "prior_year_revenue": millions(income, REVENUE_LINES, column=1),
         "ebit": millions(income, ["Operating Income"]),
         "net_income": millions(income, ["Net Income"]),
         "income_tax": millions(income, ["Tax Provision"]),
@@ -603,7 +607,7 @@ def fetch_yahoo_history(ticker):
     for field in HISTORY_MONEY_FIELDS + ["diluted_shares"]:
         history[field] = []
     for column, date in enumerate(income.columns):                  # the latest year first
-        revenue = millions(income, ["Total Revenue"], column)
+        revenue = millions(income, REVENUE_LINES, column)
         if revenue is None:
             continue
         cash_column = list(cash_flow.columns).index(date) if date in cash_flow.columns else None
@@ -1066,7 +1070,7 @@ def fetch_yahoo_ttm(ticker):
     # column in the table that has no figures yet, because the company has not reported it.
     dates = [
         date for position, date in enumerate(income.columns)
-        if _statement_line(income, ["Total Revenue"], position) is not None
+        if _statement_line(income, REVENUE_LINES, position) is not None
     ][:4]
 
     def four_quarters(frame, names):
@@ -1091,7 +1095,7 @@ def fetch_yahoo_ttm(ticker):
         long_term_debt = 0.0
     return {
         "period_end": dates[0].strftime("%-d %b %Y") if dates and hasattr(dates[0], "strftime") else None,
-        "revenue": valuation.trailing_total(four_quarters(income, ["Total Revenue"])),
+        "revenue": valuation.trailing_total(four_quarters(income, REVENUE_LINES)),
         "operating_income": valuation.trailing_total(four_quarters(income, ["Operating Income"])),
         "net_income": valuation.trailing_total(four_quarters(income, ["Net Income"])),
         "depreciation_and_amortisation": valuation.trailing_total(
