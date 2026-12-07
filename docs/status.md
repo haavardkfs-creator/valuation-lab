@@ -565,8 +565,8 @@
   (+256% revenue, 74.6% margin) went into the ten-year fast-grower path. `is_cyclical`, `cap_starting_growth` and a
   `growth_ceiling` for `starting_point_assumptions` in `valuation.py`; `CYCLICAL_INDUSTRIES` ("Semiconductors", Federal
   Reserve FEDS 2006-44) and `CYCLICAL_GROWTH_CEILING` (15%) in `assumptions.py`. `fade_margins` fixed: a falling margin
-  used to overshoot its target and go below zero. Excel steps for `starting point` rows 104-120 (Micron) sent to Haavard;
-  tests use the values those formulas give. Nothing on the page yet. Next: step 2, the page uses it (Micron about $545
+  used to overshoot its target and go below zero. Haavard built `starting point` rows 104-120 (Micron) on 7 Dec 2026;
+  the tests match his cells. Nothing on the page yet. Next: step 2, the page uses it (Micron about $545
   with the industry beta); step 3, a red "this model can't value this company" row in "Does it hold up?".
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
