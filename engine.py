@@ -73,6 +73,10 @@ def fast_grower_plan(company):
     (None with too few peers), the margin cap and whether it is the company's own industry's ("cap_is_own_industry": when
     the industry is not in the table, the highest industry margin in it is used instead, Haavard's choice 4 Dec 2026) and
     the margin it climbs to. Returns None for Adobe and for every company that is not a fast grower (see docs/model.md, "Fast growers").
+
+    A fast grower in a boom-and-bust industry ("cyclical": True, Haavard's option B, 7 Dec 2026) is not projected forward
+    from its boom year: growth starts no higher than CYCLICAL_GROWTH_CEILING ("starting_growth"), the forecast keeps the
+    usual five years, and the margin moves to its industry's margin, down as well as up (see docs/model.md, "Cyclical companies").
     """
     if is_base_case(company):
         return None
@@ -83,8 +87,22 @@ def fast_grower_plan(company):
     peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
     own_cap = industry_margin_cap(company.get("industry"))
     cap = own_cap if own_cap is not None else max(assumptions.INDUSTRY_MARGIN_CAPS.values())
+    if valuation.is_cyclical(company.get("industry"), assumptions.CYCLICAL_INDUSTRIES) and own_cap is not None:
+        return {
+            "growth": growth,
+            "cyclical": True,
+            "starting_growth": valuation.cap_starting_growth(growth, assumptions.CYCLICAL_GROWTH_CEILING),
+            "years": assumptions.STARTING_POINT_YEARS,
+            "last_margin": margin,
+            "peer_median_margin": peer_median,
+            "industry_margin_cap": cap,
+            "cap_is_own_industry": True,
+            "target_margin": own_cap,
+        }
     return {
         "growth": growth,
+        "cyclical": False,
+        "starting_growth": growth,
         "years": valuation.forecast_years(
             growth, assumptions.FAST_GROWER_THRESHOLD, assumptions.STARTING_POINT_YEARS, assumptions.FAST_GROWER_YEARS,
         ),
@@ -168,6 +186,7 @@ def forecast_assumptions(company):
         ratios, assumptions.TERMINAL_GROWTH_RATE, plan["years"],
         normal_tax_rate=assumptions.NORMAL_TAX_RATE,
         margin_target=plan["target_margin"], years_to_target=assumptions.YEARS_TO_TARGET_MARGIN,
+        growth_ceiling=assumptions.CYCLICAL_GROWTH_CEILING if plan["cyclical"] else None,
     )
 
 

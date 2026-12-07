@@ -4927,7 +4927,14 @@ def test_adobe_and_slow_growers_have_no_fast_grower_plan():
     assert app.fast_grower_plan(amd_like(revenue=25785 * 1.15)) is None                # exactly 15%: not "more than"
 
 
-def test_amd_gets_ten_years_and_the_sheets_margin_path():
+@pytest.fixture
+def no_cyclical_industries(monkeypatch):
+    """Empty the cyclical list, so these tests still check the fast-grower path of starting point rows 86-102 with
+    AMD's figures. Since 7 Dec 2026 AMD itself is valued in cyclical mode (Haavard's choice: all semiconductors)."""
+    monkeypatch.setattr(assumptions, "CYCLICAL_INDUSTRIES", ())
+
+
+def test_amd_gets_ten_years_and_the_sheets_margin_path(no_cyclical_industries):
     plan = app.fast_grower_plan(amd_like())
     assert plan["years"] == 10
     assert plan["peer_median_margin"] == pytest.approx(0.25)
@@ -4941,7 +4948,7 @@ def test_amd_gets_ten_years_and_the_sheets_margin_path():
     assert base["operating_margins"][5:] == pytest.approx([0.25] * 5)                   # held to year 10
 
 
-def test_the_margin_target_is_capped_raise_only_and_needs_peers():
+def test_the_margin_target_is_capped_raise_only_and_needs_peers(no_cyclical_industries):
     capped = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
     assert capped["target_margin"] == pytest.approx(0.3533)                             # Damodaran's semiconductors
     unknown = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60], industry="Widgets"))
@@ -4955,7 +4962,7 @@ def test_the_margin_target_is_capped_raise_only_and_needs_peers():
     assert no_peers["peer_median_margin"] is None and no_peers["target_margin"] == pytest.approx(3694 / 34639)
 
 
-def test_the_starting_point_note_explains_a_fast_growers_forecast():
+def test_the_starting_point_note_explains_a_fast_growers_forecast(no_cyclical_industries):
     note = app.starting_point_note(amd_like())
     assert note.startswith("Starting point, not a forecast: Advanced Micro Devices grew 34.3% last year")
     assert "over ten years instead of five" in note
@@ -4971,6 +4978,54 @@ def test_the_starting_point_note_explains_a_fast_growers_forecast():
     assert "too few peers to compare with" in app.starting_point_note(amd_like(peer_operating_margin=[]))
     plain = app.starting_point_note(amd_like(revenue=28000))
     assert plain.startswith("Starting point, not a forecast: this holds Advanced Micro Devices's last reported margins flat.")
+
+
+def micron_like(**changes):
+    """Micron's FY2026 growth and margin (starting point rows 105-107: +256.3%, 74.6%), with AMD's other made-up lines."""
+    return amd_like(ticker="MU", company_name="Micron Technology", revenue=133188, prior_year_revenue=37378, ebit=99340,
+                    **changes)
+
+
+def test_micron_gets_cyclical_mode_matching_rows_119_and_120():
+    plan = app.fast_grower_plan(micron_like())
+    assert plan["cyclical"] is True
+    assert plan["years"] == 5                                                          # C114: the usual five
+    assert plan["starting_growth"] == pytest.approx(0.15)                               # C113
+    assert plan["target_margin"] == pytest.approx(0.3533)                               # C115: down, no raise only
+    base = app.forecast_assumptions(micron_like())
+    assert base["growth_rates"] == pytest.approx([0.125, 0.10, 0.075, 0.05, 0.025])    # D119:H119
+    assert base["operating_margins"] == pytest.approx(                                  # D120:H120
+        [0.6673503925278553, 0.5888377943958916, 0.5103251962639277, 0.4318125981319638, 0.3533]
+    )
+
+
+def test_amd_is_cyclical_too_and_its_margin_rises_to_the_industrys():
+    plan = app.fast_grower_plan(amd_like())                          # all semiconductors (Haavard, 7 Dec 2026)
+    assert plan["cyclical"] is True and plan["years"] == 5
+    assert plan["target_margin"] == pytest.approx(0.3533)           # the industry's, not the peers' 25%
+    assert app.forecast_assumptions(amd_like())["growth_rates"][0] == pytest.approx(0.125)
+
+
+def test_other_industries_and_slow_chip_makers_are_not_cyclical():
+    assert app.fast_grower_plan(micron_like(industry="Widgets"))["cyclical"] is False    # the fast-grower path
+    assert app.fast_grower_plan(micron_like(industry=None))["years"] == 10
+    assert app.fast_grower_plan(amd_like(revenue=28000)) is None                        # 8.6%: margins held flat as before
+
+
+def test_the_starting_point_note_explains_cyclical_mode():
+    note = app.starting_point_note(micron_like())
+    assert note.startswith("Starting point, not a forecast: Micron Technology grew 256.3% last year, but its industry "
+                           "(Semiconductors) goes through booms and busts, so one year is not projected forward.")
+    assert "Growth starts at 15.0% and fades to 2.5% over five years" in note
+    assert "its operating margin falls from 74.6% to its industry's 35.3% by year 5 (Damodaran, January 2026)" in note
+    assert "margin rises from 10.7% to its industry's 35.3%" in app.starting_point_note(amd_like())
+
+
+def test_micron_dcf_is_no_longer_absurd():
+    # Known example: with its boom year projected forward, Micron's figures gave $161 trillion of year-10 revenue.
+    dcf = app.forecast_assumptions(micron_like())
+    revenues = valuation.project_revenue(133188, dcf["growth_rates"])
+    assert len(revenues) == 5 and revenues[-1] < 2 * 133188
 
 
 def test_sentences_and_the_waterfall_count_ten_years():

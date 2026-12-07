@@ -508,6 +508,12 @@
   its two halves, `value_dcf` (DCF, multiples, the model's WACC, or the reason a DCF cannot be built) and `overview_numbers`
   (the Overview on the last fiscal year, the last twelve months and the quality numbers), are what the page and the Compare tab
   now call. No maths changed. 4 new tests; 1,395 tests pass.
+- Done: cyclical mode, step 2 of 3 (7 Dec 2026, the page). `engine.fast_grower_plan` marks a fast grower whose Yahoo
+  industry is in `CYCLICAL_INDUSTRIES` as cyclical: growth starts at no more than 15%, five years, and the margin moves
+  to the industry's Damodaran margin, down as well as up. `forecast_assumptions` passes the growth ceiling. The note under
+  the title says why. Every company Yahoo calls "Semiconductors" (Haavard's pick, 7 Dec 2026). On live data with the
+  industry beta: Micron about $545 (was $447,720), AMD about $90 (was $140), Nvidia about $41 (was $373). Next: step 3,
+  the red "this model can't value this company" row.
 - Done (in the open pull request): the keep-awake job (written 25 Nov 2026). `.github/workflows/keep-awake.yml` visits the
   live app every 6 hours (minute 17 UTC) in a hidden browser, clicks "Yes, get this app back up!" if the app is asleep, and
   passes only when it sees the app's footer. Playwright 1.65.2 is installed inside the GitHub job only. It also runs once on
