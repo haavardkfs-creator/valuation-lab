@@ -518,7 +518,7 @@
   of "Does it hold up?" when the DCF price is below zero or more than 10 times the market price (Haavard's pick), with
   the headline starting the same way. `valuation.model_cannot_value`, `CANNOT_VALUE_PRICE_MULTIPLE` in `assumptions.py`,
   `engine.run_checks` adds it, terracotta line in `theme.py`. Today Intel (−$3.20) gets it.
-- Done (in the open pull request): the keep-awake job (written 25 Nov 2026). `.github/workflows/keep-awake.yml` visits the
+- Done (merged, PR 100): the keep-awake job (written 25 Nov 2026). `.github/workflows/keep-awake.yml` visits the
   live app every 6 hours (minute 17 UTC) in a hidden browser, clicks "Yes, get this app back up!" if the app is asleep, and
   passes only when it sees the app's footer. Playwright 1.65.2 is installed inside the GitHub job only. It also runs once on
   the pull request that adds it.
