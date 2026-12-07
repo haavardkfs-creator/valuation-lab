@@ -261,13 +261,45 @@ def tax_rate_was_replaced(company):
     return rate is not None and rate < 0
 
 
-def model_beta(company):
-    """Return the beta the model uses: Adobe's observed beta as it is, and for every other company the
-    adjusted beta, pulled part of the way towards the market's beta of 1.
+def model_beta(company, tax_rate):
+    """Return the beta the model uses. By default it is the industry's beta from Damodaran, relevered for this company's
+    own debt (Haavard's choice, 6 Dec 2026). When the industry has no figure, or the reader ticked "Use Yahoo's beta",
+    it is Adobe's observed beta as it is, and for every other company the adjusted beta, pulled part of the way towards
+    the market's beta of 1.
     """
+    unlevered = company.get("industry_unlevered_beta")
+    if unlevered is not None:
+        ratio = valuation.debt_to_equity(company["debt"], valuation.market_value(company["share_price"], company["shares"]))
+        return valuation.relevered_beta(unlevered, tax_rate, ratio)
     if is_base_case(company):
         return company["beta"]
     return valuation.adjusted_beta(company["beta"], assumptions.BETA_WEIGHT_ON_OBSERVED, assumptions.MARKET_BETA)
+
+
+def industry_unlevered_beta(industry):
+    """Look up the industry's unlevered beta in INDUSTRY_UNLEVERED_BETA, ignoring capitals and spaces at the ends.
+    Returns None for an unknown or missing industry.
+    """
+    if not industry:
+        return None
+    wanted = industry.strip().casefold()
+    for name, beta in assumptions.INDUSTRY_UNLEVERED_BETA.items():
+        if name.casefold() == wanted:
+            return beta
+    return None
+
+
+def apply_beta_choice(company, use_yahoo_beta):
+    """Mark a company to use its industry's beta (the default) by adding its industry and the industry's unlevered
+    beta to its figures. Nothing changes when the reader ticked "Use Yahoo's beta" or the industry has no figure.
+    """
+    if use_yahoo_beta:
+        return company
+    industry = company_industry(company)
+    unlevered = industry_unlevered_beta(industry)
+    if unlevered is None:
+        return company
+    return dict(company, industry=industry, industry_unlevered_beta=unlevered)
 
 
 def cost_of_debt(company):
@@ -295,7 +327,7 @@ def build_dcf_inputs(company, growth_shift, margin_shift):
         capex_pcts=base["capex_pcts"],
         wc_pcts=base["wc_pcts"],
         risk_free_rate=company["risk_free_rate"],
-        beta=model_beta(company),
+        beta=model_beta(company, base["tax_rate"]),
         equity_risk_premium=company["equity_risk_premium"],
         pre_tax_cost_of_debt=cost_of_debt(company),
         share_price=company["share_price"],
@@ -368,6 +400,7 @@ STRIP_KEY = "assumption_strip"          # the bordered strip of sliders under th
 SEARCH_BAR_KEY = theme.SEARCH_BAR_KEY   # the app's name, the ticker box and the name search, side by side at the top
 PRESETS_KEY = "strip_presets"           # the "Try this" row of buttons under the tools (see draw_presets)
 TOOLS_KEY = "strip_tools"               # the row of buttons under the sliders: WACC and rates, Scenarios, One-off items
+YAHOO_BETA_KEY = "yahoo_beta"            # the tick box that swaps the industry beta for Yahoo's own
 LIVE_RF_KEY = "live_risk_free"          # the tick box that swaps in today's 10-year Treasury yield
 
 LINK_TICKER_PATTERN = re.compile(r"[A-Za-z0-9.^=\-]+")
@@ -389,7 +422,7 @@ def number_from_link(text, low, high, step):
 
 def settings_from_link(params):
     """Turn the words after the ? in the page's address (a dictionary of text) into the settings it holds: "ticker", "compare"
-    (the second company), "live_rf" (True when today's 10-year yield is used as the risk-free rate), "growth" and "margin" (in points), "terminal_growth" and "wacc" (decimals), "oneoff" ($ millions a year) and "peers" (text). The
+    (the second company), "live_rf" (True when today's 10-year yield is used as the risk-free rate), "yahoo_beta" (True when Yahoo's beta is used instead of the industry's), "growth" and "margin" (in points), "terminal_growth" and "wacc" (decimals), "oneoff" ($ millions a year) and "peers" (text). The
     address is typed by anyone, so a setting that is missing, is not a number, lies outside what the sliders can show or has
     odd characters in it is simply left out, and the page starts that setting at its usual value.
     """
@@ -419,6 +452,8 @@ def settings_from_link(params):
             settings[name] = value
     if params.get("live_rf") == "1":
         settings["live_rf"] = True
+    if params.get("yahoo_beta") == "1":
+        settings["yahoo_beta"] = True
     limit = assumptions.LINK_ONE_OFF_LIMIT_MILLIONS
     one_off = number_from_link(params.get("oneoff"), -limit, limit, 1)
     if one_off is not None:
@@ -446,6 +481,8 @@ def link_from_state(state):
         params["compare"] = compare
     if state.get(LIVE_RF_KEY):
         params["live_rf"] = "1"
+    if state.get(YAHOO_BETA_KEY):
+        params["yahoo_beta"] = "1"
     for name, key in (("growth", GROWTH_KEY), ("margin", MARGIN_KEY)):
         if state.get(key, 0.0) != 0.0:
             params[name] = number(state[key])
@@ -476,6 +513,8 @@ def load_link():
         st.session_state[COMPARE_KEY] = settings["compare"]
     if "live_rf" in settings:
         st.session_state[LIVE_RF_KEY] = True
+    if "yahoo_beta" in settings:
+        st.session_state[YAHOO_BETA_KEY] = True
     for name, key in (
         ("growth", GROWTH_KEY), ("margin", MARGIN_KEY), ("terminal_growth", TERMINAL_GROWTH_KEY), ("wacc", WACC_KEY),
     ):
@@ -633,6 +672,10 @@ def draw_sliders():
             format="percent",
             help="The rate that cash flows are discounted at. Higher means a lower price.",
         )
+    rates.checkbox(
+        "Use Yahoo's beta instead of the industry's", key=YAHOO_BETA_KEY,
+        help=explanations.help_text("yahoo_beta"),
+    )
     live_risk_free = draw_live_risk_free(rates)
     presets_box = strip.container()
     return (
@@ -1385,6 +1428,9 @@ def wacc_sources(company, source_used):
             if company.get("risk_free_is_live") else f"{data.MARKET_FIGURES_SOURCE} (typed in by hand)"
         ),
         "beta": (
+            f"{DAMODARAN_BETA_SOURCE}, {plain_text_for_markdown(company['industry'])}, relevered for this company's debt: "
+            "industry beta × (1 + (1 − tax) × debt ÷ equity)"
+        ) if company.get("industry_unlevered_beta") is not None else (
             f"{provider}, 5-year monthly" if live else f"{snapshot_note} (Yahoo Finance, 5-year monthly)"
         ) + ("" if is_base_case(company) else ", adjusted: two-thirds of the observed beta plus one-third of the market's beta of 1"),
         "equity_risk_premium": f"{data.MARKET_FIGURES_SOURCE} (typed in by hand)",
@@ -1407,9 +1453,12 @@ def wacc_sources(company, source_used):
 
 
 def beta_text(company, beta_used):
-    """Write the beta the model uses; for a company whose beta was adjusted, add the observed one, for
-    example 0.53 (observed 0.30).
+    """Write the beta the model uses: the industry beta with the industry's unlevered one and Yahoo's, for example
+    1.31 (industry 1.25 without debt; Yahoo 1.38); for a company whose Yahoo beta was adjusted, add the observed one,
+    for example 0.53 (observed 0.30).
     """
+    if company.get("industry_unlevered_beta") is not None:
+        return f"{beta_used:.2f} (industry {company['industry_unlevered_beta']:.2f} without debt; Yahoo {company['beta']:.2f})"
     if is_base_case(company):
         return f"{beta_used:.2f}"
     return f"{beta_used:.2f} (observed {company['beta']:.2f})"
@@ -1811,6 +1860,7 @@ def company_industry(company):
 
 
 CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked"}
+DAMODARAN_BETA_SOURCE = "Damodaran, Betas by Sector (US), unlevered beta corrected for cash, January 2026"
 DAMODARAN_WACC_SOURCE = "Damodaran, Cost of Equity and Capital (US), data as of January 2026"
 FED_SOURCE = "Federal Reserve, Summary of Economic Projections, 16 Sep 2026, longer-run medians"
 
@@ -3822,6 +3872,7 @@ def value_for_compare(ticker, growth_shift, margin_shift, terminal_growth_rate, 
     if peers is not None:
         company = dict(company, **peers)
     company = add_industry(company)
+    company = apply_beta_choice(company, st.session_state.get(YAHOO_BETA_KEY, False))
     company = apply_live_risk_free(company, live_risk_free)
     try:
         dcf, multiples = run_valuation(company, build_dcf_inputs(company, growth_shift, margin_shift), terminal_growth_rate, wacc_override)
@@ -3980,6 +4031,7 @@ def draw_page():
                 adjustment = draw_adjustment_box(company, tools)
                 company = apply_adjustment(company, adjustment)
                 company = add_industry(company)
+            company = apply_beta_choice(company, st.session_state.get(YAHOO_BETA_KEY, False))
             company = apply_live_risk_free(company, live_risk_free)
         except ValueError as error:
             load_error = error
