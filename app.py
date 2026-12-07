@@ -178,6 +178,7 @@ PRESETS_KEY = "strip_presets"           # the "Try this" row of buttons under th
 TOOLS_KEY = "strip_tools"               # the row of buttons under the sliders: WACC and rates, Scenarios, One-off items
 YAHOO_BETA_KEY = "yahoo_beta"            # the tick box that swaps the industry beta for Yahoo's own
 LIVE_RF_KEY = "live_risk_free"          # the tick box that swaps in today's 10-year Treasury yield
+HOME_KEY = "on_home"                    # True while the home screen is showing (a first visit with no link), see draw_home
 
 LINK_TICKER_PATTERN = re.compile(r"[A-Za-z0-9.^=\-]+")
 LINK_PEERS_PATTERN = re.compile(r"[A-Za-z0-9.^=\-, ]+")
@@ -281,6 +282,8 @@ def load_link():
     if st.session_state.get(LINK_LOADED_KEY):
         return
     st.session_state[LINK_LOADED_KEY] = True
+    # A visit with nothing in the address starts on the home screen; a shared link opens straight on its view.
+    st.session_state.setdefault(HOME_KEY, not dict(st.query_params))
     settings = settings_from_link(dict(st.query_params))
     ticker = settings.get("ticker", DEFAULT_TICKER)
     if "ticker" in settings:
@@ -307,7 +310,7 @@ def load_link():
 
 def write_link():
     """Write the page's current settings into its address, so copying the address from the browser shares this view."""
-    params = link_from_state(st.session_state)
+    params = {} if st.session_state.get(HOME_KEY) else link_from_state(st.session_state)     # the home screen's address is bare
     if dict(st.query_params) != params:
         st.query_params.from_dict(params)
 
@@ -2986,6 +2989,13 @@ def choose_ticker(ticker):
     """
     st.session_state[TICKER_BOX_KEY] = ticker
     st.session_state[NAME_SEARCH_KEY] = ""
+    leave_home()
+
+
+def leave_home():
+    """Run when the reader picks a company (types a ticker, clicks a match or an example): the home screen gives way to
+    the company's page."""
+    st.session_state[HOME_KEY] = False
 
 
 def match_label(match):
@@ -3039,6 +3049,7 @@ def draw_ticker_box(box):
     typed = box.text_input(
         "Company ticker",
         key=TICKER_BOX_KEY,
+        on_change=leave_home,
         help="A US stock ticker, for example MSFT. Adobe (ADBE) has hand-chosen assumptions and peers; any other company gets a starting point from its own last reported year and suggested peers.",
     )
     return typed.strip().upper() or DEFAULT_TICKER
@@ -3683,8 +3694,45 @@ TAB_LABELS = {
 PAGE_TABS = list(TAB_LABELS.values())
 
 
+# The tickers offered on the home screen, from the plan of 7 Dec 2026: Adobe (the Excel model), a fast grower (AMD), a
+# Norwegian company whose figures are converted from kroner (Aker BP) and a company from the stock screen (Booking).
+HOME_EXAMPLES = ["ADBE", "AMD", "AKRBP.OL", "BKNG"]
+
+
+def home_sample():
+    """Value Adobe from the Excel model's frozen figures (data.py's snapshot, with the industry beta, as the page opens),
+    for the sample result on the home screen. Returns the market price, the DCF value and the upside."""
+    company = engine.apply_beta_choice(data.snapshot_source(DEFAULT_TICKER), use_yahoo_beta=False)
+    dcf = engine.value_dcf(company)["dcf"]
+    return {"market_price": company["share_price"], "dcf_price": dcf["implied_share_price"], "upside": dcf["upside"]}
+
+
+def draw_home():
+    """Draw the home screen a first visit lands on: the question the tool answers and one sentence on how, the example
+    tickers as buttons, a sample result (Adobe, from the Excel model) and three short steps. Picking a company in the
+    search bar or below opens its page."""
+    st.html(theme.home_intro_html())
+    try_row = st.container(key=theme.HOME_TRY_KEY)
+    try_row.html('<div class="vl-home-label">Try one</div>')
+    for column, ticker in zip(try_row.columns(len(HOME_EXAMPLES)), HOME_EXAMPLES):
+        column.button(ticker, key=f"home_{ticker}", on_click=choose_ticker, args=(ticker,), width="stretch")
+    sample = home_sample()
+    cards = [
+        theme.kpi_card_html("Market price", dollars(sample["market_price"])),
+        theme.kpi_card_html("DCF value per share", dollars(sample["dcf_price"])),
+        theme.kpi_card_html("Upside / downside", theme.change_text(sample["upside"]), tone=theme.tone_of(sample["upside"])),
+    ]
+    st.html(theme.home_sample_html(
+        "Example: Adobe (ADBE)", cards,
+        "From the Excel model: Adobe's FY2025 10-K figures, the share price of 2 Nov 2026 and the industry beta. "
+        "Opening a company loads today's price.",
+    ))
+    st.html(theme.home_steps_html())
+
+
 def draw_page():
-    """Draw the whole page: the search bar at the top, the answer-first header, the strip of sliders with its buttons
+    """Draw the whole page: the search bar at the top, then, on a first visit with nothing in the address, only the home
+    screen (draw_home) and the footer. Once a company is picked: the answer-first header, the strip of sliders with its buttons
     (WACC and rates, Scenarios, and for companies other than Adobe, One-off items), then the header's
     notes and the "About" card, then seven tabs: Overview (the football field, the overview numbers, the history, news and management), DCF
     (the DCF, what the market implies, scenarios, assumptions, the WACC build, the charts behind the number), Multiples,
@@ -3694,6 +3742,10 @@ def draw_page():
     """
     load_link()
     ticker = draw_search_bar()
+    if st.session_state.get(HOME_KEY):
+        draw_home()
+        draw_footer()
+        return
     header_area = st.container()                       # filled once the numbers are known, so the header sits above the sliders
     growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free, tools, hint_boxes, presets_box = draw_sliders()
     scenario_settings = draw_scenario_boxes(tools)
