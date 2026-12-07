@@ -1,0 +1,76 @@
+"""Tests for export.py: the "Download as Excel" workbook.
+
+They write Adobe's snapshot (the Excel model's figures) at the base case with the industry beta, whose price the WACC
+sheet gives as $316.66 (cell C37), and check that the workbook holds the inputs and formulas that lead there. When
+LibreOffice is installed, one test also lets it work the formulas out and checks the workbook's own price.
+"""
+
+import io
+import shutil
+import subprocess
+
+import pytest
+from openpyxl import load_workbook
+
+import assumptions
+import data
+import engine
+import export
+
+AS_OF = "7 Dec 2026, 3:00 PM Chicago time"
+
+
+def adobe_workbook():
+    """Write Adobe's base case (industry beta, no slider moved) as a workbook and return the file and the page's numbers."""
+    company = engine.apply_beta_choice(data.snapshot_source("ADBE"), False)
+    dcf_inputs = engine.build_dcf_inputs(company, 0.0, 0.0)
+    dcf, _ = engine.run_valuation(company, dcf_inputs, assumptions.TERMINAL_GROWTH_RATE)
+    labels = [f"Year {n}" for n in range(1, len(dcf_inputs["growth_rates"]) + 1)]
+    content = export.valuation_workbook(company, dcf_inputs, dcf, assumptions.TERMINAL_GROWTH_RATE, labels, AS_OF)
+    return content, company, dcf_inputs, dcf
+
+
+def test_the_workbook_opens_and_names_the_company_time_and_disclaimer():
+    content, company, _, _ = adobe_workbook()
+    sheet = load_workbook(io.BytesIO(content))["DCF"]
+    assert company["ticker"] in sheet["A1"].value
+    assert AS_OF in sheet["A2"].value
+    assert export.DISCLAIMER in sheet["A2"].value
+
+
+def test_the_inputs_are_the_ones_the_page_used_in_blue():
+    content, _, dcf_inputs, dcf = adobe_workbook()
+    sheet = load_workbook(io.BytesIO(content))["DCF"]
+    rows = export.INPUT_ROWS
+    assert sheet.cell(rows["base_revenue"], 2).value == pytest.approx(dcf_inputs["base_revenue"])
+    assert sheet.cell(rows["wacc"], 2).value == pytest.approx(dcf["wacc"])
+    assert sheet.cell(rows["terminal_growth_rate"], 2).value == pytest.approx(assumptions.TERMINAL_GROWTH_RATE)
+    assert sheet.cell(rows["shares"], 2).value == pytest.approx(dcf_inputs["shares"])
+    assert sheet.cell(rows["wacc"], 2).font.color.rgb.endswith("0000FF")
+    for row, _, key in export.YEARLY_INPUTS:
+        assert [sheet.cell(row, 2 + n).value for n in range(len(dcf_inputs[key]))] == pytest.approx(dcf_inputs[key])
+
+
+def test_the_price_is_a_formula_that_divides_equity_value_by_shares():
+    content, _, _, _ = adobe_workbook()
+    sheet = load_workbook(io.BytesIO(content))["DCF"]
+    formula = sheet.cell(export.price_row(), 2).value
+    assert formula.startswith("=")
+    assert f"$B${export.INPUT_ROWS['shares']}" in formula
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_libreoffice_works_the_formulas_out_to_the_pages_316_66(tmp_path):
+    content, _, _, dcf = adobe_workbook()
+    source = tmp_path / "in" / "adobe.xlsx"
+    source.parent.mkdir()
+    source.write_bytes(content)
+    out = tmp_path / "out"
+    subprocess.run(
+        ["soffice", "--headless", "--convert-to", "xlsx", "--outdir", str(out), str(source)],
+        check=True, capture_output=True, timeout=120,
+    )
+    sheet = load_workbook(out / "adobe.xlsx", data_only=True)["DCF"]
+    price = sheet.cell(export.price_row(), 2).value
+    assert price == pytest.approx(dcf["implied_share_price"], rel=1e-9)
+    assert round(price, 2) == 316.66

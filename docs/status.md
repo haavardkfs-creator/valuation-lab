@@ -555,10 +555,15 @@
   Adobe (which uses its snapshot) said "Yahoo Finance did not supply revenue". `data.REVENUE_LINES` tries "Total Revenue"
   first, then "Operating Revenue" (the same figure: Microsoft FY2025 $281,724m), in the yearly figures, the history and
   the last twelve months. 2 new tests.
-- Done (in the open pull request): compare up to four. The Compare box takes up to three tickers separated by commas
+- Done (merged, PR 111): compare up to four. The Compare box takes up to three tickers separated by commas
   (`compare_tickers`: capitals, each once, never the page's own company, the first three if more). The table gets a column
   and the chart a bar set for each (gold, cream, taupe, bronze; numbers on the bars), the link holds them as
   `compare=OTHR,AAPL`, and one that cannot be found says so without hiding the others. 4 new tests, one caption updated.
+- Done (in the open pull request): download as Excel. A "Download as Excel" button under the DCF numbers gives the
+  valuation as a workbook with live formulas (`export.py`, openpyxl 3.1.5): the inputs the page used, after the sliders,
+  in blue, and every other number as an Excel formula, ending in the price and a row that checks it against the page's.
+  Adobe's base case works out to $316.66 in LibreOffice, a difference of 0. Written only on click, so a slider move costs
+  nothing. 6 new tests (4 in test_export.py).
 - Next: the design upgrades (snappier sliders, home screen, key numbers strip) one pull request at
   a time.
 - Done: cyclical mode, step 1 of 3 (7 Dec 2026, maths only). Micron's page said $447,722 a share because its boom year
