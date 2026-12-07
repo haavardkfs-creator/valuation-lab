@@ -20,6 +20,7 @@ import assumptions
 import data
 import engine
 import explanations
+import export
 import theme
 import valuation
 # The steps that turn a company's figures into the page's numbers live in engine.py since 7 Dec 2026; their names are
@@ -562,6 +563,32 @@ def draw_dcf(company, dcf, wacc_is_set_by_user, terminal_growth_rate):
     )
     growth_column.metric(
         "Terminal growth", percent(terminal_growth_rate), help=explanations.help_text("terminal_growth_rate")
+    )
+
+
+# The time zone the project states every time in (project instructions: Chicago time).
+CHICAGO = "America/Chicago"
+
+
+def chicago_now_text():
+    """Say what the time is now in Chicago, for example "7 Dec 2026, 3:20 PM Chicago time", for the downloaded workbook."""
+    from zoneinfo import ZoneInfo
+
+    now = datetime.datetime.now(ZoneInfo(CHICAGO))
+    return f"{now.day} {now:%b %Y}, {now.hour % 12 or 12}:{now:%M} {now:%p} Chicago time"
+
+
+def draw_excel_download(company, dcf_inputs, dcf, terminal_growth_rate, year_labels):
+    """Draw the "Download as Excel" button under the DCF numbers. The workbook (see export.py) is written only when the
+    button is clicked, so it costs nothing on a slider move, and the click does not redraw the page."""
+    st.download_button(
+        "Download as Excel",
+        data=lambda: export.valuation_workbook(company, dcf_inputs, dcf, terminal_growth_rate, year_labels, chicago_now_text()),
+        file_name=f"{company['ticker']}-valuation-lab.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="excel_download", on_click="ignore", icon=":material/download:",
+        help="This DCF as a workbook with live formulas: the inputs the page used (after your sliders) in blue, and every "
+        "other number worked out from them in Excel, ending in the same price as the page.",
     )
 
 
@@ -3943,6 +3970,7 @@ def draw_page():
         draw_macro_backdrop()
     with dcf_tab:
         draw_dcf(company, dcf, wacc_override is not None, terminal_growth_rate)
+        draw_excel_download(company, dcf_inputs, dcf, terminal_growth_rate, year_labels)
         draw_reverse_dcf(company, dcf_inputs, terminal_growth_rate, wacc_override, history)
         draw_scenarios(company, dcf_inputs, terminal_growth_rate, wacc_override, scenario_settings)
         draw_assumptions(

@@ -5405,3 +5405,20 @@ def test_one_company_that_cannot_be_loaded_does_not_hide_the_others(monkeypatch)
     assert_footer_and_no_crash(page)
     assert any(c.startswith("Could not load NOPE.") for c in texts(tab_named(page, "Compare").caption))
     assert list(compare_table_of(page).columns) == ["EXMP", "OTHR"]
+
+
+# ---------------------------------------------------------------------------
+# Download as Excel (design upgrade 10)
+# ---------------------------------------------------------------------------
+
+def test_the_dcf_tab_offers_the_valuation_as_an_excel_download(monkeypatch):
+    page = run_page(monkeypatch)
+    assert_footer_and_no_crash(page)
+    buttons = tab_named(page, "DCF").get("download_button")
+    assert [button.proto.label for button in buttons] == ["Download as Excel"]
+
+
+def test_chicago_now_text_says_the_time_in_chicago():
+    text = app.chicago_now_text()
+    assert text.endswith("Chicago time")
+    assert ("AM" in text) or ("PM" in text)

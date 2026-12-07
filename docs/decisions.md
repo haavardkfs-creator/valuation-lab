@@ -1294,3 +1294,11 @@ is not a difference of opinion but a model that does not fit. Not chosen: a grow
 which would miss Intel's negative price, and both together, which adds red rows for little gain. The price is still
 shown, with the row saying not to use it, so the reader can see what went wrong.
 
+
+**7 Dec 2026: Download as Excel, a new export.py and the openpyxl library.** Design upgrade 10 (Haavard: "sounds great",
+7 Dec 2026). The workbook is written by a new file, `export.py`, with its tests in a new `test_export.py` (guard rail 8).
+It sits apart from app.py because it imports no Streamlit and can be tested on its own, and apart from valuation.py
+because it computes nothing the page shows: it writes the page's inputs as numbers and the rest as Excel formulas, so the
+reader's Excel does the maths, and a last row checks Excel's price against the page's. It needs `openpyxl==3.1.5` (pinned,
+guard rail 7), the standard Python library for writing .xlsx files; pandas would also use it underneath, and a CSV cannot
+hold formulas. A test lets LibreOffice work the formulas out when it is installed and checks Adobe's $316.66.
