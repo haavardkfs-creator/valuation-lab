@@ -82,7 +82,8 @@ PEER_TABLE_KEY = "table_peers"
 PEER_BOX_KEY = "peer_box"
 # The rows of the "Does it hold up?" tab (app.py's draw_checks) are keyed "check_green_...", "check_yellow_..." and
 # "check_none_...", so each row gets a thin line down its left side in its colour: sage for a check that passes, brass
-# (the page's warning colour) for one worth a second look, taupe for one that could not be run.
+# (the page's warning colour) for one worth a second look, taupe for one that could not be run. "check_red_..." is the
+# backstop row, terracotta, shown only when the model can't value the company.
 CHECK_KEY_PREFIX = "check_"
 
 CARD_CSS = f"""
@@ -241,6 +242,7 @@ CARD_CSS = f"""
 [class*="st-key-check_"] {{ border-left: 2px solid {GREY}; padding: 0.25rem 0 0.25rem 1rem; gap: 0.25rem; margin-bottom: 1rem; }}
 [class*="st-key-check_green_"] {{ border-left-color: {UP}; }}
 [class*="st-key-check_yellow_"] {{ border-left-color: {ACCENT}; }}
+[class*="st-key-check_red_"] {{ border-left-color: {DOWN}; }}
 
 /* The card that helps when a company cannot be found: a title and a short list of things to check. */
 .vl-hints {{

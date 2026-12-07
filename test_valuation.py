@@ -2698,3 +2698,34 @@ def test_industry_beta_dcf_matches_wacc_c35_to_c37():
     assert result["cost_of_equity"] == close(0.11072782434202146)          # C35
     assert result["wacc"] == close(0.10640710592610271)                    # C36
     assert result["implied_share_price"] == close(316.66477745473156)      # C37
+
+
+# ---------------------------------------------------------------------------
+# The backstop: when the model can't value a company (Haavard's rule, 7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def test_micron_old_price_is_flagged_as_too_high():
+    result = v.model_cannot_value(447722.96, 673.08, 10)       # the live page before cyclical mode
+    assert result["reason"] == "too_high"
+    assert result["times_market"] == pytest.approx(665.19, abs=0.01)
+
+
+def test_a_negative_price_is_flagged():
+    assert v.model_cannot_value(-3.20, 55.34, 10)["reason"] == "below_zero"    # Intel on 7 Dec 2026
+
+
+def test_ordinary_prices_pass_the_backstop():
+    assert v.model_cannot_value(SHARE_PRICE * 1.2154, SHARE_PRICE, 10)["reason"] is None   # Adobe-like
+    assert v.model_cannot_value(545.0, 674.25, 10)["reason"] is None                       # Micron with cyclical mode
+    assert v.model_cannot_value(0.0, 50.0, 10)["reason"] is None                           # zero is not below zero
+
+
+def test_exactly_ten_times_market_passes_and_just_above_fails():
+    assert v.model_cannot_value(1000.0, 100.0, 10)["reason"] is None          # "more than", not "at least"
+    assert v.model_cannot_value(1000.01, 100.0, 10)["reason"] == "too_high"
+
+
+def test_no_market_price_cannot_say_too_high():
+    result = v.model_cannot_value(50.0, 0, 10)
+    assert result["reason"] is None and result["times_market"] is None
+

@@ -271,6 +271,21 @@ def long_run_nominal_growth(real_growth, inflation):
     return (1 + real_growth) * (1 + inflation) - 1
 
 
+def model_cannot_value(implied_price, market_price, price_multiple_limit):
+    """Say whether the DCF's answer is too far off to mean anything: a share price below zero, or more than
+    price_multiple_limit times today's market price (Haavard's rule, 7 Dec 2026). Returns why ("below_zero" or
+    "too_high") and how many times the market price the DCF price is, or None for the reason when the answer can be used.
+    """
+    times_market = implied_price / market_price if market_price > 0 else None
+    if implied_price < 0:
+        reason = "below_zero"
+    elif times_market is not None and times_market > price_multiple_limit:
+        reason = "too_high"
+    else:
+        reason = None
+    return {"reason": reason, "times_market": times_market, "limit": price_multiple_limit}
+
+
 def sanity_checks(
     dcf,
     operating_margins,

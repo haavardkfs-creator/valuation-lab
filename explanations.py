@@ -146,6 +146,7 @@ LIMITS = {
     "wacc_points": f"{max(assumptions.FOOTBALL_FIELD_WACC_OFFSETS) * 100:g}",
     "industry_band": f"{assumptions.WACC_INDUSTRY_GAP_WARNING * 100:g}",
     "wacc_gap_points": f"{assumptions.WACC_GAP_WARNING * 100:g}",
+    "cannot_value_times": f"{assumptions.CANNOT_VALUE_PRICE_MULTIPLE:g}",
 }
 
 # The help behind the ? where there is no glossary entry: its title (for the Explanations tab) and its text.
@@ -259,6 +260,12 @@ HELP_TEXTS = {
         "Terminal growth is how fast the company grows forever after the forecast. The Federal Reserve's long-run "
         "view of real growth plus inflation gives how fast the whole economy grows in dollars. A company cannot "
         "outgrow the economy forever, so terminal growth above it turns yellow.",
+    ),
+    "check_cannot_value": (
+        "When the model can't value a company",
+        "A backstop over every other check. When the DCF price is below zero, or more than {cannot_value_times} times "
+        "today's market price, the model does not fit this company, usually because one unusual year (a boom, a slump "
+        "or a loss) was treated as normal. The price is shown but should not be used.",
     ),
     "check_terminal_value_share": (
         "Terminal value share",

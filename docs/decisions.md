@@ -1273,3 +1273,10 @@ calls "Semiconductors", not only memory makers (Haavard, decision card, 7 Dec 20
 data with the industry beta, Micron about $545, AMD about $90 (was $140) and Nvidia about $41 (was $373). Nvidia's own
 operating margin fell from 37% to 16% in FY2023, so it has had a bust too.
 
+**7 Dec 2026 — A backstop: a red row when the DCF price is below zero or more than 10 times the market.** Cyclical mode
+fixes the one cause we found (Micron's boom year), but other unusual years can break the model too. Haavard chose
+(decision card, 7 Dec 2026) to judge the answer rather than one input: below zero, or more than 10 times today's price,
+is not a difference of opinion but a model that does not fit. Not chosen: a growth trigger (any forecast year above 50%),
+which would miss Intel's negative price, and both together, which adds red rows for little gain. The price is still
+shown, with the row saying not to use it, so the reader can see what went wrong.
+

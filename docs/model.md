@@ -865,6 +865,17 @@ Adobe's base case: four green, one yellow (growth for free).
 On the page these are the "Does it hold up?" tab. Row five also turns yellow when the WACC is less than 4 points above
 terminal growth (`WACC_GAP_WARNING`, valuation C32), so both terminal value cautions live in one place.
 
+### When the model can't value a company
+
+A backstop over the five checks (Haavard's rule, decision card, 7 Dec 2026). It judges the answer, not one input, so an
+absurd result is caught whatever caused it:
+- Red, "This model can't value this company", when the DCF price is below $0, or more than 10 times today's market
+  price (`CANNOT_VALUE_PRICE_MULTIPLE`; exactly 10 times passes). `valuation.model_cannot_value`.
+- The row comes first in "Does it hold up?" and the headline starts with the same words. It is not counted in "N of 5
+  checks pass". With a usable price nothing is added.
+- Known examples: Micron before cyclical mode, $447,722.96 against $673.08 (665 times): red. Intel on 7 Dec 2026,
+  −$3.20: red. Micron with cyclical mode ($544.97 against $672.08) and Adobe ($305.60 against $251.47): no row.
+
 ## Industry (bottom-up) beta
 
 One company's beta from Yahoo comes from five years of monthly prices, only 60 data points, so it is noisy. A bottom-up
