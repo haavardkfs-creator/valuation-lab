@@ -1644,3 +1644,139 @@ def starting_point_assumptions(
         "capex_pcts": fade_capex_pcts(ratios["capex_pct"], ratios["da_pct"], years),
         "wc_pcts": fade_working_capital_pcts(ratios["wc_pct"], years),
     }
+
+
+# ---------------------------------------------------------------------------
+# The stock screen: oversold, but still a healthy business (Haavard's brief, 7 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def safe_ratio(top, bottom):
+    """Divide one number by another, or give None when either is missing or the bottom is zero, so one gap in Yahoo's
+    data marks a stock "data missing" instead of stopping the whole screen.
+    """
+    if top is None or bottom is None or bottom == 0:
+        return None
+    return top / bottom
+
+
+def price_test(price, high_52_weeks, stock_return_3m, sector_return_3m, min_below_high, min_sector_gap):
+    """Say whether a stock's price has fallen enough to look oversold: at least min_below_high under its 52-week high,
+    or at least min_sector_gap behind its sector fund over three months. Returns both measures and the answer.
+    The fall from the high is a negative fraction (-0.20 is 20% below); so is the gap when the stock lags.
+    """
+    below_high = None if safe_ratio(price, high_52_weeks) is None else price / high_52_weeks - 1
+    sector_gap = None
+    if stock_return_3m is not None and sector_return_3m is not None:
+        sector_gap = stock_return_3m - sector_return_3m
+    # Compared as prices (80 <= 100 x 0.8), not as the fraction, so a stock exactly on the line passes despite rounding.
+    passed = (below_high is not None and price <= high_52_weeks * (1 - min_below_high)) or (
+        sector_gap is not None and sector_gap <= -min_sector_gap
+    )
+    return {"below_high": below_high, "sector_gap": sector_gap, "passed": passed}
+
+
+def quality_checks(year, last_year, max_net_debt_to_ebitda, max_revenue_fall, max_margin_fall):
+    """Run the five health checks on a company's last two years: free cash flow above zero, operating profit above zero,
+    net debt under max_net_debt_to_ebitda times EBITDA, revenue not down more than max_revenue_fall, and operating
+    margin not down more than max_margin_fall (in points). Each answer is True, False, or None when a figure is missing.
+
+    Each year is a dictionary of $ millions: revenue, operating_income, cash_from_operations, capex (a positive amount),
+    depreciation_and_amortisation, debt and cash. last_year needs only revenue and operating_income.
+    """
+    free_cash_flow = None
+    if year.get("cash_from_operations") is not None and year.get("capex") is not None:
+        free_cash_flow = year["cash_from_operations"] - year["capex"]
+    operating_income = year.get("operating_income")
+
+    debt_check = None
+    figures = [year.get(name) for name in ("debt", "cash", "operating_income", "depreciation_and_amortisation")]
+    if None not in figures:
+        net_debt = year["debt"] - year["cash"]
+        ebitda = year["operating_income"] + year["depreciation_and_amortisation"]
+        if net_debt <= 0:
+            debt_check = True                  # more cash than debt: nothing to pay down
+        elif ebitda <= 0:
+            debt_check = False                 # debt, and no operating cash earnings to pay it from
+        else:
+            debt_check = net_debt / ebitda < max_net_debt_to_ebitda
+
+    revenue_change = safe_ratio(year.get("revenue"), last_year.get("revenue"))
+    margin = safe_ratio(operating_income, year.get("revenue"))
+    last_margin = safe_ratio(last_year.get("operating_income"), last_year.get("revenue"))
+
+    return {
+        "free_cash_flow_positive": None if free_cash_flow is None else free_cash_flow > 0,
+        "operating_profit_positive": None if operating_income is None else operating_income > 0,
+        "debt_manageable": debt_check,
+        "revenue_holding_up": None if revenue_change is None else year["revenue"] >= last_year["revenue"] * (1 - max_revenue_fall),
+        "margin_holding_up": None if margin is None or last_margin is None else margin - last_margin >= -max_margin_fall,
+    }
+
+
+F_SCORE_TESTS = [
+    "profitable", "cash_coming_in", "more_profitable", "profit_backed_by_cash", "less_debt",
+    "better_able_to_pay_bills", "no_new_shares", "better_margin", "using_assets_better",
+]
+
+
+def f_score(year, last_year, assets_two_years_ago):
+    """Work out the Piotroski F-score: nine yes/no tests on two years of results, one point for each yes, 0 to 9
+    (Piotroski 2000, Journal of Accounting Research 38; workbook: `f-score` sheet). Ratios use the assets at the start of
+    each year, so the year before last's assets are needed too. Returns each test's ratios and point, and the total;
+    the total is None when a figure is missing.
+
+    Each year is a dictionary of $ millions (shares in millions): net_income, total_assets, cash_from_operations,
+    long_term_debt, current_assets, current_liabilities, shares_outstanding, revenue and gross_profit.
+    """
+    start_assets, last_start_assets = last_year.get("total_assets"), assets_two_years_ago
+
+    def average(a, b):
+        return None if a is None or b is None else (a + b) / 2
+
+    roa = safe_ratio(year.get("net_income"), start_assets)
+    last_roa = safe_ratio(last_year.get("net_income"), last_start_assets)
+    cash_return = safe_ratio(year.get("cash_from_operations"), start_assets)
+    leverage = safe_ratio(year.get("long_term_debt"), average(start_assets, year.get("total_assets")))
+    last_leverage = safe_ratio(last_year.get("long_term_debt"), average(last_start_assets, start_assets))
+    current_ratio = safe_ratio(year.get("current_assets"), year.get("current_liabilities"))
+    last_current_ratio = safe_ratio(last_year.get("current_assets"), last_year.get("current_liabilities"))
+    gross_margin = safe_ratio(year.get("gross_profit"), year.get("revenue"))
+    last_gross_margin = safe_ratio(last_year.get("gross_profit"), last_year.get("revenue"))
+    turnover = safe_ratio(year.get("revenue"), start_assets)
+    last_turnover = safe_ratio(last_year.get("revenue"), last_start_assets)
+    shares, last_shares = year.get("shares_outstanding"), last_year.get("shares_outstanding")
+    cash_from_operations = year.get("cash_from_operations")
+
+    def point(this, that, rule):
+        return None if this is None or that is None else int(rule(this, that))
+
+    tests = {
+        "profitable": (roa, None, point(roa, 0, lambda a, b: a > b)),                                  # F16
+        "cash_coming_in": (cash_from_operations, None, point(cash_from_operations, 0, lambda a, b: a > b)),  # F17
+        "more_profitable": (roa, last_roa, point(roa, last_roa, lambda a, b: a > b)),                  # F18
+        "profit_backed_by_cash": (cash_return, roa, point(cash_return, roa, lambda a, b: a > b)),       # F19
+        "less_debt": (leverage, last_leverage, point(leverage, last_leverage, lambda a, b: a < b)),     # F20
+        "better_able_to_pay_bills": (
+            current_ratio, last_current_ratio, point(current_ratio, last_current_ratio, lambda a, b: a > b)),  # F21
+        "no_new_shares": (shares, last_shares, point(shares, last_shares, lambda a, b: a <= b)),        # F22
+        "better_margin": (gross_margin, last_gross_margin, point(gross_margin, last_gross_margin, lambda a, b: a > b)),  # F23
+        "using_assets_better": (turnover, last_turnover, point(turnover, last_turnover, lambda a, b: a > b)),  # F24
+    }
+    points = [tests[name][2] for name in F_SCORE_TESTS]
+    return {
+        "tests": {name: {"this_year": tests[name][0], "compared_with": tests[name][1], "point": tests[name][2]}
+                  for name in F_SCORE_TESTS},
+        "total": None if None in points else sum(points),                                               # F25
+    }
+
+
+def quality_verdict(sector, checks, not_tested_sectors):
+    """Give one word for the health test: "not tested" for banks, insurers and property trusts (their debt and cash flow
+    mean something else), "data missing" if any check has no answer, otherwise "passed" (all five) or "failed".
+    """
+    if sector in not_tested_sectors:
+        return "not tested"
+    answers = list(checks.values())
+    if None in answers:
+        return "data missing"
+    return "passed" if all(answers) else "failed"
