@@ -2586,3 +2586,36 @@ def test_terminal_value_check_also_turns_yellow_when_wacc_is_too_close_to_growth
     tight = v.sanity_checks(run_base_case(), OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE,
                             None, None, LONG_RUN_GROWTH, 0.75, 0.02, wacc_gap_floor=0.09)["terminal_value_share"]
     assert tight["status"] == "yellow" and tight["wacc_gap_too_small"] and not tight["share_too_high"]
+
+
+# ---------------------------------------------------------------------------
+# Industry (bottom-up) beta: every number below is from the WACC sheet, rows 32-38
+# ---------------------------------------------------------------------------
+
+INDUSTRY_UNLEVERED_BETA = 1.25          # WACC C32: Damodaran, Software (System & Application), Jan 2026
+
+
+def test_debt_to_equity_matches_wacc_c33():
+    assert v.debt_to_equity(DEBT, SHARE_PRICE * SHARES) == close(0.05979369154408398)
+
+
+def test_relevered_beta_matches_wacc_c34():
+    ratio = v.debt_to_equity(DEBT, SHARE_PRICE * SHARES)
+    assert v.relevered_beta(INDUSTRY_UNLEVERED_BETA, TAX_RATE, ratio) == close(1.311288533832686)
+
+
+def test_a_company_with_no_debt_keeps_the_industry_beta():
+    assert v.relevered_beta(1.5, 0.21, 0.0) == close(1.5)
+
+
+def test_industry_beta_dcf_matches_wacc_c35_to_c37():
+    beta = v.relevered_beta(INDUSTRY_UNLEVERED_BETA, TAX_RATE, v.debt_to_equity(DEBT, SHARE_PRICE * SHARES))
+    result = v.run_full_dcf(
+        base_revenue=BASE_REVENUE, growth_rates=GROWTH_RATES, operating_margins=OPERATING_MARGINS, tax_rate=TAX_RATE,
+        da_pcts=DA_PCTS, capex_pcts=CAPEX_PCTS, wc_pcts=WC_PCTS, risk_free_rate=RISK_FREE_RATE, beta=beta,
+        equity_risk_premium=EQUITY_RISK_PREMIUM, pre_tax_cost_of_debt=PRE_TAX_COST_OF_DEBT, share_price=SHARE_PRICE,
+        shares=SHARES, debt=DEBT, cash_and_investments=CASH_AND_INVESTMENTS, terminal_growth_rate=TERMINAL_GROWTH_RATE,
+    )
+    assert result["cost_of_equity"] == close(0.11072782434202146)          # C35
+    assert result["wacc"] == close(0.10640710592610271)                    # C36
+    assert result["implied_share_price"] == close(316.66477745473156)      # C37

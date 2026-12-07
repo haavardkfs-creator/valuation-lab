@@ -838,3 +838,20 @@ Adobe's base case: four green, one yellow (growth for free).
 
 On the page these are the "Does it hold up?" tab. Row five also turns yellow when the WACC is less than 4 points above
 terminal growth (`WACC_GAP_WARNING`, valuation C32), so both terminal value cautions live in one place.
+
+## Industry (bottom-up) beta
+
+One company's beta from Yahoo comes from five years of monthly prices, only 60 data points, so it is noisy. A bottom-up
+beta starts from the average beta of the whole industry with the effect of debt (and cash) taken out, the unlevered
+beta, and adds back this company's own debt (`WACC` rows 32-38, `valuation.debt_to_equity` and
+`valuation.relevered_beta`):
+
+- Industry unlevered beta: Damodaran, "Betas by Sector (US)", unlevered beta corrected for cash, January 2026. Software
+  (System & Application) 1.25 (WACC C32).
+- Debt-to-equity = debt ÷ market value of equity = 6,210 ÷ (251.47 × 413) = 5.98% (C33).
+- Relevered beta = unlevered × (1 + (1 − tax) × D/E) = 1.25 × (1 + 0.82 × 5.98%) = 1.311 (C34, the Hamada formula).
+- Cost of equity 5.29% + 1.311 × 4.41% = 11.07% (C35), WACC 10.64% (C36), implied price $316.66 (C37), against $305.60
+  with Yahoo's 1.38. C38 runs the same price formula at the old WACC and gives $305.60, as a check.
+
+The workbook's base case keeps Yahoo's beta in C9, so every earlier figure still matches. The website uses the industry
+beta by default (Haavard, 6 Dec 2026), with a tick box to use Yahoo's beta instead.
