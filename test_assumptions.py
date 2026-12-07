@@ -269,6 +269,12 @@ def test_semiconductor_margin_cap_matches_damodaran_in_the_sheet():
     assert all(0 < cap < 1 for cap in a.INDUSTRY_MARGIN_CAPS.values())
 
 
+def test_cyclical_settings_match_the_starting_point_sheet():
+    assert a.CYCLICAL_INDUSTRIES == ("Semiconductors",)                 # starting point C111
+    assert a.CYCLICAL_GROWTH_CEILING == a.FAST_GROWER_THRESHOLD == 0.15  # C112 (=C92)
+    assert all(name in a.INDUSTRY_MARGIN_CAPS for name in a.CYCLICAL_INDUSTRIES)   # each needs a margin to move to
+
+
 def test_sanity_check_inputs_match_the_checks_sheet():
     assert a.INDUSTRY_COST_OF_CAPITAL["Software - Infrastructure"] == 0.0934   # checks C19 (Adobe's Yahoo industry)
     assert a.INDUSTRY_COST_OF_CAPITAL["Software - Application"] == 0.0934      # same Damodaran row

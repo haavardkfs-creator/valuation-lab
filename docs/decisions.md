@@ -1257,3 +1257,19 @@ inputs, the DCF, the multiples, the model's own WACC, the reason when no DCF can
 made of two halves, `value_dcf` and `overview_numbers`, because the page draws its header from the DCF before the history and
 the last twelve months have loaded, and the Compare tab needs only the first half. Picking the peers, the one-off amount, the
 beta tick box and today's Treasury rate stay in `app.py`, because they read the page's boxes. No maths changed.
+
+**7 Dec 2026 — Cyclical companies get a capped start, five years and their industry's margin.** Micron's DCF said
+$447,722 a share against a market price of about $673, because a single boom year (+256% revenue, 74.6% margin) went
+into the fast-grower path, which fades growth over ten years and never lowers a margin. Haavard picked option B (7 Dec
+2026, 8/10 in the plan) over A (general guard rails on growth and margin) and C (only flag or hide the result): in a
+boom-and-bust industry growth starts at no more than the 15% fast-grower line, fades over five years, and the margin
+moves to the industry's Damodaran margin by year 5, up or down. The list of cyclical industries lives in
+`assumptions.CYCLICAL_INDUSTRIES`, keyed by Yahoo industry, with a source for each; it starts with Semiconductors (Federal
+Reserve FEDS 2006-44). An industry joins only once it has a Damodaran margin in `INDUSTRY_MARGIN_CAPS`. This first step
+is the maths only (`is_cyclical`, `cap_starting_growth`, a `growth_ceiling` for `starting_point_assumptions`, and
+`fade_margins` fixed for falling margins); the page uses it in the next pull request. The Python tests use values from
+the formulas in the Excel steps for rows 104-120; they are checked against Haavard's cells once he has built them. The list covers every company Yahoo
+calls "Semiconductors", not only memory makers (Haavard, decision card, 7 Dec 2026), so AMD and Nvidia change too: on live
+data with the industry beta, Micron about $545, AMD about $90 (was $140) and Nvidia about $41 (was $373). Nvidia's own
+operating margin fell from 37% to 16% in FY2023, so it has had a bust too.
+
