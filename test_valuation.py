@@ -2920,3 +2920,10 @@ def test_price_test_limits_are_inclusive_and_gaps_do_not_pass():
     assert run_price(80, 100, None, None)["passed"] is True                     # exactly 20% below
     assert run_price(100, 100, 0.0, 0.12)["passed"] is True                     # exactly 12 points behind
     assert run_price(None, 100, None, None) == {"below_high": None, "sector_gap": None, "passed": False}
+
+
+def test_period_return_over_63_trading_days():
+    closes = [100.0] + [101.0] * 62 + [92.0]                     # 64 closes: the first is 63 trading days before the last
+    assert v.period_return(closes, a.SCREEN_RETURN_TRADING_DAYS) == pytest.approx(-0.08)
+    assert v.period_return(closes[1:], a.SCREEN_RETURN_TRADING_DAYS) is None        # one day too short
+    assert v.period_return(None, a.SCREEN_RETURN_TRADING_DAYS) is None

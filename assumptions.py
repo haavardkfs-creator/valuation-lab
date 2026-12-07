@@ -417,3 +417,32 @@ QUALITY_MAX_MARGIN_FALL = 0.05
 # Yahoo's sectors for banks, insurers and property trusts, which get "not tested" instead of the health checks: for a bank
 # debt is the raw material, and property trusts must pay most profit out (plan doc, Claude's pick, accepted 7 Dec 2026).
 QUALITY_NOT_TESTED_SECTORS = ("Financial Services", "Real Estate")
+
+# Which stocks the screen looks at: US and Oslo companies worth more than $2 billion (Haavard's brief, 7 Dec 2026),
+# in $ millions like the rest of the lab.
+SCREEN_MIN_MARKET_CAP_USD_MILLIONS = 2_000
+
+# Yahoo's codes for the main US exchanges: Nasdaq (NMS, NGM, NCM), NYSE (NYQ) and NYSE American (ASE). Yahoo also lists
+# over-the-counter lines (PNK and others) as "us"; they are mostly foreign shares already counted at home, so they are
+# left out (plan doc, 7 Dec 2026).
+SCREEN_US_EXCHANGES = ("NMS", "NGM", "NCM", "NYQ", "ASE")
+
+# Each Yahoo sector and the fund it is compared with: the eleven Select Sector SPDR funds, one per S&P 500 sector
+# (State Street, ssga.com). Oslo stocks are compared with the OBX index of Oslo's 25 most traded shares (Euronext).
+SCREEN_SECTOR_FUNDS = {
+    "Basic Materials": "XLB",
+    "Communication Services": "XLC",
+    "Consumer Cyclical": "XLY",
+    "Consumer Defensive": "XLP",
+    "Energy": "XLE",
+    "Financial Services": "XLF",
+    "Healthcare": "XLV",
+    "Industrials": "XLI",
+    "Real Estate": "XLRE",
+    "Technology": "XLK",
+    "Utilities": "XLU",
+}
+SCREEN_OSLO_BENCHMARK = "OBX.OL"
+
+# Three months in trading days: about 252 trading days a year, so 63 a quarter.
+SCREEN_RETURN_TRADING_DAYS = 63

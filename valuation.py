@@ -1780,3 +1780,12 @@ def quality_verdict(sector, checks, not_tested_sectors):
     if None in answers:
         return "data missing"
     return "passed" if all(answers) else "failed"
+
+
+def period_return(closes, trading_days):
+    """Work out how much a price rose or fell over the last trading_days days, as a fraction (0.05 is up 5%), from
+    closing prices oldest first. Uses dividend-adjusted closes, so dividends count. None if there are too few prices.
+    """
+    if closes is None or len(closes) <= trading_days or not closes[-1 - trading_days]:
+        return None
+    return closes[-1] / closes[-1 - trading_days] - 1

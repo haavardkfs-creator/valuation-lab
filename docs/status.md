@@ -600,14 +600,20 @@
   F-score 8) and bust year (fails four checks) are covered. The plan named a new `screen.py`; the maths went into
   `valuation.py` instead, because guard rail 5 keeps all maths there. Next: step 3, fetching the list and the
   statements for the screen.
+- Done (this pull request): full-market screener, step 3 of 8 (7 Dec 2026). `data.py` fetches what the screen needs:
+  `screen_universe` (US main exchanges and Oslo over $2B, asked one Yahoo sector at a time because Yahoo's list carries
+  no sector; preferred shares dropped; one line per company), `fetch_norges_bank_usd_nok`, `screen_statements` (the
+  figures for the five checks and the F-score) and `closes_by_ticker` (dividend-adjusted closes). Every request is tried
+  3 times. `period_return` in `valuation.py` gives the 3-month return; the sector funds (SPDR) and OBX are in
+  `assumptions.py`. Live check, 7 Dec 2026: 2,009 companies (45 Oslo) in 11 s; Yahoo's figures give Adobe an F-score of
+  7, the same as Haavard's sheet. 9 new tests. Next: step 4, the nightly job.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
   - Screener: the F-score is shown, not part of the pass. Should a low score (say 3 or under) fail a stock? Ask Haavard
     once the first nightly results show how many stocks it would drop.
-  - Screener: Yahoo's list holds preferred shares (JPM-PC, BAC-PB) with the parent's market value, and some companies
-    only as preferreds (EIDP). Step 3 should drop symbols with "-P" and keep the common share. Yahoo also refused the
-    first request of one cloud test with a 401 and answered the next, so every fetch needs a retry.
+  - Screener: a stock Yahoo gives no sector (3 of about 2,070 on 7 Dec 2026) is not in the list, because the list is
+    asked one sector at a time.
   - More cyclical industries (steel, mining, paper, chemicals: McKinsey, Oct 2025) once each has a Damodaran margin
     read from his page. Multiples for cyclicals still apply peers' P/E to peak earnings (Micron's multiples value
     $2,503): use mid-cycle profit, or flag it? Ask Haavard.
