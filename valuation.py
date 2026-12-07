@@ -1566,6 +1566,14 @@ def is_cyclical(industry, cyclical_industries):
     return any(name.casefold() == wanted for name in cyclical_industries)
 
 
+def has_loss_year(operating_incomes):
+    """Say whether a company made an operating loss in any of the years given (its recent history), which is the clearest
+    sign it has been through a bust. Years with no figure are skipped (workbook: `starting point` C117). Haavard's rule,
+    7 Dec 2026: a chip maker only gets cyclical mode if it had such a year, so Micron does and Nvidia does not.
+    """
+    return any(income is not None and income < 0 for income in operating_incomes)
+
+
 def cap_starting_growth(last_year_growth, ceiling):
     """Start a cyclical company's growth fade no higher than the ceiling, because one boom year's growth (Micron's
     +256%) cannot be projected forward (workbook: `starting point` C113). Growth at or below it, or a fall, is kept.

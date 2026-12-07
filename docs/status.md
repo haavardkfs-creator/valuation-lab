@@ -518,6 +518,9 @@
   of "Does it hold up?" when the DCF price is below zero or more than 10 times the market price (Haavard's pick), with
   the headline starting the same way. `valuation.model_cannot_value`, `CANNOT_VALUE_PRICE_MULTIPLE` in `assumptions.py`,
   `engine.run_checks` adds it, terracotta line in `theme.py`. Today Intel (−$3.20) gets it.
+- Done: cyclical mode needs a loss year (7 Dec 2026). A chip maker only gets cyclical mode if Yahoo's last four years show
+  an operating loss (Haavard's pick). Micron $544.97 (FY2023 loss), Nvidia back to $373.47, AMD $140.02. Excel: Haavard to
+  add C117 (loss year?) and change C111 to `=AND(C110="Semiconductors",C117)`.
 - Done: the exit multiple check no longer says "Passes" when the terminal value is negative (Intel showed −0.0x against
   peers' 24.6x on 7 Dec 2026). A negative multiple is now yellow, with a sentence saying why.
 - Done (merged, PR 100): the keep-awake job (written 25 Nov 2026). `.github/workflows/keep-awake.yml` visits the

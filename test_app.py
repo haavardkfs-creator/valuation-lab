@@ -17,6 +17,7 @@ from streamlit.testing.v1 import AppTest
 import app
 import assumptions
 import data
+import engine
 import explanations
 import theme
 import valuation
@@ -4989,8 +4990,10 @@ def test_the_starting_point_note_explains_a_fast_growers_forecast(no_cyclical_in
 
 def micron_like(**changes):
     """Micron's FY2026 growth and margin (starting point rows 105-107: +256.3%, 74.6%), with AMD's other made-up lines."""
+    figures = dict(loss_year=True)                  # Yahoo's history: an operating loss in FY2023 (-34.8%)
+    figures.update(changes)
     return amd_like(ticker="MU", company_name="Micron Technology", revenue=133188, prior_year_revenue=37378, ebit=99340,
-                    **changes)
+                    **figures)
 
 
 def test_micron_gets_cyclical_mode_matching_rows_119_and_120():
@@ -5006,11 +5009,36 @@ def test_micron_gets_cyclical_mode_matching_rows_119_and_120():
     )
 
 
-def test_amd_is_cyclical_too_and_its_margin_rises_to_the_industrys():
-    plan = app.fast_grower_plan(amd_like())                          # all semiconductors (Haavard, 7 Dec 2026)
+def test_a_chip_maker_without_a_loss_year_keeps_the_fast_grower_path():
+    # Haavard's loss-year rule (7 Dec 2026): Nvidia and AMD made no operating loss in Yahoo's last four years.
+    plan = app.fast_grower_plan(amd_like(loss_year=False))
+    assert plan["cyclical"] is False and plan["years"] == 10
+    assert plan["target_margin"] == pytest.approx(0.25)                 # the peers' median, as on starting point C97
+    assert app.fast_grower_plan(micron_like(loss_year=False))["cyclical"] is False
+    assert app.fast_grower_plan(micron_like(loss_year=None))["cyclical"] is False      # no history: not cyclical
+
+
+def test_a_chip_maker_with_a_loss_year_gets_cyclical_mode_even_if_its_margin_must_rise():
+    plan = app.fast_grower_plan(amd_like(loss_year=True))
     assert plan["cyclical"] is True and plan["years"] == 5
-    assert plan["target_margin"] == pytest.approx(0.3533)           # the industry's, not the peers' 25%
-    assert app.forecast_assumptions(amd_like())["growth_rates"][0] == pytest.approx(0.125)
+    assert plan["target_margin"] == pytest.approx(0.3533)
+    assert app.forecast_assumptions(amd_like(loss_year=True))["growth_rates"][0] == pytest.approx(0.125)
+
+
+def test_add_industry_reads_the_loss_year_from_the_history():
+    def history(operating_income):
+        return lambda ticker: {"operating_income": operating_income}
+    profile = lambda ticker: {"industry": "Semiconductors"}
+    micron = dict(micron_like(industry=None)); micron.pop("loss_year")
+    nvidia_like = engine.add_industry(micron, profile, history([5641, 32972, 81453, 130387]))   # made-up, no loss
+    assert nvidia_like["industry"] == "Semiconductors" and nvidia_like["loss_year"] is False
+    micron_now = engine.add_industry(micron, profile, history([-5745, 1304, 9771, 99340]))   # FY2023 loss
+    assert micron_now["loss_year"] is True
+    def broken(ticker):
+        raise ValueError("Yahoo is busy")
+    assert engine.add_industry(micron, profile, broken)["loss_year"] is None
+    software = engine.add_industry(micron, lambda ticker: {"industry": "Software - Application"}, broken)
+    assert "loss_year" not in software                                  # not a chip maker: no history asked for
 
 
 def test_other_industries_and_slow_chip_makers_are_not_cyclical():
@@ -5022,10 +5050,11 @@ def test_other_industries_and_slow_chip_makers_are_not_cyclical():
 def test_the_starting_point_note_explains_cyclical_mode():
     note = app.starting_point_note(micron_like())
     assert note.startswith("Starting point, not a forecast: Micron Technology grew 256.3% last year, but its industry "
-                           "(Semiconductors) goes through booms and busts, so one year is not projected forward.")
+                           "(Semiconductors) goes through booms and busts and it made an operating loss in recent years, "
+                           "so one year is not projected forward.")
     assert "Growth starts at 15.0% and fades to 2.5% over five years" in note
     assert "its operating margin falls from 74.6% to its industry's 35.3% by year 5 (Damodaran, January 2026)" in note
-    assert "margin rises from 10.7% to its industry's 35.3%" in app.starting_point_note(amd_like())
+    assert "margin rises from 10.7% to its industry's 35.3%" in app.starting_point_note(amd_like(loss_year=True))
 
 
 def test_micron_dcf_is_no_longer_absurd():
