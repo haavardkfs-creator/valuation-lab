@@ -1214,3 +1214,23 @@ industry was missing. Haavard chose (decision card, 4 Dec 2026) to cap it at the
 `INDUSTRY_MARGIN_CAPS` (Damodaran's 35.33% for semiconductors today) rather than leaving it uncapped or holding the margin
 flat: undervalued growers still get a lift, and every number on the page stays sourced. The note under the title says the
 cap is not the company's own industry's. The workbook's C97 formula is unchanged; only which cap goes into it changes.
+
+## 2026-12-07 — Stay on Streamlit Community Cloud, polish it, and pull the page's glue into one engine first
+
+Haavard asked whether to stay on Streamlit or move to something more professional (a paid host, Reflex, or a FastAPI +
+Next.js split), and how far the look can go towards an analyst tool. He chose (decision card, 7 Dec 2026) to stay on free
+Streamlit Community Cloud, with the engine first. Why: `valuation.py` and `data.py` import no Streamlit, so the roughly 586
+Excel-vs-Python tests survive any platform, while the 553 page and theme tests (`test_app.py`, `test_theme.py`) would have to be
+rewritten for a new frontend; a React rewrite means a new language and about 4,100 lines of page code redone, which Haavard
+could not yet explain in an interview; and the free option costs $0. Prices read 6-7 Dec 2026 for the alternatives: Fly.io
+about $6.70 a month (1 GB), Railway $5 plus $10 per GB of memory, Render $7 (512 MB) or $25 (2 GB), Vercel Hobby $0, Reflex
+Cloud custom domains only on Enterprise; Streamlit Community Cloud sleeps after 12 hours without visitors and has no custom
+domain. Order agreed: (1) a new `engine.py` with one function that returns every number the page shows, moving the glue
+(`apply_beta_choice`, `build_dcf_inputs`, `run_valuation`, `apply_ttm`, `apply_adjustment`, `run_checks`) out of `app.py`
+without changing any maths, tested against the workbook ($316.66 with the industry beta, $305.60 with Yahoo's) and with every
+page test unchanged; (2) the keep-awake job planned on 25 Nov 2026; (3) design upgrades one pull request at a time (snappier
+sliders, home screen, pages instead of tabs, key numbers strip, price chart with ranges and the DCF line, compare up to four,
+loading placeholders, terminal-style tables, phone layout, Excel download). A paid host (Fly.io or Railway) is the next step
+only if the sleeping screen or Yahoo blocks still hurt; a FastAPI + Next.js frontend only if Haavard later wants to learn web
+development, and the engine is its first step too. Not chosen: Reflex and Dash (a full page rewrite for little gain), free
+tiers that sleep sooner than Streamlit (Render's free plan after 15 minutes), and count-up number animations. No code changed.
