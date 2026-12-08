@@ -10,6 +10,7 @@ import math
 import os
 import re
 import textwrap
+import zoneinfo
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -3839,6 +3840,112 @@ def draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_g
         )
 
 
+# ---------------------------------------------------------------------------
+# The Screener tab (screener step 5): reads the weekday job's results from GitHub, never asks Yahoo itself
+# ---------------------------------------------------------------------------
+
+SCREEN_MARKET_KEY = "screen_market"
+SCREEN_SECTOR_KEY = "screen_sector"
+SCREEN_HEALTHY_KEY = "screen_healthy_only"
+SCREEN_ALL = "All"
+# The most rows the table shows at once: the page's tables are plain tables that do not scroll, and 400 healthy stocks
+# would be a very long page. The filters narrow it down; the strongest come first (see screen_order).
+SCREEN_ROWS_SHOWN = 50
+SCREEN_MARKETS = [SCREEN_ALL, "US", "Oslo"]
+# How the health verdicts read in the table.
+SCREEN_QUALITY_LABELS = {"passed": "Healthy", "failed": "Failed a check", "not tested": "Not tested (finance or property)",
+                         "data missing": "Data missing"}
+
+
+@st.cache_data(ttl=LIVE_DATA_CACHE_SECONDS, show_spinner=False)
+def load_screen_results():
+    """Read the latest screen from GitHub, remembered for 15 minutes like the share price (the file changes once a day)."""
+    return data.get_screen_results()
+
+
+def check_marks(row):
+    """Write the five health checks as five marks, ✓ for a pass, ✗ for a fail and – for no answer, in the order free cash
+    flow, operating profit, debt, revenue, margin."""
+    marks = {True: "✓", False: "✗", None: "–"}
+    return "".join(marks[row.get(column)] for column in data.SCREEN_CHECK_COLUMNS)
+
+
+def screen_table(rows):
+    """Lay the screen's rows out as the tab's table, one line per stock, written the way the rest of the page writes
+    numbers: dollars, percentages, gaps in points with their sign, and "–" where there is no figure."""
+    def or_dash(value, write):
+        return "–" if value is None else write(value)
+
+    return pd.DataFrame([{
+        "Company": f"{row['name']} ({row['ticker']})",
+        "Sector": row["sector"],
+        "Price": or_dash(row["price_usd"], dollars),
+        "Below high": or_dash(row["below_high"], percent),
+        "3m vs fund": or_dash(row["gap_3m"], lambda gap: theme.with_true_minus(f"{gap * 100:+.1f} pts")),
+        "1m vs fund": or_dash(row["gap_1m"], lambda gap: theme.with_true_minus(f"{gap * 100:+.1f} pts")),
+        "Health": SCREEN_QUALITY_LABELS.get(row["quality"], row["quality"]),
+        "Checks": check_marks(row),
+        "F-score": or_dash(row["f_score"], lambda score: f"{score:.0f}"),
+        "Size": or_dash(row["market_cap_usd_millions"], lambda millions: f"${millions / 1000:,.1f}B"),
+    } for row in rows])
+
+
+def screen_order(rows):
+    """Put the strongest candidates first: the highest F-score, then the deepest fall from the 52-week high. A stock
+    with no F-score goes last."""
+    return sorted(rows, key=lambda row: (-(row["f_score"] if row["f_score"] is not None else -1),
+                                         row["below_high"] if row["below_high"] is not None else 0))
+
+
+def screen_summary_line(summary):
+    """The line above the table: when the screen ran (Chicago time), how many stocks it looked at and how many passed."""
+    run_at = datetime.datetime.fromisoformat(summary["run_at_utc"]).astimezone(zoneinfo.ZoneInfo("America/Chicago"))
+    when = f"{run_at:%-d %b %Y}, {run_at:%-I:%M %p} Chicago time"
+    return (f"Screened {summary['screened']:,} stocks on {when}. {summary['price_passed']:,} passed the price test and "
+            f"{summary['quality_passed']:,} of those passed all five health checks.")
+
+
+def draw_screener():
+    """Draw the Screener tab: when the weekday screen last ran, filters for market, sector and healthy stocks only, and
+    the table of stocks that look oversold, with what each number means and where the Oslo dollar rate comes from.
+    If GitHub cannot be reached, a yellow note says so and the rest of the page works as before."""
+    st.subheader("Which stocks look oversold, but still healthy?")
+    try:
+        results = load_screen_results()
+    except ValueError:
+        st.warning("The latest screen could not be read from GitHub right now. The rest of the page works as usual; "
+                   "try this tab again in a few minutes.")
+        return
+    summary, rows = results["summary"], results["rows"]
+    st.caption(screen_summary_line(summary))
+    left, middle, right = st.columns([1, 2, 1.4])
+    market = left.radio("Market", SCREEN_MARKETS, key=SCREEN_MARKET_KEY, horizontal=True)
+    sectors = sorted({row["sector"] for row in rows if row["sector"]})
+    sector = middle.selectbox("Sector", [SCREEN_ALL] + sectors, key=SCREEN_SECTOR_KEY)
+    healthy_only = right.toggle("Healthy only", value=True, key=SCREEN_HEALTHY_KEY,
+                                help="Only stocks that passed all five health checks.")
+    shown = [row for row in rows
+             if (market == SCREEN_ALL or row["market"] == market)
+             and (sector == SCREEN_ALL or row["sector"] == sector)
+             and (not healthy_only or row["quality"] == "passed")]
+    if not shown:
+        st.caption("No stock in the latest screen matches these filters.")
+    else:
+        draw_table(screen_table(screen_order(shown)[:SCREEN_ROWS_SHOWN]))
+        st.caption(f"Showing {min(len(shown), SCREEN_ROWS_SHOWN):,} of {len(shown):,} matching stocks, highest F-score "
+                   f"first, out of {len(rows):,} that passed the price test. Below high: the fall from the 52-week high. 3m and "
+                   "1m vs fund: the stock's return over 3 months and 1 month minus its fund's. Checks: free cash flow, "
+                   "operating profit, debt under 2.5x EBITDA, revenue, margin (✓ pass, ✗ fail, – no figure). Size: market "
+                   "value.")
+    st.caption(
+        "Price test: at least 20% below the 52-week high, or at least 12 points behind the sector fund (Select Sector "
+        "SPDR; OBX for Oslo) over 3 months, dividends included. "
+        f"Oslo prices are converted at {summary['nok_per_usd']} kroner per dollar ({summary['rate_source']}, "
+        f"{summary['rate_date']}). Data: Yahoo Finance statements and prices. A screen is a starting point for reading, "
+        "not a list of buys."
+    )
+
+
 # The tabs read as the questions an equity research note answers, in that order: answer first, then the evidence
 # (polish G, 24 Nov 2026). The short name on the left is how the code and the tests refer to each tab.
 TAB_LABELS = {
@@ -3848,6 +3955,7 @@ TAB_LABELS = {
     "Sensitivity": "How sure are we?",
     "Checks": "Does it hold up?",
     "Compare": "How does it compare?",
+    "Screener": "What looks oversold?",
     "Explanations": "What do the terms mean?",
 }
 PAGE_TABS = list(TAB_LABELS.values())
@@ -3895,9 +4003,9 @@ def draw_page():
     """Draw the whole page: the search bar at the top, then, on a first visit with nothing in the address, only the home
     screen (draw_home) and the footer. Once a company is picked: the answer-first header, the strip of sliders with its buttons
     (WACC and rates, Scenarios, and for companies other than Adobe, One-off items), then the header's
-    notes and the "About" card, then seven tabs: Overview (the football field, the overview numbers, the history, news and management), DCF
+    notes and the "About" card, then eight tabs: Overview (the football field, the overview numbers, the history, news and management), DCF
     (the DCF, what the market implies, scenarios, assumptions, the WACC build, the charts behind the number), Multiples,
-    Sensitivity (both heatmaps), Checks ("Does it hold up?"), Compare and Explanations (the glossary), and the footer. If the company cannot be found, draw
+    Sensitivity (both heatmaps), Checks ("Does it hold up?"), Compare, Screener (the weekday stock screen) and Explanations (the glossary), and the footer. If the company cannot be found, draw
     the reason instead. If it was found but a DCF cannot be built (it lost money), draw the header, the reason and
     only the Overview and Explanations tabs.
     """
@@ -3990,7 +4098,7 @@ def draw_page():
             draw_explanations_tab()
         draw_footer()
         return
-    overview_tab, dcf_tab, multiples_tab, sensitivity_tab, checks_tab, compare_tab, explanations_tab = st.tabs(
+    overview_tab, dcf_tab, multiples_tab, sensitivity_tab, checks_tab, compare_tab, screener_tab, explanations_tab = st.tabs(
         PAGE_TABS, key=TAB_KEY, on_change="rerun",
     )
     # Only the open tab is drawn (Streamlit's lazy tabs, design upgrade 4): a slider move redraws one tab, not seven.
@@ -4033,6 +4141,9 @@ def draw_page():
     if every_tab or compare_tab.open:
         with compare_tab:
             draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_growth_rate, wacc_override, live_risk_free)
+    if every_tab or screener_tab.open:
+        with screener_tab:
+            draw_screener()
     if every_tab or explanations_tab.open:
         with explanations_tab:
             draw_explanations_tab()

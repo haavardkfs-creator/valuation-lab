@@ -1964,3 +1964,65 @@ def closes_by_ticker(tickers, fetch_closes=fetch_yahoo_closes):
         ticker: [float(close) for close in table[ticker].dropna()] if ticker in table.columns else []
         for ticker in tickers
     }
+
+
+# ---------------------------------------------------------------------------
+# Reading the nightly screen's results for the Screener tab (screener step 5)
+# ---------------------------------------------------------------------------
+# The page never runs the screen or asks Yahoo for it: it reads the two files the weekday job saved on the
+# screener-data branch, straight from GitHub.
+
+SCREEN_RESULTS_BASE_URL = "https://raw.githubusercontent.com/haavardkfs-creator/valuation-lab/screener-data/"
+
+# The columns of results.csv that hold numbers, and those that hold True / False answers; the rest are text.
+SCREEN_NUMBER_COLUMNS = [
+    "price", "price_usd", "high_52_weeks", "market_cap_usd_millions", "below_high", "return_3m", "benchmark_return_3m",
+    "gap_3m", "return_1m", "benchmark_return_1m", "gap_1m", "f_score",
+]
+SCREEN_CHECK_COLUMNS = [
+    "free_cash_flow_positive", "operating_profit_positive", "debt_manageable", "revenue_holding_up", "margin_holding_up",
+]
+
+
+def fetch_screen_files():
+    """Ask GitHub for the latest results.csv and summary.json from the screener-data branch, as text. This is the only
+    function that reads the screen's results from the internet.
+    """
+    import urllib.request
+
+    def read(name):
+        with urllib.request.urlopen(SCREEN_RESULTS_BASE_URL + name, timeout=20) as reply:
+            return reply.read().decode("utf-8")
+
+    try:
+        return read("results.csv"), read("summary.json")
+    except Exception as error:
+        raise SourceUnavailable("The screen's results could not be read from GitHub.") from error
+
+
+def parse_screen_results(results_text, summary_text):
+    """Turn the two files into what the tab draws: the summary (a dictionary) and one dictionary per stock, with
+    numbers as numbers, True / False answers as True / False, and blanks as None.
+    """
+    import csv
+    import io
+    import json
+
+    def tidy(name, value):
+        if value == "":
+            return None
+        if name in SCREEN_NUMBER_COLUMNS:
+            return float(value)
+        if name in SCREEN_CHECK_COLUMNS:
+            return value == "True"
+        return value
+
+    rows = [{name: tidy(name, value) for name, value in row.items()}
+            for row in csv.DictReader(io.StringIO(results_text))]
+    return {"summary": json.loads(summary_text), "rows": rows}
+
+
+def get_screen_results(fetch=None):
+    """Get the latest screen's summary and rows. Raises SourceUnavailable if GitHub cannot be reached. fetch_screen_files
+    is looked up when called, not when this file loads, so the page's tests can swap in made-up files."""
+    return parse_screen_results(*(fetch or fetch_screen_files)())

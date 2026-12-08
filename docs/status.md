@@ -613,6 +613,14 @@
   `screen_market` connect the tests; `valuation.in_usd` gives Oslo prices in dollars; `export.screen_results_csv` writes
   the file; the 1-month timing column uses 21 trading days. Cloud test on 40 stocks, 7 Dec 2026: 17 passed the price
   test; of those, 4 passed the health checks, 7 failed, 3 were "not tested" (finance and property), 3 "data missing". 7 new tests. Next: step 5, the Screener tab.
+- Done (this pull request): full-market screener, step 5 of 8 (7 Dec 2026). A new tab, "What looks oversold?", next
+  to Compare. It reads `results.csv` and `summary.json` from the `screener-data` branch on GitHub
+  (`data.get_screen_results`, remembered 15 minutes) and never asks Yahoo. A line says when the screen ran, in Chicago
+  time, and how many passed; filters for market, sector and "Healthy only" (on at first); the table shows price in
+  dollars, fall from the high, 3-month and 1-month gaps to the fund, the five checks as ✓/✗/–, and the F-score, at most
+  50 rows (a plain table like the rest of the page), highest F-score first; a note
+  gives the Oslo rate and date. If GitHub cannot be reached, a yellow note says so and the rest of the page works.
+  4 new tests; the page's tests read made-up results, never GitHub. Next: step 6, a "Value it" button per row.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
