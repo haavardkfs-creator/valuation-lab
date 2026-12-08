@@ -1,5 +1,6 @@
 """The nightly stock screen: lists every US and Oslo stock over $2B, runs each through the price test, and runs the
-health checks and F-score on those that pass. Writes results.csv, a dated copy and summary.json into a folder.
+health checks and F-score on those that pass. Writes results.csv, a dated copy and summary.json into a folder, and
+hitrate.json: how each pick in screener/picks.csv has done against its own sector fund.
 
 GitHub runs this every weekday morning (.github/workflows/screener-nightly.yml) and saves the files to the
 `screener-data` branch. It only connects the other files: data.py fetches, engine.py and valuation.py test, export.py
@@ -31,6 +32,14 @@ def sample(universe, limit):
     return [universe[int(i * step)] for i in range(limit)]
 
 
+def score_picks():
+    """Score every pick in screener/picks.csv against its fund, with Yahoo's closes since the earliest pick."""
+    picks = data.read_picks()
+    tickers = sorted({pick["ticker"] for pick in picks} | {pick["benchmark"] for pick in picks})
+    start = min(pick["price_date"] for pick in picks)
+    return engine.score_picks(picks, data.dated_closes_since(tickers, start))
+
+
 def run(out_folder, limit=None):
     """Fetch, screen and write the files. Returns the summary, which is also printed."""
     started = datetime.datetime.now(datetime.timezone.utc)
@@ -43,6 +52,7 @@ def run(out_folder, limit=None):
     for start in range(0, len(tickers), PRICE_BATCH):
         closes.update(data.closes_by_ticker(tickers[start:start + PRICE_BATCH]))
     rows = engine.screen_market(universe, closes, data.screen_statements, rate["nok_per_usd"])
+    hit_rate = score_picks()
 
     chicago = started.astimezone(CHICAGO)
     summary = {
@@ -63,6 +73,9 @@ def run(out_folder, limit=None):
             file.write(text)
     with open(os.path.join(out_folder, "summary.json"), "w", encoding="utf-8") as file:
         json.dump(summary, file, indent=2)
+    with open(os.path.join(out_folder, "hitrate.json"), "w", encoding="utf-8") as file:
+        json.dump(dict(hit_rate, scored_at_chicago=summary["run_at_chicago"]), file, indent=2)
+    print(json.dumps(hit_rate["hit_rate"], indent=2))
     print(json.dumps(summary, indent=2))
     return summary
 

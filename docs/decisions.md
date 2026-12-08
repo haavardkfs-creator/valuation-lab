@@ -1342,3 +1342,12 @@ winter, 6:15 AM in summer, both before the 6:43 AM morning report) and saves `re
 `history/results-<date>.csv` to a `screener-data` branch. Not `main`: a daily commit there would redeploy the app every
 morning and bury Haavard's pull requests. Only stocks that pass the price test are saved, with every number, so the hit
 rate can later judge the whole method. A pull request that changes the job runs it on 40 stocks and saves nothing.
+
+**8 Dec 2026 — The picks log moves into the repo as screener/picks.csv, scored every weekday.** Screener step 8, as the
+plan said (Haavard's "go", 7 Dec 2026). A new folder `screener/` with one file, `picks.csv` (guard rail 8): one line per
+pick from the morning report, with its fund and the date and price the hit rate starts from. The four picks of 7 Dec
+2026 are carried over from the project files' log (prices checked against Yahoo's closes). In the repo, every change is
+a pull request Haavard can read, and the nightly job can read the file. The morning report adds the week's picks in one
+small pull request a week, not every day, so `main` (and the live app) does not change daily. The weekday job scores
+every pick against its own fund (`engine.score_picks`) and saves `hitrate.json` to `screener-data`; the Screener tab
+shows it. Scoring every stock the screen passed, not only the picks, is left for later (see status, "open").

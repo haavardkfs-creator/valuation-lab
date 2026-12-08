@@ -632,6 +632,11 @@
   hits when it beats its own fund; a delisted pick keeps its last price; the rate always comes with its count. 5 new
   tests on made-up prices, including the plan's example (+5% against +8% is a 3-point miss). Next: step 8, the picks
   log in the repo, the nightly job scoring it, and a hit-rate panel on the Screener tab.
+- Done: full-market screener, step 8 of 8 (8 Dec 2026). `screener/picks.csv` holds the morning
+  report's picks (the four of 7 Dec 2026 carried over). The weekday job scores each against its own fund
+  (`engine.score_picks`, `data.dated_closes_since`) and saves `hitrate.json`; a "Did the picks beat their sector?"
+  panel under the Screener table shows hits out of picks judged at 1, 3 and 6 months, the average gap, and each pick so
+  far. The first 1-month results land around 7 Jan 2027. 7 new tests. The eight screener steps are done.
 - Done (this pull request): growth for free fix, step 1 of 2, the maths (8 Dec 2026). Haavard picked option C: in the
   terminal value, money reinvested to grow earns the industry's return on capital (Damodaran EVA.html, Jan 2026), never
   below the WACC; an industry without a figure uses the WACC. `run_full_dcf(pay_for_growth=True,
@@ -643,6 +648,8 @@
 - Open:
   - Screener: the F-score is shown, not part of the pass. Should a low score (say 3 or under) fail a stock? Ask Haavard
     once the first nightly results show how many stocks it would drop.
+  - Screener: score every stock the screen passed (from `history/` on `screener-data`), not only the picks, so the
+    method itself can be judged (plan option A). Needs a month of history first.
   - Screener: some foreign companies' Yahoo statements have no revenue line we know (Harmony Gold, 7 Dec 2026), so they
     show "data missing". Count them after the first full run and add the line Yahoo uses if it is common.
   - Screener: a stock Yahoo gives no sector (3 of about 2,070 on 7 Dec 2026) is not in the list, because the list is

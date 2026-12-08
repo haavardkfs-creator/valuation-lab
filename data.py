@@ -1985,8 +1985,9 @@ SCREEN_CHECK_COLUMNS = [
 
 
 def fetch_screen_files():
-    """Ask GitHub for the latest results.csv and summary.json from the screener-data branch, as text. This is the only
-    function that reads the screen's results from the internet.
+    """Ask GitHub for the latest results.csv, summary.json and hitrate.json from the screener-data branch, as text
+    (hitrate.json is None if it is not there yet). This is the only function that reads the screen's results from the
+    internet.
     """
     import urllib.request
 
@@ -1995,14 +1996,19 @@ def fetch_screen_files():
             return reply.read().decode("utf-8")
 
     try:
-        return read("results.csv"), read("summary.json")
+        results, summary = read("results.csv"), read("summary.json")
     except Exception as error:
         raise SourceUnavailable("The screen's results could not be read from GitHub.") from error
+    try:
+        hit_rate = read("hitrate.json")
+    except Exception:
+        hit_rate = None                     # the first runs had no hit rate yet; the table still works without it
+    return results, summary, hit_rate
 
 
-def parse_screen_results(results_text, summary_text):
-    """Turn the two files into what the tab draws: the summary (a dictionary) and one dictionary per stock, with
-    numbers as numbers, True / False answers as True / False, and blanks as None.
+def parse_screen_results(results_text, summary_text, hit_rate_text=None):
+    """Turn the files into what the tab draws: the summary (a dictionary), one dictionary per stock, with numbers as
+    numbers, True / False answers as True / False, and blanks as None, and the picks' hit rate (None if there is none).
     """
     import csv
     import io
@@ -2019,10 +2025,48 @@ def parse_screen_results(results_text, summary_text):
 
     rows = [{name: tidy(name, value) for name, value in row.items()}
             for row in csv.DictReader(io.StringIO(results_text))]
-    return {"summary": json.loads(summary_text), "rows": rows}
+    return {"summary": json.loads(summary_text), "rows": rows,
+            "hit_rate": None if hit_rate_text is None else json.loads(hit_rate_text)}
 
 
 def get_screen_results(fetch=None):
     """Get the latest screen's summary and rows. Raises SourceUnavailable if GitHub cannot be reached. fetch_screen_files
     is looked up when called, not when this file loads, so the page's tests can swap in made-up files."""
     return parse_screen_results(*(fetch or fetch_screen_files)())
+
+
+# ---------------------------------------------------------------------------
+# The picks log and the prices since each pick (screener step 8)
+# ---------------------------------------------------------------------------
+
+PICKS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screener", "picks.csv")
+
+
+def read_picks(path=PICKS_FILE):
+    """Read the picks log (screener/picks.csv): one dictionary per pick, with the date it was picked, its Yahoo ticker,
+    its news class, its fund, and the date and price the hit rate starts from (in the currency it trades in)."""
+    import csv
+
+    with open(path, encoding="utf-8") as file:
+        return [dict(row, price_then=float(row["price_then"])) for row in csv.DictReader(file)]
+
+
+def fetch_yahoo_closes_since(tickers, start_date):
+    """Ask Yahoo for the daily dividend-adjusted closes of many shares from start_date ("2026-12-04") until today.
+    Returns Yahoo's table (one column per share). This is the only function that asks Yahoo for the picks' prices.
+    """
+    import yfinance
+
+    return with_retries(lambda: yfinance.download(
+        list(tickers), start=start_date, auto_adjust=True, progress=False)["Close"])
+
+
+def dated_closes_since(tickers, start_date, fetch_closes=fetch_yahoo_closes_since):
+    """Get each share's closes from start_date, oldest first, with their dates: {"ADBE": [("2026-12-04", 218.6), ...]}.
+    Days a share did not trade are left out of its list. A share with no prices gets an empty list."""
+    table = fetch_closes(tickers, start_date)
+    return {
+        ticker: [(day.strftime("%Y-%m-%d"), float(close)) for day, close in table[ticker].dropna().items()]
+        if ticker in table.columns else []
+        for ticker in tickers
+    }
