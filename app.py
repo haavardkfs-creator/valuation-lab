@@ -3847,6 +3847,7 @@ def draw_compare(company, dcf, multiples, growth_shift, margin_shift, terminal_g
 SCREEN_MARKET_KEY = "screen_market"
 SCREEN_SECTOR_KEY = "screen_sector"
 SCREEN_HEALTHY_KEY = "screen_healthy_only"
+SCREEN_PICK_KEY = "screen_pick"
 SCREEN_ALL = "All"
 # The most rows the table shows at once: the page's tables are plain tables that do not scroll, and 400 healthy stocks
 # would be a very long page. The filters narrow it down; the strongest come first (see screen_order).
@@ -3897,6 +3898,23 @@ def screen_order(rows):
                                          row["below_high"] if row["below_high"] is not None else 0))
 
 
+def value_from_screen():
+    """Run when the reader clicks "Value it": open the picked stock's page on its DCF tab, the same as typing its ticker,
+    so it is valued by engine.value_company like any other company."""
+    choose_ticker(st.session_state[SCREEN_PICK_KEY])
+    st.session_state[TAB_KEY] = TAB_LABELS["DCF"]
+
+
+def draw_value_it(rows):
+    """Draw a box to pick one of the stocks in the table and a "Value it" button that opens it in the DCF. The page's tables
+    are plain tables, which cannot hold a button on each row, so the pick sits under the table instead."""
+    names = {row["ticker"]: f"{row['name']} ({row['ticker']})" for row in rows}
+    pick_column, button_column = st.columns([3, 1], vertical_alignment="bottom")
+    pick_column.selectbox("Value one of these", list(names), format_func=names.get, key=SCREEN_PICK_KEY,
+                          help="Opens the company's page on the DCF tab, with the model's starting point for it.")
+    button_column.button("Value it", on_click=value_from_screen, width="stretch")
+
+
 def screen_summary_line(summary):
     """The line above the table: when the screen ran (Chicago time), how many stocks it looked at and how many passed."""
     run_at = datetime.datetime.fromisoformat(summary["run_at_utc"]).astimezone(zoneinfo.ZoneInfo("America/Chicago"))
@@ -3931,7 +3949,9 @@ def draw_screener():
     if not shown:
         st.caption("No stock in the latest screen matches these filters.")
     else:
-        draw_table(screen_table(screen_order(shown)[:SCREEN_ROWS_SHOWN]))
+        in_table = screen_order(shown)[:SCREEN_ROWS_SHOWN]
+        draw_table(screen_table(in_table))
+        draw_value_it(in_table)
         st.caption(f"Showing {min(len(shown), SCREEN_ROWS_SHOWN):,} of {len(shown):,} matching stocks, highest F-score "
                    f"first, out of {len(rows):,} that passed the price test. Below high: the fall from the 52-week high. 3m and "
                    "1m vs fund: the stock's return over 3 months and 1 month minus its fund's. Checks: free cash flow, "

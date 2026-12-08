@@ -621,6 +621,12 @@
   50 rows (a plain table like the rest of the page), highest F-score first; a note
   gives the Oslo rate and date. If GitHub cannot be reached, a yellow note says so and the rest of the page works.
   4 new tests; the page's tests read made-up results, never GitHub. Next: step 6, a "Value it" button per row.
+- Done (this pull request): full-market screener, step 6 of 8 (8 Dec 2026). Under the Screener table, a "Value one of
+  these" box and a "Value it" button open the picked stock's page on the DCF tab, the same as typing its ticker. The
+  plan said a button on each row; the page's tables are plain tables that cannot hold buttons, so the pick sits under
+  the table. First full run, 7 Dec 2026, 7:32 PM Chicago: 2,007 screened, 976 passed the price test, 410 healthy,
+  161 not tested, 63 data missing; 32 tested stocks have no F-score (Booking among them). 1 new test. Next: step 7,
+  hit-rate maths.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
