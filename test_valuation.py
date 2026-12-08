@@ -2975,3 +2975,8 @@ def test_hit_rate_counts_only_picks_old_enough_and_shows_the_count():
 
 def test_hit_rate_horizons_are_one_three_and_six_months():
     assert list(a.HIT_RATE_HORIZONS_TRADING_DAYS.values()) == [21, 63, 126]
+
+
+def test_days_between_counts_calendar_days():
+    assert v.days_between("2026-12-04", "2026-12-14") == 10
+    assert v.days_between("2026-12-31", "2027-01-07") == 7

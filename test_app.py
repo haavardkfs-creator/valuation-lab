@@ -69,10 +69,22 @@ SCREEN_SUMMARY_JSON = (
 )
 
 
+SCREEN_HIT_RATE_JSON = json.dumps({
+    "scored_at_chicago": "2026-12-08 05:15 CST",
+    "hit_rate": {
+        "1 month": {"hits": 2, "count": 3, "rate": 2 / 3, "average_excess": 0.012},
+        "3 months": {"hits": 0, "count": 0, "rate": None, "average_excess": None},
+        "6 months": {"hits": 0, "count": 0, "rate": None, "average_excess": None},
+    },
+    "picks": [{"ticker": "ADBE", "pick_date": "2026-12-07", "news_class": "MIXED", "benchmark": "XLK",
+               "trading_days_so_far": 25, "excess_so_far": -0.031}],
+})   # made up for the tests, in the weekday job's format
+
+
 @pytest.fixture(autouse=True)
 def fake_screen_files(monkeypatch):
     """Every test reads made-up screen results instead of asking GitHub, because every tab is drawn in the tests."""
-    monkeypatch.setattr("data.fetch_screen_files", lambda: (SCREEN_RESULTS_CSV, SCREEN_SUMMARY_JSON))
+    monkeypatch.setattr("data.fetch_screen_files", lambda: (SCREEN_RESULTS_CSV, SCREEN_SUMMARY_JSON, SCREEN_HIT_RATE_JSON))
 
 
 @pytest.fixture(autouse=True)
@@ -5592,3 +5604,22 @@ def test_value_it_opens_the_picked_stock_on_the_dcf_tab(monkeypatch):
     assert not page.exception
     assert page.text_input(key=app.TICKER_BOX_KEY).value == "EQNR.OL"
     assert page.session_state[app.TAB_KEY] == app.TAB_LABELS["DCF"]
+
+
+def test_hit_rate_panel_shows_the_count_beside_every_rate(monkeypatch):
+    page = run_page(monkeypatch)
+    tables = [table.value for table in page.table]
+    rates = [table for table in tables if "Beat their fund" in table.columns][0]
+    assert list(rates["Beat their fund"]) == ["2 of 3", "Too soon", "Too soon"]
+    assert list(rates["Hit rate"]) == ["66.7%", "–", "–"]
+    assert rates["Average vs fund"].iloc[0] == "+1.2 pts"
+    picks = [table for table in tables if "Vs fund so far" in table.columns][0]
+    assert picks["Vs fund so far"].iloc[0] == "−3.1 pts"
+    assert any("Scored 2026-12-08 05:15 CST" in caption for caption in texts(page.caption))
+
+
+def test_hit_rate_panel_waits_for_the_first_scored_run(monkeypatch):
+    monkeypatch.setattr("data.fetch_screen_files", lambda: (SCREEN_RESULTS_CSV, SCREEN_SUMMARY_JSON, None))
+    page = run_page(monkeypatch)
+    assert not page.exception
+    assert any("appears after the next weekday run" in caption for caption in texts(page.caption))

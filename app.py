@@ -3915,6 +3915,40 @@ def draw_value_it(rows):
     button_column.button("Value it", on_click=value_from_screen, width="stretch")
 
 
+def gap_points(gap):
+    """Write a gap between two returns in percentage points with its sign, for example "−3.0 pts"."""
+    return theme.with_true_minus(f"{gap * 100:+.1f} pts")
+
+
+def draw_hit_rate(hit_rate):
+    """Draw the hit-rate panel under the screen: for 1, 3 and 6 months, how many logged picks beat their own fund out of
+    how many are old enough to judge, and the average gap; then each pick with how it has done so far. The count sits
+    beside every rate, so a few lucky picks never look like proof."""
+    st.subheader("Did the picks beat their sector?")
+    if hit_rate is None:
+        st.caption("The hit rate appears after the next weekday run.")
+        return
+    draw_table(pd.DataFrame([{
+        "After": name,
+        "Beat their fund": f"{result['hits']} of {result['count']}" if result["count"] else "Too soon",
+        "Hit rate": "–" if result["rate"] is None else percent(result["rate"]),
+        "Average vs fund": "–" if result["average_excess"] is None else gap_points(result["average_excess"]),
+    } for name, result in hit_rate["hit_rate"].items()]))
+    draw_table(pd.DataFrame([{
+        "Pick": pick["ticker"],
+        "Picked": pick["pick_date"],
+        "News": pick["news_class"],
+        "Fund": pick["benchmark"],
+        "Trading days so far": pick["trading_days_so_far"],
+        "Vs fund so far": "–" if pick["excess_so_far"] is None else gap_points(pick["excess_so_far"]),
+    } for pick in hit_rate["picks"]]))
+    st.caption(
+        "A pick hits when it beats its own sector fund (OBX for Oslo, both in kroner) over the same trading days, "
+        "dividends included. A pick that stops trading keeps its last price. About 30 picks are needed before the rate "
+        f"says much. Picks come from the morning report (screener/picks.csv). Scored {hit_rate['scored_at_chicago']}."
+    )
+
+
 def screen_summary_line(summary):
     """The line above the table: when the screen ran (Chicago time), how many stocks it looked at and how many passed."""
     run_at = datetime.datetime.fromisoformat(summary["run_at_utc"]).astimezone(zoneinfo.ZoneInfo("America/Chicago"))
@@ -3964,6 +3998,7 @@ def draw_screener():
         f"{summary['rate_date']}). Data: Yahoo Finance statements and prices. A screen is a starting point for reading, "
         "not a list of buys."
     )
+    draw_hit_rate(results["hit_rate"])
 
 
 # The tabs read as the questions an equity research note answers, in that order: answer first, then the evidence

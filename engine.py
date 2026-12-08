@@ -546,3 +546,40 @@ def screen_market(universe, closes, fetch_statements, nok_per_usd):
     """
     rows = [screen_stock(stock, closes, fetch_statements, nok_per_usd) for stock in universe]
     return [row for row in rows if row is not None]
+
+
+# ---------------------------------------------------------------------------
+# Scoring the picks (screener step 8): the nightly job asks how each logged pick has done against its fund
+# ---------------------------------------------------------------------------
+
+def from_date(dated_closes, start_date):
+    """Keep the closes on or after start_date, without their dates, oldest first."""
+    return [close for day, close in dated_closes if day >= start_date]
+
+
+def has_stopped_trading(stock_closes, fund_closes):
+    """Say whether a share stopped trading: its last close is more than assumptions.STOPPED_TRADING_DAYS older than its
+    fund's (dates as "2026-12-04")."""
+    if not stock_closes or not fund_closes:
+        return False
+    return valuation.days_between(stock_closes[-1][0], fund_closes[-1][0]) > assumptions.STOPPED_TRADING_DAYS
+
+
+def score_picks(picks, closes):
+    """Work out each pick's excess return over its fund at each horizon (1, 3 and 6 months), from the day its price was
+    taken, its excess return so far (shown, not counted), and the hit rate at each horizon with its count. `closes` holds dated closes for every pick and fund.
+    Oslo picks are compared with OBX in kroner, so the currency does not decide the result."""
+    rows = []
+    for pick in picks:
+        stock, fund = closes.get(pick["ticker"], []), closes.get(pick["benchmark"], [])
+        stopped = has_stopped_trading(stock, fund)
+        stock_from, fund_from = from_date(stock, pick["price_date"]), from_date(fund, pick["price_date"])
+        excess = {name: valuation.excess_return(stock_from, fund_from, days, stopped)
+                  for name, days in assumptions.HIT_RATE_HORIZONS_TRADING_DAYS.items()}
+        days_so_far = max(len(fund_from) - 1, 0)
+        so_far = valuation.excess_return(stock_from, fund_from, days_so_far, stopped) if days_so_far else None
+        rows.append(dict(pick, stopped_trading=stopped, trading_days_so_far=days_so_far, excess=excess,
+                         excess_so_far=so_far))
+    totals = {name: valuation.hit_rate([row["excess"][name] for row in rows])
+              for name in assumptions.HIT_RATE_HORIZONS_TRADING_DAYS}
+    return {"picks": rows, "hit_rate": totals}
