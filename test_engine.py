@@ -211,3 +211,72 @@ def test_screen_market_keeps_only_the_stocks_that_pass_the_price_test():
     near_high = dict(ADOBE_STOCK, ticker="NEAR", price=350.0)
     rows = engine.screen_market([ADOBE_STOCK, near_high], {}, lambda ticker: ADOBE_FIGURES, 9.8886)
     assert [row["ticker"] for row in rows] == ["ADBE"]
+
+
+# ---------------------------------------------------------------------------
+# Scoring the picks (screener step 8). Made-up dated closes with answers worked out by hand.
+# ---------------------------------------------------------------------------
+
+def trading_days(start, count):
+    """Made-up trading dates: count weekdays from start ("2026-12-04"), as text."""
+    import datetime
+
+    day, days = datetime.date.fromisoformat(start), []
+    while len(days) < count:
+        if day.weekday() < 5:
+            days.append(day.isoformat())
+        day += datetime.timedelta(days=1)
+    return days
+
+
+def dated(days, closes):
+    return list(zip(days, closes))
+
+
+def test_score_picks_one_hit_one_miss_and_a_delisted_pick():
+    days = trading_days("2026-12-04", 22)                        # the pick day plus 21 trading days
+    picks = [
+        {"ticker": "WIN", "benchmark": "XLK", "price_date": days[0], "pick_date": days[0], "news_class": "NOISE"},
+        {"ticker": "LOSE", "benchmark": "XLK", "price_date": days[0], "pick_date": days[0], "news_class": "MIXED"},
+        {"ticker": "GONE", "benchmark": "XLK", "price_date": days[0], "pick_date": days[0], "news_class": "MIXED"},
+    ]
+    closes = {
+        "XLK": dated(days, [100.0] * 21 + [108.0]),             # the fund: +8%
+        "WIN": dated(days, [50.0] * 21 + [55.0]),               # +10%: beats it by 2 points
+        "LOSE": dated(days, [100.0] * 21 + [105.0]),            # +5%: trails by 3 points (the plan's example)
+        "GONE": dated(days[:3], [20.0, 18.0, 10.0]),            # stopped trading after 3 days at -50%
+    }
+    scored = engine.score_picks(picks, closes)
+    by_ticker = {pick["ticker"]: pick for pick in scored["picks"]}
+    assert by_ticker["WIN"]["excess"]["1 month"] == pytest.approx(0.02)
+    assert by_ticker["LOSE"]["excess"]["1 month"] == pytest.approx(-0.03)
+    assert by_ticker["GONE"]["stopped_trading"] is True
+    assert by_ticker["GONE"]["excess"]["1 month"] == pytest.approx(-0.58)          # kept at its last price
+    assert by_ticker["WIN"]["excess"]["3 months"] is None                          # too soon
+    assert by_ticker["WIN"]["trading_days_so_far"] == 21
+    assert scored["hit_rate"]["1 month"] == {
+        "hits": 1, "count": 3, "rate": pytest.approx(1 / 3), "average_excess": pytest.approx((0.02 - 0.03 - 0.58) / 3),
+    }
+    assert scored["hit_rate"]["3 months"]["count"] == 0
+
+
+def test_score_picks_starts_on_the_price_date_and_shows_so_far():
+    days = trading_days("2026-11-27", 6)
+    pick = {"ticker": "AKRBP.OL", "benchmark": "OBX.OL", "price_date": days[0], "pick_date": "2026-12-07",
+            "news_class": "MIXED"}
+    closes = {   # Yahoo's closes, 27 Nov to 4 Dec 2026, in kroner
+        "AKRBP.OL": dated(days, [310.5, 315.2, 320.0, 324.2, 321.3, 316.6]),
+        "OBX.OL": dated(days, [1987.21, 1996.02, 2018.90, 2050.67, 2037.98, 2039.98]),
+    }
+    scored = engine.score_picks([pick], closes)["picks"][0]
+    assert scored["trading_days_so_far"] == 5
+    assert scored["stopped_trading"] is False
+    assert scored["excess_so_far"] == pytest.approx(316.6 / 310.5 - 2039.98 / 1987.21)    # about -0.7 points
+    assert scored["excess"]["1 month"] is None
+
+
+def test_a_share_counts_as_stopped_only_after_more_than_seven_days():
+    fund = [("2026-12-14", 1.0)]
+    assert engine.has_stopped_trading([("2026-12-07", 1.0)], fund) is False      # exactly 7 days
+    assert engine.has_stopped_trading([("2026-12-04", 1.0)], fund) is True
+    assert engine.has_stopped_trading([], fund) is False

@@ -8,6 +8,7 @@ Conventions: money is in $ millions, shares are in millions, and rates and perce
 are decimals (0.09 means 9%).
 """
 
+import datetime
 import math
 import statistics
 
@@ -1838,3 +1839,8 @@ def hit_rate(excess_returns):
         "rate": hits / len(judged) if judged else None,
         "average_excess": sum(judged) / len(judged) if judged else None,
     }
+
+
+def days_between(earlier, later):
+    """Count the calendar days from one date to another, both written "2026-12-04"."""
+    return (datetime.date.fromisoformat(later) - datetime.date.fromisoformat(earlier)).days

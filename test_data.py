@@ -2900,3 +2900,21 @@ def test_screen_results_are_read_with_numbers_answers_and_blanks():
     assert read["summary"]["screened"] == 2009
     assert read["rows"] == [{"ticker": "ADBE", "price": 214.91, "gap_3m": None, "quality": "passed", "f_score": 7.0,
                              "debt_manageable": True, "margin_holding_up": False}]
+
+
+def test_the_picks_log_is_in_the_repo_with_the_first_four_picks():
+    picks = data.read_picks()
+    assert [pick["ticker"] for pick in picks] == ["ADBE", "AKRBP.OL", "BKNG", "CPRT"]
+    assert picks[1] == {"pick_date": "2026-12-07", "ticker": "AKRBP.OL", "news_class": "MIXED", "benchmark": "OBX.OL",
+                        "price_date": "2026-11-27", "price_then": 310.5, "currency": "NOK",
+                        "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK"}
+    funds = set(assumptions.SCREEN_SECTOR_FUNDS.values()) | {assumptions.SCREEN_OSLO_BENCHMARK}
+    assert all(pick["benchmark"] in funds for pick in picks)
+
+
+def test_dated_closes_keep_their_dates_and_skip_shut_days():
+    days = pd.to_datetime(["2026-12-03", "2026-12-04"])
+    table = pd.DataFrame({"ADBE": [217.81, 218.6], "OBX.OL": [2037.98, NAN]}, index=days)
+    closes = data.dated_closes_since(["ADBE", "OBX.OL", "GONE"], "2026-12-03", fetch_closes=lambda tickers, start: table)
+    assert closes == {"ADBE": [("2026-12-03", 217.81), ("2026-12-04", 218.6)], "OBX.OL": [("2026-12-03", 2037.98)],
+                      "GONE": []}

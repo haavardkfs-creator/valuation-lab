@@ -1,7 +1,8 @@
 name: Nightly stock screen
 
 # Screener step 4 (docs/decisions.md, 7 Dec 2026). Every weekday morning this runs run_screen.py over every US and Oslo
-# stock worth more than $2B and saves results.csv, a dated copy and summary.json to the `screener-data` branch, not to
+# stock worth more than $2B and saves results.csv, a dated copy, summary.json and hitrate.json to the `screener-data`
+# branch, not to
 # main, so the live app does not redeploy every day. The 6:43 AM morning report and the Screener tab read the files there.
 
 on:
@@ -16,6 +17,7 @@ on:
     paths:
       - ".github/workflows/screener-nightly.yml"
       - "run_screen.py"
+      - "screener/picks.csv"
 
 permissions:
   contents: write     # needed to save the results to the screener-data branch
@@ -58,7 +60,7 @@ jobs:
             git -C data-branch remote add origin "$remote"
           fi
           mkdir -p data-branch/history
-          cp screen-output/results.csv screen-output/summary.json data-branch/
+          cp screen-output/results.csv screen-output/summary.json screen-output/hitrate.json data-branch/
           cp screen-output/history/*.csv data-branch/history/
           cd data-branch
           git config user.name "github-actions[bot]"

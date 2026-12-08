@@ -456,3 +456,7 @@ SCREEN_TIMING_TRADING_DAYS = 21
 # Plan doc (7 Dec 2026, Haavard's "go"): each pick is compared with its own sector fund (OBX for Oslo, both in kroner)
 # after 1, 3 and 6 months, counted in trading days (about 21 a month).
 HIT_RATE_HORIZONS_TRADING_DAYS = {"1 month": 21, "3 months": 63, "6 months": 126}
+
+# A pick counts as stopped trading (bought out or delisted) when its last price is more than 7 calendar days older than
+# its fund's, about five trading days: longer than any normal exchange holiday.
+STOPPED_TRADING_DAYS = 7
