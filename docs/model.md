@@ -924,3 +924,9 @@ Haavard's screen (7 Dec 2026) looks for stocks whose price fell much more than t
   (Technology with XLK, and so on); every Oslo stock with the OBX index. Oslo market values are turned into dollars at
   Norges Bank's official rate for the day. The checks are ratios, so statements stay in the currency the company reports
   in (Equinor, for one, reports in dollars although its shares trade in kroner).
+- **The hit rate (step 7).** A pick "hits" when it beats its own sector fund (OBX for Oslo, both in kroner, so the
+  currency does not decide it) over the same trading days, dividends included: excess return = the pick's return minus
+  the fund's. Judged after 21, 63 and 126 trading days (1, 3 and 6 months). Example (plan doc): the pick goes from $100
+  to $105 (+5%) while XLK goes +8%, so its excess return is −3 points, a miss. A pick that is bought out or delisted
+  keeps its last price. The rate is always shown with its count (`valuation.hit_rate`): about 30 picks are needed
+  before it says much.
