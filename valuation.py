@@ -1842,3 +1842,43 @@ def in_usd(amount, local_per_usd):
     if amount is None or not local_per_usd:
         return None
     return amount / local_per_usd
+
+
+# ---------------------------------------------------------------------------
+# The hit rate (screener step 7): did the picks beat their own sector fund?
+# ---------------------------------------------------------------------------
+
+def return_after(closes, trading_days, stopped_trading=False):
+    """Work out the return from the first close (the day of the pick) to the close trading_days later, as a fraction,
+    from dividend-adjusted closes. None until that many days have passed. A share that stopped trading (bought out or
+    delisted) keeps its last price instead of dropping out, so the results never look better than they were.
+    """
+    if not closes or not closes[0]:
+        return None
+    if len(closes) > trading_days:
+        return closes[trading_days] / closes[0] - 1
+    return closes[-1] / closes[0] - 1 if stopped_trading else None
+
+
+def excess_return(stock_closes, fund_closes, trading_days, stopped_trading=False):
+    """The pick's return minus its fund's over the same trading days (both from the day of the pick), as a fraction.
+    -0.03 means it trailed its fund by 3 points. None until the fund has that many days.
+    """
+    fund = return_after(fund_closes, trading_days)
+    stock = return_after(stock_closes, trading_days, stopped_trading)
+    return None if fund is None or stock is None else stock - fund
+
+
+def hit_rate(excess_returns):
+    """Count how many picks beat their fund (an excess return above zero) out of those old enough to judge, and the
+    average excess return. Always reports the count beside the rate, so 3 out of 4 never looks like proof.
+    Returns {"hits", "count", "rate", "average_excess"}; rate and average are None with no picks to judge.
+    """
+    judged = [value for value in excess_returns if value is not None]
+    hits = sum(value > 0 for value in judged)
+    return {
+        "hits": hits,
+        "count": len(judged),
+        "rate": hits / len(judged) if judged else None,
+        "average_excess": sum(judged) / len(judged) if judged else None,
+    }

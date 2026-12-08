@@ -627,6 +627,11 @@
   the table. First full run, 7 Dec 2026, 7:32 PM Chicago: 2,007 screened, 976 passed the price test, 410 healthy,
   161 not tested, 63 data missing; 32 tested stocks have no F-score (Booking among them). 1 new test. Next: step 7,
   hit-rate maths.
+- Done: full-market screener, step 7 of 8 (8 Dec 2026). `return_after`, `excess_return` and
+  `hit_rate` in `valuation.py`, the 1, 3 and 6 month horizons (21, 63, 126 trading days) in `assumptions.py`. A pick
+  hits when it beats its own fund; a delisted pick keeps its last price; the rate always comes with its count. 5 new
+  tests on made-up prices, including the plan's example (+5% against +8% is a 3-point miss). Next: step 8, the picks
+  log in the repo, the nightly job scoring it, and a hit-rate panel on the Screener tab.
 - Done (this pull request): growth for free fix, step 1 of 2, the maths (8 Dec 2026). Haavard picked option C: in the
   terminal value, money reinvested to grow earns the industry's return on capital (Damodaran EVA.html, Jan 2026), never
   below the WACC; an industry without a figure uses the WACC. `run_full_dcf(pay_for_growth=True,

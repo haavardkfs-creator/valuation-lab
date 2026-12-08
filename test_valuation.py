@@ -2936,6 +2936,47 @@ def test_in_usd_turns_kroner_into_dollars():
 
 
 # ---------------------------------------------------------------------------
+# The hit rate (screener step 7). Made-up prices with answers worked out by hand.
+# ---------------------------------------------------------------------------
+
+def test_plan_example_is_a_miss_by_three_points():
+    # Plan doc: a pick goes from $100 to $105 (+5%) while XLK goes +8%, so its excess return is -3 points.
+    days = a.HIT_RATE_HORIZONS_TRADING_DAYS["1 month"]
+    stock = [100.0] + [101.0] * (days - 1) + [105.0]
+    fund = [50.0] + [51.0] * (days - 1) + [54.0]
+    assert v.return_after(stock, days) == pytest.approx(0.05)
+    assert v.excess_return(stock, fund, days) == pytest.approx(-0.03)
+
+
+def test_too_soon_to_judge_until_the_days_have_passed():
+    days = a.HIT_RATE_HORIZONS_TRADING_DAYS["3 months"]
+    assert v.return_after([100.0] * days, days) is None                   # 63 closes: day 63 has not come yet
+    assert v.excess_return([100.0] * 100, [50.0] * days, days) is None
+    assert v.return_after([], days) is None
+
+
+def test_a_delisted_pick_keeps_its_last_price():
+    days = a.HIT_RATE_HORIZONS_TRADING_DAYS["1 month"]
+    stopped = [100.0, 90.0, 60.0]                                          # stopped trading after two days
+    assert v.return_after(stopped, days) is None
+    assert v.return_after(stopped, days, stopped_trading=True) == pytest.approx(-0.40)
+    fund = [10.0] * days + [11.0]
+    assert v.excess_return(stopped, fund, days, stopped_trading=True) == pytest.approx(-0.50)
+
+
+def test_hit_rate_counts_only_picks_old_enough_and_shows_the_count():
+    result = v.hit_rate([0.04, -0.03, 0.01, None, 0.0])
+    assert result["hits"] == 2                              # 0.0 is level with the fund, not a hit
+    assert result["count"] == 4
+    assert result["rate"] == pytest.approx(0.5)
+    assert result["average_excess"] == pytest.approx(0.005)
+    assert v.hit_rate([None, None]) == {"hits": 0, "count": 0, "rate": None, "average_excess": None}
+
+
+def test_hit_rate_horizons_are_one_three_and_six_months():
+    assert list(a.HIT_RATE_HORIZONS_TRADING_DAYS.values()) == [21, 63, 126]
+
+
 # A terminal value that pays for its growth (option C): checks sheet, rows 30-41
 # ---------------------------------------------------------------------------
 
