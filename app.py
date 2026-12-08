@@ -1589,6 +1589,7 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
 CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked", "red": "Don't use this price"}
 DAMODARAN_BETA_SOURCE = "Damodaran, Betas by Sector (US), unlevered beta corrected for cash, January 2026"
 DAMODARAN_WACC_SOURCE = "Damodaran, Cost of Equity and Capital (US), data as of January 2026"
+DAMODARAN_ROC_SOURCE = "Damodaran, Economic Value Added (EVA) by Sector (US), return on capital, January 2026"
 FED_SOURCE = "Federal Reserve, Summary of Economic Projections, 16 Sep 2026, longer-run medians"
 
 
@@ -1621,7 +1622,25 @@ def check_rows(checks, industry, terminal_cautions):
 
     reinvest = checks["reinvestment"]
     money = rf"free cash flow \${reinvest['free_cash_flow']:,.0f}m against after-tax operating profit \${reinvest['nopat']:,.0f}m"
-    if reinvest["status"] == "yellow":
+    reinvest_source = "From the model's own forecast."
+    if reinvest["terminal_reinvestment_rate"] is not None:
+        new_return = reinvest["terminal_return_on_new_capital"]
+        wacc_used = checks["wacc_vs_industry"]["wacc"]
+        if new_return > wacc_used:
+            earns = f"{percent(new_return)}, the industry's return on capital"
+            reinvest_source = DAMODARAN_ROC_SOURCE + "."
+        else:
+            earns = f"{precise_percent(new_return)}, the WACC (there is no higher industry figure to use)"
+        reinvest_sentence = (
+            f"Yes. After year {years}, the model puts back {reinvest['terminal_reinvestment_rate']:.1%} of profit every year "
+            f"to grow {percent(checks['terminal_growth']['terminal_growth'])} a year forever, because new money is "
+            f"assumed to earn {earns}."
+        )
+        if reinvest["reinvestment_rate"] <= 0:
+            reinvest_sentence += (
+                f" Year {years} itself puts nothing back ({money}); the terminal value no longer assumes that lasts."
+            )
+    elif reinvest["status"] == "yellow":
         reinvest_sentence = (
             f"Growth for free: in year {years} the company puts nothing back into the business ({money}), yet the model "
             f"grows it {percent(checks['terminal_growth']['terminal_growth'])} a year forever. If new money earned only the "
@@ -1687,7 +1706,7 @@ def check_rows(checks, industry, terminal_cautions):
          "source": "Peers' EV/EBITDA from the peers tab."},
         {"key": "reinvestment", "status": reinvest["status"], "title": "Is growth paid for?",
          "sentence": reinvest_sentence, "help": explanations.help_text("check_reinvestment"),
-         "source": "From the model's own forecast."},
+         "source": reinvest_source},
         {"key": "wacc", "status": wacc_check["status"], "title": "WACC against the industry",
          "sentence": wacc_sentence, "help": explanations.help_text("check_wacc_industry"),
          "source": DAMODARAN_WACC_SOURCE + "."},
@@ -2094,6 +2113,19 @@ def draw_charts(dcf, year_labels, operating_margins, history):
         f"The terminal value is "
         f"{valuation.terminal_value_share(dcf['pv_of_terminal_value'], dcf['enterprise_value']):.0%} "
         "of the enterprise value."
+        + terminal_reinvestment_note(dcf)
+    )
+
+
+def terminal_reinvestment_note(dcf):
+    """One sentence on what the terminal value puts back to pay for its growth, or nothing when the DCF grows the last
+    free cash flow without reinvesting (the Excel valuation sheet's way)."""
+    if dcf.get("terminal_reinvestment_rate") is None:
+        return ""
+    return (
+        f" To keep growing after year {len(dcf['free_cash_flows'])}, the company puts back "
+        f"{dcf['terminal_reinvestment_rate']:.1%} of its after-tax operating profit every year: terminal growth divided "
+        f"by the {percent(dcf['return_on_new_capital'])} that new money is assumed to earn."
     )
 
 
@@ -2862,8 +2894,10 @@ def company_industry(company):
 
 
 def apply_beta_choice(company, use_yahoo_beta):
-    """Use the industry's beta unless the reader ticked "Use Yahoo's beta" (see engine.apply_beta_choice)."""
-    return engine.apply_beta_choice(company, use_yahoo_beta, load_company_profile)
+    """Use the industry's beta unless the reader ticked "Use Yahoo's beta" (see engine.apply_beta_choice), and add the
+    industry's return on capital, which the terminal value reinvests at (see engine.add_return_on_capital)."""
+    company = engine.apply_beta_choice(company, use_yahoo_beta, load_company_profile)
+    return engine.add_return_on_capital(company, load_company_profile)
 
 
 def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):

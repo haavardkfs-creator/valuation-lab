@@ -247,8 +247,9 @@ HELP_TEXTS = {
         "Is growth paid for?",
         "A company can only grow by putting money back into the business. What it puts back is after-tax operating "
         "profit (NOPAT) minus free cash flow. Growth divided by that share is the return each new dollar must earn. "
-        "If free cash flow is as big as NOPAT or bigger, nothing is put back, yet the model still grows the company "
-        "forever: growth for free, so it turns yellow.",
+        "After the forecast, the model puts back growth divided by the return new money earns: the industry's return "
+        "on capital, never less than the WACC. So growth is always paid for. Example: to grow 2.5% when new money earns "
+        "29.3%, a company puts back 2.5% / 29.3% = 8.5% of its profit.",
     ),
     "check_wacc_industry": (
         "WACC against the industry",

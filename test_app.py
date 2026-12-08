@@ -196,7 +196,7 @@ def test_adobe_falls_back_to_the_snapshot_when_yahoo_cannot_be_reached(monkeypat
     page = run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)
     assert_footer_and_no_crash(page)
     assert any("could not be reached" in warning for warning in texts(page.warning))
-    assert metrics(page)["DCF implied price"] == "$305.60"
+    assert metrics(page)["DCF implied price"] == "$272.22"                 # checks C39 (Yahoo's beta, pays for growth)
     assert market_price_of(page) == "$251.47"
 
 
@@ -237,7 +237,8 @@ def test_the_page_shows_the_base_case_sentence_under_the_price(monkeypatch):
 
     page = run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)          # the snapshot, so the exact Excel numbers
     assert_footer_and_no_crash(page)
-    assert story_of(page) == app.price_story("Adobe Inc.", 0.081, 0.3765, 305.60, 305.60 / 251.47 - 1, 251.47)
+    price = 272.21597040861394                                                  # checks C39
+    assert story_of(page) == app.price_story("Adobe Inc.", 0.081, 0.3765, price, price / 251.47 - 1, 251.47)
 
 
 def test_the_sentence_rewrites_itself_when_a_slider_moves(monkeypatch):
@@ -281,8 +282,9 @@ def test_the_page_shows_a_hint_under_each_slider_with_adobes_dollars_per_point(m
     page = snapshot_page(monkeypatch)
     assert_footer_and_no_crash(page)
     shown = [text.replace("\\$", "$") for text in texts(page.caption)]
-    # One margin point on Adobe's base case is $7.25 a share (checked by hand in test_valuation.py).
-    assert "More profit kept from each dollar of sales. +1 pt ≈ +$7.25 a share." in shown
+    # One margin point on Adobe's base case is $6.82 a share with the terminal value that pays for its growth
+    # ($7.25 with the old one, checked by hand in test_valuation.py): valuation.run_full_dcf, margins +1 point.
+    assert "More profit kept from each dollar of sales. +1 pt ≈ +$6.82 a share." in shown
     assert any(text.startswith(app.SLIDER_HINTS["growth_rates"] + " +1 pt ≈ +$") for text in shown)
     assert any(text.startswith(app.SLIDER_HINTS["terminal_growth_rate"] + " +1 pt ≈ +$") for text in shown)
 
@@ -291,16 +293,18 @@ def test_the_bear_and_bull_buttons_give_the_scenarios_sheets_prices_and_base_put
     page = snapshot_page(monkeypatch)
     page.button(key="preset_bear").click().run()
     assert page.slider(key=app.GROWTH_KEY).value == -2.0 and page.slider(key=app.MARGIN_KEY).value == -5.0
-    assert metrics(page)["DCF implied price"] == "$248.29"                  # scenarios C19
+    # The scenarios sheet's C19 and E19 ($248.29, $370.49) use the old terminal value; these are valuation.run_full_dcf
+    # with the same shifts and the terminal value that pays for its growth (checks rows 31-39).
+    assert metrics(page)["DCF implied price"] == "$219.84"
     page.button(key="preset_bull").click().run()
-    assert metrics(page)["DCF implied price"] == "$370.49"                  # scenarios E19
+    assert metrics(page)["DCF implied price"] == "$331.54"
     page.slider(key=app.TERMINAL_GROWTH_KEY).set_value(0.03).run()
     page.checkbox(key=app.WACC_TICK_KEY).check().run()
     page.button(key="preset_base").click().run()
     assert page.slider(key=app.GROWTH_KEY).value == 0.0 and page.slider(key=app.MARGIN_KEY).value == 0.0
     assert page.slider(key=app.TERMINAL_GROWTH_KEY).value == assumptions.TERMINAL_GROWTH_RATE
     assert page.checkbox(key=app.WACC_TICK_KEY).value is False
-    assert metrics(page)["DCF implied price"] == "$305.60"
+    assert metrics(page)["DCF implied price"] == "$272.22"                  # checks C39
     assert_footer_and_no_crash(page)
 
 
@@ -444,6 +448,7 @@ def test_another_companys_price_is_the_starting_point_dcf(monkeypatch):
         debt=company["debt"],
         cash_and_investments=company["cash_and_investments"],
         terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,
+        pay_for_growth=True,              # no industry figure for this made-up company, so new money earns the WACC
     )
     assert metrics(page)["DCF implied price"] == app.dollars(expected["implied_share_price"])
     # ... and it is not the price Adobe's hand-chosen assumptions would give.
@@ -674,7 +679,10 @@ def test_the_limits_themselves_do_not_trigger_a_caution():
 def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_caution(monkeypatch):
     page = run_page(monkeypatch, yahoo_beta=True)
     assert not page.warning
-    assert any("The terminal value is 70% of the enterprise value." in caption for caption in texts(page.caption))
+    captions = texts(page.caption)
+    assert any("The terminal value is 66% of the enterprise value." in caption for caption in captions)   # checks C37 / C38
+    assert any("the company puts back 8.5% of its after-tax operating profit every year" in caption
+               for caption in captions)                                                                   # checks C33
 
 
 def test_a_low_wacc_company_gets_the_cautions_on_the_page(monkeypatch):
@@ -2491,12 +2499,15 @@ def test_by_default_adobe_uses_the_software_industry_beta_relevered_like_wacc_c3
     assert wacc.loc["Beta", "Where it comes from"].startswith("Damodaran, Betas by Sector (US)")
     assert wacc.loc["Cost of equity", "Value"] == "11.07%"                                       # WACC C35
     assert wacc.loc["WACC", "Value"] == "10.64%"                                                 # WACC C36
-    assert metrics(page)["DCF implied price"] == "$316.66"                                       # WACC C37
+    assert metrics(page)["DCF implied price"] == "$281.66"       # WACC C36 with the checks sheet's rows 31-39 (WACC C37
+                                                                     # is $316.66 with the old terminal value)
 
 
 def test_a_company_whose_industry_has_no_beta_keeps_yahoos_adjusted_beta():
     company = dict(data.get_company_data("ADBE"), ticker="WIDG", industry="Widgets")
-    assert app.apply_beta_choice(company, False) == company
+    kept = app.apply_beta_choice(company, False)
+    assert "industry_unlevered_beta" not in kept and kept["beta"] == company["beta"]
+    assert kept["industry_return_on_capital"] is None              # no figure either, so the terminal value uses the WACC
     assert app.apply_beta_choice(dict(company, industry="Semiconductors"), True)["industry"] == "Semiconductors"
     assert "industry_unlevered_beta" not in app.apply_beta_choice(dict(company, industry="Semiconductors"), True)
     chip = app.apply_beta_choice(dict(company, industry="semiconductors"), False)
@@ -4222,7 +4233,7 @@ def test_the_analyst_headline_compares_the_target_with_the_price_and_with_the_dc
     assert headline.value.startswith(
         "**Analysts rate Adobe Inc. hold (33 analysts); their mean price target of \\$266.91 is 10.9% above today's price."
     )
-    assert "The model's DCF value of \\$305.84 is above that target.**" in headline.value
+    assert "The model's DCF value of \\$272.42 is above that target.**" in headline.value
     assert headline.help == app.explanations.help_text("analyst_split")
 
 
@@ -4790,15 +4801,16 @@ def run_snapshot_with_live_rate(monkeypatch, percent=4.5, tick=True):
 def test_the_live_rate_is_off_until_it_is_ticked_and_then_the_snapshot_page_is_unchanged(monkeypatch):
     page = run_snapshot_with_live_rate(monkeypatch, tick=False)
     assert page.checkbox(key=app.LIVE_RF_KEY).value is False
-    assert metrics(page)["DCF implied price"] == "$305.60"
+    assert metrics(page)["DCF implied price"] == "$272.22"                  # checks C39
     assert wacc_table_of(page)["Where it comes from"].to_dict()["Risk-free rate"] == "Damodaran, 1 Nov 2026 (typed in by hand)"
 
 
-def test_ticking_it_at_4_50_percent_gives_the_excel_model_s_336_18_and_wacc_10_18(monkeypatch):
-    """The workbook with WACC!C8 typed as 4.50%: WACC 10.1812%, price $336.1776."""
+def test_ticking_it_at_4_50_percent_gives_wacc_10_18_and_298_30(monkeypatch):
+    """The workbook with WACC!C8 typed as 4.50%: WACC 10.1812%, price $336.1776 with the old terminal value; with the
+    checks sheet's terminal value that pays for its growth (rows 31-39) at that WACC, valuation.run_full_dcf gives $298.30."""
     page = run_snapshot_with_live_rate(monkeypatch, 4.5)
     assert_footer_and_no_crash(page)
-    assert metrics(page)["DCF implied price"] == "$336.18"
+    assert metrics(page)["DCF implied price"] == "$298.30"
     table = wacc_table_of(page)
     assert table.loc["Risk-free rate"].iloc[0] == "4.50%"
     assert table.loc["WACC"].iloc[0] == "10.18%"
@@ -4826,7 +4838,7 @@ def test_a_yield_fred_cannot_give_leaves_the_models_own_rate_and_says_so(monkeyp
     page.checkbox(key=app.LIVE_RF_KEY).check().run()
     assert_footer_and_no_crash(page)
     assert "Today's yield is not available (No FRED key is set.) so the model's own risk-free rate is used." in texts(page.warning)
-    assert metrics(page)["DCF implied price"] == "$305.60"
+    assert metrics(page)["DCF implied price"] == "$272.22"                  # checks C39
 
 
 def test_a_typed_in_wacc_still_wins_over_the_live_rate(monkeypatch):
@@ -4838,7 +4850,7 @@ def test_a_typed_in_wacc_still_wins_over_the_live_rate(monkeypatch):
     without.checkbox(key=app.WACC_TICK_KEY).check().run()
     without.slider(key=app.WACC_KEY).set_value(0.11).run()
     assert metrics(with_live)["DCF implied price"] == metrics(without)["DCF implied price"]
-    assert metrics(with_live)["DCF implied price"] != "$336.18"
+    assert metrics(with_live)["DCF implied price"] != "$298.30"
 
 
 def test_the_heatmap_and_scenarios_follow_the_live_rate_because_they_share_the_dcf_inputs(monkeypatch):
@@ -4887,7 +4899,7 @@ def test_the_live_rate_is_part_of_the_link(monkeypatch):
     page = run_linked(monkeypatch, {"live_rf": "1", "yahoo_beta": "1"}, yahoo=BrokenYahoo)
     assert page.checkbox(key=app.LIVE_RF_KEY).value is True
     assert page.checkbox(key=app.YAHOO_BETA_KEY).value is True
-    assert metrics(page)["DCF implied price"] == "$336.18"
+    assert metrics(page)["DCF implied price"] == "$298.30"
     assert address_of(page) == {"live_rf": "1", "yahoo_beta": "1"}
 
 
@@ -5156,23 +5168,26 @@ def test_an_industry_already_in_the_figures_is_used_without_asking_yahoo(monkeyp
 # "Does it hold up?": five sanity checks on the DCF (4 Dec 2026)
 # ---------------------------------------------------------------------------
 
-def test_adobes_checks_tab_shows_four_passes_and_growth_for_free(monkeypatch):
+def test_adobes_checks_tab_shows_five_passes_now_growth_is_paid_for(monkeypatch):
     page = run_page(monkeypatch, yahoo_beta=True)          # Yahoo's beta, as in the checks sheet
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
-    assert "**4 of 5 checks pass.**" in lines
+    assert "**5 of 5 checks pass.**" in lines
     assert "**Passes: Exit multiple against peers**" in lines
-    assert "**Worth a second look: Is growth paid for?**" in lines
+    assert "**Passes: Is growth paid for?**" in lines
     assert "**Passes: WACC against the industry**" in lines
     assert "**Passes: Terminal growth against the economy**" in lines
     assert "**Passes: How much rests on the far future**" in lines
-    assert any(line.startswith("The terminal value is 10.1x year 5 EBITDA, against 18.2x for peers") for line in lines)
-    assert any(line.startswith("Growth for free: in year 5") and "23%" in line for line in lines)
+    assert any(line.startswith("The terminal value is 8.5x year 5 EBITDA, against 18.2x for peers") for line in lines)  # C41
+    assert any(line.startswith("Yes. After year 5, the model puts back 8.5% of profit every year")         # checks C33
+               and "29.3%, the industry's return on capital" in line                                     # checks C32
+               and "Year 5 itself puts nothing back" in line for line in lines)
     assert any("Infrastructure" in line and "1.6 points above" in line for line in lines)
     assert any("2.0% real growth plus 2.0% inflation" in line for line in lines)
-    assert any("70% of the value comes from after year 5" in line for line in lines)
+    assert any("66% of the value comes from after year 5" in line for line in lines)
     captions = texts(tab_named(page, "Checks").caption)
     assert any("data as of January 2026" in caption for caption in captions)
+    assert any(caption.startswith("Damodaran, Economic Value Added (EVA) by Sector (US)") for caption in captions)
     assert any("16 Sep 2026" in caption for caption in captions)
 
 
@@ -5228,7 +5243,7 @@ def test_the_checks_tab_shows_the_backstop_when_the_limit_is_crossed(monkeypatch
     page = run_page(monkeypatch, yahoo_beta=True)
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
-    assert "**This model can't value this company. 4 of 5 checks pass.**" in lines
+    assert "**This model can't value this company. 5 of 5 checks pass.**" in lines
     assert "**Don't use this price: This model can't value this company**" in lines
 
 
@@ -5284,7 +5299,7 @@ def test_a_first_visit_lands_on_the_home_screen_with_examples_a_sample_and_three
     shown = "".join(html_blocks(page))
     assert "<h1>What is a company really worth?</h1>" in shown
     assert [button.label for button in page.button if button.key.startswith("home_")] == app.HOME_EXAMPLES
-    assert "$316.66" in shown and "$251.47" in shown          # Adobe from the Excel model: WACC C37 and the 2 Nov price
+    assert "$281.66" in shown and "$251.47" in shown          # Adobe from the Excel model (industry beta) and the 2 Nov price
     assert all(title in shown for title, _ in theme.HOME_STEPS)
     assert not page.tabs and not page.slider                  # no company yet, so no tabs and no sliders
     assert not any('class="vl-header"' in block for block in html_blocks(page))
@@ -5293,9 +5308,10 @@ def test_a_first_visit_lands_on_the_home_screen_with_examples_a_sample_and_three
 
 def test_the_home_sample_is_adobe_from_the_engine_at_the_industry_beta():
     sample = app.home_sample()
-    assert sample["dcf_price"] == pytest.approx(316.66477745473156)          # WACC sheet C37
+    # WACC C36 with the checks sheet's rows 31-39 (WACC C37 is $316.66 with the old terminal value).
+    assert sample["dcf_price"] == pytest.approx(281.6572814472086)
     assert sample["market_price"] == pytest.approx(251.47)
-    assert sample["upside"] == pytest.approx(316.66477745473156 / 251.47 - 1)
+    assert sample["upside"] == pytest.approx(281.6572814472086 / 251.47 - 1)
 
 
 def test_clicking_an_example_opens_that_company(monkeypatch):
@@ -5623,3 +5639,15 @@ def test_hit_rate_panel_waits_for_the_first_scored_run(monkeypatch):
     page = run_page(monkeypatch)
     assert not page.exception
     assert any("appears after the next weekday run" in caption for caption in texts(page.caption))
+
+
+def test_growth_paid_for_at_the_wacc_says_so_when_there_is_no_higher_industry_figure():
+    import test_valuation as tv
+    checks = tv.run_base_checks()
+    checks["reinvestment"].update(status="green", terminal_reinvestment_rate=0.025 / 0.1093,
+                                  terminal_return_on_new_capital=checks["wacc_vs_industry"]["wacc"])
+    rows = app.check_rows(checks, "Restaurants", [])
+    [row] = [row for row in rows if row["key"] == "reinvestment"]
+    assert row["status"] == "green"
+    assert "the WACC (there is no higher industry figure to use)" in row["sentence"]
+    assert row["source"] == "From the model's own forecast."

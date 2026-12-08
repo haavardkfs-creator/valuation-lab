@@ -637,12 +637,21 @@
   (`engine.score_picks`, `data.dated_closes_since`) and saves `hitrate.json`; a "Did the picks beat their sector?"
   panel under the Screener table shows hits out of picks judged at 1, 3 and 6 months, the average gap, and each pick so
   far. The first 1-month results land around 7 Jan 2027. 7 new tests. The eight screener steps are done.
-- Done (this pull request): growth for free fix, step 1 of 2, the maths (8 Dec 2026). Haavard picked option C: in the
+- Done: growth for free fix, step 1 of 2, the maths (8 Dec 2026). Haavard picked option C: in the
   terminal value, money reinvested to grow earns the industry's return on capital (Damodaran EVA.html, Jan 2026), never
   below the WACC; an industry without a figure uses the WACC. `run_full_dcf(pay_for_growth=True,
   industry_return_on_capital=...)`, `terminal_value_that_pays_for_growth`, `return_on_new_capital_used`, and
   `INDUSTRY_RETURN_ON_CAPITAL` in `assumptions.py`. Haavard built `checks` rows 30-41 and the tests match his cells; Adobe: $305.60 -> $272.22 (checks C39). The old terminal value stays
   the default, so valuation C26 and its tests are unchanged. Nothing on the page yet. Next: step 2, the page uses it.
+- Done (this pull request): growth for free fix, step 2 of 2, the page (8 Dec 2026). Every price on the page (headline,
+  heatmap, compare, scenarios, reverse DCF, home sample, Excel download) now uses the terminal value that pays for its
+  growth. `engine.add_return_on_capital` adds the industry's return on capital whichever beta is picked. The "Is growth
+  paid for?" check now says how much is put back after the forecast and at what return (green); the DCF tab's caption
+  says the same in one sentence; the Excel download gets two rows (return on new money, share put back). Adobe on the
+  snapshot: $316.66 -> $281.66 (industry beta), $305.60 -> $272.22 with Yahoo's beta (checks C39). Live 8 Dec 2026:
+  ADBE $282.54, MU $516.08 (was $544.97), NVDA $353.56 (was $373.47). Page tests that matched the scenarios sheet
+  (C19/E19) and WACC C37 now use valuation.run_full_dcf's numbers with the new terminal value; those sheet cells still
+  use the old one, and test_valuation.py still matches them.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
@@ -658,6 +667,9 @@
     read from his page. Multiples for cyclicals still apply peers' P/E to peak earnings (Micron's multiples value
     $2,503): use mid-cycle profit, or flag it? Ask Haavard.
   - Industry beta (step 2 of the credibility plan) comes after the checks tab is live.
+  - Companies outside the four mapped industries reinvest at the WACC after the forecast (the strictest version). For a
+    high-return business that is harsh: McDonald's (Restaurants) fell from $249 to $163 on 8 Dec 2026. Adding more
+    industries' return on capital from Damodaran's EVA page would fix this.
   - Only four Yahoo industries have a Damodaran cost of capital so far (two software, semiconductors, computer
     hardware). Others show a grey row until more are added from his table.
   - Damodaran's software margins (Software (System & Application), Software (Internet), Software (Entertainment)) could

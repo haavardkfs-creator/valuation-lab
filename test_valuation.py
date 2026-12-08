@@ -3048,3 +3048,15 @@ def test_terminal_growth_barely_matters_when_new_money_earns_the_wacc():
     at_25 = run_base_case_paying_for_growth(None)["implied_share_price"]
     at_35 = run_base_case_paying_for_growth(None, terminal_growth=0.035)["implied_share_price"]
     assert abs(at_35 - at_25) < 2
+
+
+def test_the_growth_check_is_green_when_the_terminal_value_pays_for_its_growth():
+    result = run_base_case_paying_for_growth()
+    checks = v.sanity_checks(result, OPERATING_MARGINS, TAX_RATE, DA_PCTS, TERMINAL_GROWTH_RATE, 18.2, 0.0934, 0.0404,
+                             0.75, 0.02)
+    reinvest = checks["reinvestment"]
+    assert reinvest["status"] == "green"
+    assert reinvest["reinvestment_rate"] < 0                                   # year 5 itself still puts nothing back
+    assert reinvest["terminal_reinvestment_rate"] == close(0.08526603001364257)   # checks C33
+    assert reinvest["terminal_return_on_new_capital"] == close(0.2932)            # checks C32
+    assert checks["exit_multiple"]["implied_multiple"] == close(8.492373527377366)  # checks C41

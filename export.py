@@ -134,10 +134,20 @@ def valuation_workbook(company, dcf_inputs, dcf, terminal_growth_rate, year_labe
 
     sheet.cell(RESULTS_START - 1, 1, "Value").font = BOLD
     r = RESULTS_START
+    growth, wacc_ref = ref("terminal_growth_rate"), ref("wacc")
+    terminal_formula = f"={last}{FCF}*(1+{growth})/({wacc_ref}-{growth})"
+    if dcf.get("return_on_new_capital") is not None:
+        # The terminal value pays for its growth: it reinvests growth / return on new money of next year's NOPAT.
+        sheet.cell(r, 1, "Return on new money after the forecast (industry's, never below WACC)")
+        cell = sheet.cell(r, 2, dcf["return_on_new_capital"])
+        cell.font, cell.number_format = INPUT_FONT, PERCENT
+        sheet.cell(r + 1, 1, "Share of profit put back to grow, after the forecast")
+        sheet.cell(r + 1, 2, f"={growth}/B{r}").number_format = PERCENT
+        terminal_formula = f"={last}{NOPAT}*(1+{growth})*(1-B{r + 1})/({wacc_ref}-{growth})"
+        r += 2
     results = [
         ("Present value of the forecast years ($m)", f"=SUM(B{PV}:{last}{PV})", MONEY),
-        ("Terminal value, at the end of the last year ($m)",
-         f"={last}{FCF}*(1+{ref('terminal_growth_rate')})/({ref('wacc')}-{ref('terminal_growth_rate')})", MONEY),
+        ("Terminal value, at the end of the last year ($m)", terminal_formula, MONEY),
         ("Present value of the terminal value ($m)", f"=B{r + 1}*{last}{FACTOR_ROW}", MONEY),
         ("Enterprise value ($m)", f"=B{r}+B{r + 2}", MONEY),
         ("Net debt ($m; negative is net cash)", f"={ref('debt')}-{ref('cash_and_investments')}", MONEY),
@@ -162,9 +172,10 @@ def valuation_workbook(company, dcf_inputs, dcf, terminal_growth_rate, year_labe
     return output.getvalue()
 
 
-def price_row():
-    """The row of the workbook's implied price per share, for the tests and for anyone checking the file."""
-    return RESULTS_START + 6
+def price_row(pays_for_growth=True):
+    """The row of the workbook's implied price per share, for the tests and for anyone checking the file. A terminal
+    value that pays for its growth (the page's way) adds two rows above the results."""
+    return RESULTS_START + 6 + (2 if pays_for_growth else 0)
 
 
 # ---------------------------------------------------------------------------
