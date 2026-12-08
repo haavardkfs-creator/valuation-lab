@@ -5579,3 +5579,16 @@ def test_screener_says_so_when_github_cannot_be_reached(monkeypatch):
     assert not page.exception
     assert any("could not be read from GitHub" in warning for warning in texts(page.warning))
     assert page.tabs[0].label == app.PAGE_TABS[0]                                # the rest of the page is drawn
+
+
+def test_value_it_opens_the_picked_stock_on_the_dcf_tab(monkeypatch):
+    page = run_page(monkeypatch)
+    page.toggle(key=app.SCREEN_HEALTHY_KEY).set_value(False).run()
+    assert page.selectbox(key=app.SCREEN_PICK_KEY).options == [
+        "Adobe Inc. (ADBE)", "Equinor ASA (EQNR.OL)", "JPMorgan Chase & Co. (JPM)",
+    ]
+    page.selectbox(key=app.SCREEN_PICK_KEY).set_value("EQNR.OL").run()
+    page.button[[button.label for button in page.button].index("Value it")].click().run()
+    assert not page.exception
+    assert page.text_input(key=app.TICKER_BOX_KEY).value == "EQNR.OL"
+    assert page.session_state[app.TAB_KEY] == app.TAB_LABELS["DCF"]
