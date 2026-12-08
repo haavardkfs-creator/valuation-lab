@@ -2890,3 +2890,13 @@ def test_closes_by_ticker_skips_days_a_market_was_shut():
     table = pd.DataFrame({"XLK": [160.1, 160.81, 157.23], "OBX.OL": [2030.0, 2039.98, float("nan")]}, index=days)
     closes = data.closes_by_ticker(["XLK", "OBX.OL", "GONE"], fetch_closes=lambda tickers: table)
     assert closes == {"XLK": [160.1, 160.81, 157.23], "OBX.OL": [2030.0, 2039.98], "GONE": []}
+
+
+def test_screen_results_are_read_with_numbers_answers_and_blanks():
+    header = ",".join(["ticker", "price", "gap_3m", "quality", "f_score", "debt_manageable", "margin_holding_up"])
+    results = header + "\nADBE,214.91,,passed,7,True,False\n"
+    summary = '{"screened": 2009, "nok_per_usd": 9.8886, "rate_date": "2026-12-07"}'
+    read = data.get_screen_results(fetch=lambda: (results, summary))
+    assert read["summary"]["screened"] == 2009
+    assert read["rows"] == [{"ticker": "ADBE", "price": 214.91, "gap_3m": None, "quality": "passed", "f_score": 7.0,
+                             "debt_manageable": True, "margin_holding_up": False}]

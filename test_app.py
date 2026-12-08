@@ -52,6 +52,29 @@ def fresh_provider_state(monkeypatch):
     monkeypatch.setenv("FRED_API_KEY", "")          # the same for FRED: no key, so no real request
 
 
+SCREEN_RESULTS_CSV = (
+    "ticker,name,market,exchange,sector,currency,price,price_usd,high_52_weeks,market_cap_usd_millions,below_high,"
+    "benchmark,return_3m,benchmark_return_3m,gap_3m,return_1m,benchmark_return_1m,gap_1m,quality,f_score,"
+    "free_cash_flow_positive,operating_profit_positive,debt_manageable,revenue_holding_up,margin_holding_up,year_end\n"
+    "ADBE,Adobe Inc.,US,NMS,Technology,USD,214.91,214.91,362.71,83643,-0.4075,XLK,-0.1646,-0.1621,-0.0025,"
+    "-0.05,-0.01,-0.04,passed,7,True,True,True,True,True,2025-11-30\n"
+    "JPM,JPMorgan Chase & Co.,US,NYQ,Financial Services,USD,250.0,250.0,366.5,700000,-0.3179,XLF,,,,,,,"
+    "not tested,,,,,,,\n"
+    "EQNR.OL,Equinor ASA,Oslo,OSL,Energy,NOK,300.0,30.34,454.6,70000,-0.34,OBX.OL,-0.1,0.01,-0.11,,,,"
+    "failed,5,True,True,True,True,False,2025-12-31\n"
+)   # made up for the tests, in the weekday job's format; Adobe's price and high are Yahoo's of 7 Dec 2026
+SCREEN_SUMMARY_JSON = (
+    '{"run_at_utc": "2026-12-08T11:15:30+00:00", "screened": 2009, "price_passed": 3, "quality_passed": 1, '
+    '"nok_per_usd": 9.8886, "rate_date": "2026-12-07", "rate_source": "Norges Bank", "limit": null}'
+)
+
+
+@pytest.fixture(autouse=True)
+def fake_screen_files(monkeypatch):
+    """Every test reads made-up screen results instead of asking GitHub, because every tab is drawn in the tests."""
+    monkeypatch.setattr("data.fetch_screen_files", lambda: (SCREEN_RESULTS_CSV, SCREEN_SUMMARY_JSON))
+
+
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
     """Never really wait in a test: the code pauses before asking Yahoo a second time (see YAHOO_RETRY_PAUSE_SECONDS)."""
@@ -3456,15 +3479,17 @@ def tab_named(page, label):
     return tab
 
 
-def test_the_page_has_seven_tabs_in_this_order(monkeypatch):
+def test_the_page_has_eight_tabs_in_this_order(monkeypatch):
     page = run_page(monkeypatch)
     assert_footer_and_no_crash(page)
     assert [tab.label for tab in page.tabs] == [
         "Where does the price sit?", "What is it worth?", "What do peers say?", "How sure are we?",
-        "Does it hold up?", "How does it compare?", "What do the terms mean?",
+        "Does it hold up?", "How does it compare?", "What looks oversold?", "What do the terms mean?",
     ]
     assert app.PAGE_TABS == [tab.label for tab in page.tabs]
-    assert list(app.TAB_LABELS) == ["Overview", "DCF", "Multiples", "Sensitivity", "Checks", "Compare", "Explanations"]
+    assert list(app.TAB_LABELS) == [
+        "Overview", "DCF", "Multiples", "Sensitivity", "Checks", "Compare", "Screener", "Explanations",
+    ]
 
 
 def test_each_section_is_in_its_own_tab(monkeypatch):
@@ -5464,7 +5489,7 @@ def test_chicago_now_text_says_the_time_in_chicago():
 def test_a_reader_gets_only_the_open_tab_drawn(monkeypatch):
     page = run_page(monkeypatch, lazy=True)
     assert_footer_and_no_crash(page)
-    assert [tab.label for tab in page.tabs] == app.PAGE_TABS                    # all seven tabs are still there
+    assert [tab.label for tab in page.tabs] == app.PAGE_TABS                    # all eight tabs are still there
     headings = texts(page.subheader)
     assert "Where the price sits" in headings                                   # the Overview, open to start
     assert "Discounted cash flow (DCF)" not in headings                         # the DCF tab waits for a click
@@ -5504,3 +5529,53 @@ def test_the_peers_and_the_compare_box_are_kept_while_another_tab_is_open(monkey
     page.session_state[app.TAB_KEY] = app.TAB_LABELS["Multiples"]
     page.run()
     assert page.multiselect(key=app.PEERS_KEY_START + "EXMP").value == ["AAA", "BBB"]
+
+
+# ---------------------------------------------------------------------------
+# The Screener tab (screener step 5)
+# ---------------------------------------------------------------------------
+
+def screener_table(page):
+    """The Screener tab's table, as a pandas table."""
+    return [table.value for table in page.table if "Checks" in table.value.columns][0]
+
+
+def test_screener_tab_shows_the_run_in_chicago_time_and_healthy_stocks(monkeypatch):
+    page = run_page(monkeypatch)
+    assert not page.exception
+    assert "What looks oversold?" in [tab.label for tab in page.tabs]
+    captions = texts(page.caption)
+    assert any("Screened 2,009 stocks on 8 Dec 2026, 5:15 AM Chicago time. 3 passed the price test and 1 of those"
+               in caption for caption in captions)
+    table = screener_table(page)
+    assert list(table["Company"]) == ["Adobe Inc. (ADBE)"]                      # healthy only, by default
+    assert table["Checks"].iloc[0] == "✓✓✓✓✓"
+    assert table["Below high"].iloc[0] == "−40.8%"
+    assert table["3m vs fund"].iloc[0] == "−0.2 pts"
+    assert table["F-score"].iloc[0] == "7"
+    assert any("9.8886 kroner per dollar (Norges Bank, 2026-12-07)" in caption for caption in captions)
+    assert any("not investment advice" in caption for caption in captions)       # the footer is still there
+
+
+def test_screener_filters_show_oslo_and_the_banks(monkeypatch):
+    page = run_page(monkeypatch)
+    page.toggle(key=app.SCREEN_HEALTHY_KEY).set_value(False).run()
+    table = screener_table(page)
+    assert list(table["Company"]) == ["Adobe Inc. (ADBE)", "Equinor ASA (EQNR.OL)", "JPMorgan Chase & Co. (JPM)"]
+    assert table.loc[table["Company"] == "JPMorgan Chase & Co. (JPM)", "Health"].iloc[0] == "Not tested (finance or property)"
+    page.radio(key=app.SCREEN_MARKET_KEY).set_value("Oslo").run()
+    table = screener_table(page)
+    assert list(table["Company"]) == ["Equinor ASA (EQNR.OL)"]
+    assert table["Price"].iloc[0] == "$30.34"
+    assert table["Checks"].iloc[0] == "✓✓✓✓✗"
+
+
+def test_screener_says_so_when_github_cannot_be_reached(monkeypatch):
+    def unreachable():
+        raise data.SourceUnavailable("no connection")
+
+    monkeypatch.setattr("data.fetch_screen_files", unreachable)
+    page = run_page(monkeypatch)
+    assert not page.exception
+    assert any("could not be read from GitHub" in warning for warning in texts(page.warning))
+    assert page.tabs[0].label == app.PAGE_TABS[0]                                # the rest of the page is drawn
