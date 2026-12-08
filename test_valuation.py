@@ -2933,3 +2933,72 @@ def test_in_usd_turns_kroner_into_dollars():
     assert v.in_usd(394.7, 9.8886) == pytest.approx(39.915, abs=1e-3)      # Equinor, Norges Bank rate 7 Dec 2026
     assert v.in_usd(None, 9.8886) is None
     assert v.in_usd(100.0, None) is None
+
+
+# ---------------------------------------------------------------------------
+# A terminal value that pays for its growth (option C): checks sheet, rows 30-41
+# ---------------------------------------------------------------------------
+
+INDUSTRY_RETURN_ON_CAPITAL = 0.2932     # checks C31: Damodaran EVA.html, Software (System & Application), Jan 2026
+
+
+def run_base_case_paying_for_growth(industry_return_on_capital=INDUSTRY_RETURN_ON_CAPITAL, terminal_growth=None):
+    return v.run_full_dcf(
+        base_revenue=BASE_REVENUE, growth_rates=GROWTH_RATES, operating_margins=OPERATING_MARGINS, tax_rate=TAX_RATE,
+        da_pcts=DA_PCTS, capex_pcts=CAPEX_PCTS, wc_pcts=WC_PCTS, risk_free_rate=RISK_FREE_RATE, beta=BETA,
+        equity_risk_premium=EQUITY_RISK_PREMIUM, pre_tax_cost_of_debt=PRE_TAX_COST_OF_DEBT, share_price=SHARE_PRICE,
+        shares=SHARES, debt=DEBT, cash_and_investments=CASH_AND_INVESTMENTS,
+        terminal_growth_rate=TERMINAL_GROWTH_RATE if terminal_growth is None else terminal_growth,
+        pay_for_growth=True, industry_return_on_capital=industry_return_on_capital,
+    )
+
+
+def test_return_on_new_capital_is_the_industry_figure_floored_at_the_wacc():
+    assert v.return_on_new_capital_used(0.2932, 0.1093) == 0.2932      # checks C32
+    assert v.return_on_new_capital_used(0.0343, 0.1093) == 0.1093      # below the WACC: use the WACC
+    assert v.return_on_new_capital_used(None, 0.1093) == 0.1093        # no industry figure: use the WACC
+
+
+def test_terminal_value_that_pays_for_growth_refuses_growth_at_or_above_the_wacc():
+    with pytest.raises(ValueError):
+        v.terminal_value_that_pays_for_growth(1000, 0.08, 0.08, 0.2)
+
+
+def test_paying_for_growth_matches_checks_c32_to_c41():
+    result = run_base_case_paying_for_growth()
+    assert result["return_on_new_capital"] == close(0.2932)                     # C32
+    assert result["terminal_reinvestment_rate"] == close(0.08526603001364257)   # C33
+    assert result["final_year_nopat"] * (1 + TERMINAL_GROWTH_RATE) == close(11499.586616490389)   # C34
+    assert result["terminal_value"] == close(124831.1624559925)                 # C36
+    assert result["implied_share_price"] == close(272.21597040861394)           # C39
+    assert result["implied_share_price"] / 305.60201673218938 - 1 == close(-0.109246812833807)    # C40
+    next_year_fcf = result["final_year_nopat"] * (1 + TERMINAL_GROWTH_RATE) * (1 - result["terminal_reinvestment_rate"])
+    assert next_year_fcf == close(10519.062518904238)                            # C35
+    assert result["pv_of_terminal_value"] == close(74326.53422186912)           # C37
+    assert result["enterprise_value"] == close(112040.19577875755)              # C38
+    final_ebitda = result["revenues"][-1] * (OPERATING_MARGINS[-1] + DA_PCTS[-1])
+    assert v.implied_exit_multiple(result["terminal_value"], final_ebitda) == close(8.492373527377366)   # C41
+
+
+def test_paying_for_growth_leaves_the_forecast_years_alone():
+    old, new = run_base_case(), run_base_case_paying_for_growth()
+    assert new["pv_of_forecast"] == close(old["pv_of_forecast"])
+    assert new["wacc"] == close(old["wacc"])
+
+
+def test_the_old_terminal_value_is_still_the_default():
+    result = run_base_case()
+    assert result["return_on_new_capital"] is None
+    assert result["implied_share_price"] == close(305.60201673218938)           # valuation C26 is unchanged
+
+
+def test_unknown_industry_earns_the_wacc_like_check_one():
+    # Excel check 1: type the WACC into C31 and C39 falls to about $243.98 (option A).
+    assert run_base_case_paying_for_growth(None)["implied_share_price"] == close(243.9769246208877)
+
+
+def test_terminal_growth_barely_matters_when_new_money_earns_the_wacc():
+    # Excel check 2: at RONIC = WACC, terminal growth 2.5% -> 3.5% moves the price by only ~$1.48.
+    at_25 = run_base_case_paying_for_growth(None)["implied_share_price"]
+    at_35 = run_base_case_paying_for_growth(None, terminal_growth=0.035)["implied_share_price"]
+    assert abs(at_35 - at_25) < 2
