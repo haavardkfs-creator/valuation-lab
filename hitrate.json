@@ -1,0 +1,97 @@
+{
+  "picks": [
+    {
+      "pick_date": "2026-12-07",
+      "ticker": "ADBE",
+      "news_class": "MIXED",
+      "benchmark": "XLK",
+      "price_date": "2026-12-04",
+      "price_then": 218.6,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
+      "stopped_trading": false,
+      "trading_days_so_far": 1,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.005382151762102438
+    },
+    {
+      "pick_date": "2026-12-07",
+      "ticker": "AKRBP.OL",
+      "news_class": "MIXED",
+      "benchmark": "OBX.OL",
+      "price_date": "2026-11-27",
+      "price_then": 310.5,
+      "currency": "NOK",
+      "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
+      "stopped_trading": false,
+      "trading_days_so_far": 6,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": null
+    },
+    {
+      "pick_date": "2026-12-07",
+      "ticker": "BKNG",
+      "news_class": "MIXED",
+      "benchmark": "XLY",
+      "price_date": "2026-12-04",
+      "price_then": 150.5,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
+      "stopped_trading": false,
+      "trading_days_so_far": 1,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.009815832345170472
+    },
+    {
+      "pick_date": "2026-12-07",
+      "ticker": "CPRT",
+      "news_class": "MIXED",
+      "benchmark": "XLI",
+      "price_date": "2026-12-04",
+      "price_then": 28.38,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
+      "stopped_trading": false,
+      "trading_days_so_far": 1,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.03002049643131044
+    }
+  ],
+  "hit_rate": {
+    "1 month": {
+      "hits": 0,
+      "count": 0,
+      "rate": null,
+      "average_excess": null
+    },
+    "3 months": {
+      "hits": 0,
+      "count": 0,
+      "rate": null,
+      "average_excess": null
+    },
+    "6 months": {
+      "hits": 0,
+      "count": 0,
+      "rate": null,
+      "average_excess": null
+    }
+  },
+  "scored_at_chicago": "2026-12-07 20:28 CST"
+}
