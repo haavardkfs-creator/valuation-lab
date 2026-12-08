@@ -206,6 +206,31 @@ def terminal_value(final_year_cash_flow, discount_rate, terminal_growth_rate):
     return next_year_cash_flow / (discount_rate - terminal_growth_rate)
 
 
+def return_on_new_capital_used(industry_return_on_capital, discount_rate):
+    """Pick the return that money reinvested after the forecast is assumed to earn: the industry's return on capital,
+    but never below the WACC, because new money can't be assumed to lose value. No industry figure means the WACC.
+    """
+    if industry_return_on_capital is None:
+        return discount_rate
+    return max(industry_return_on_capital, discount_rate)
+
+
+def terminal_value_that_pays_for_growth(final_year_nopat, discount_rate, terminal_growth_rate, return_on_new_capital_rate):
+    """Estimate the terminal value when growth has to be paid for: next year's after-tax operating profit (NOPAT),
+    minus the share that must be reinvested to grow (growth divided by the return on new money), grown forever.
+
+    This is the "value driver" formula (Koller, Goedhart and Wessels, Valuation, 7th ed., continuing value chapter).
+    """
+    if terminal_growth_rate >= discount_rate:
+        raise ValueError(
+            "The terminal growth rate must be lower than the discount rate (WACC); "
+            "otherwise the terminal value is meaningless."
+        )
+    next_year_nopat = final_year_nopat * (1 + terminal_growth_rate)
+    reinvestment_needed = terminal_growth_rate / return_on_new_capital_rate
+    return next_year_nopat * (1 - reinvestment_needed) / (discount_rate - terminal_growth_rate)
+
+
 def present_value_of_terminal_value(terminal_value_amount, discount_rate, forecast_years):
     """Convert the terminal value into today's money, using the discount factor of the
     last forecast year.
@@ -1045,6 +1070,8 @@ def run_full_dcf(
     cash_and_investments,
     terminal_growth_rate,
     wacc_override=None,
+    pay_for_growth=False,
+    industry_return_on_capital=None,
 ):
     """Run every step of the DCF in order, from revenue forecast to implied share price.
 
@@ -1053,6 +1080,10 @@ def run_full_dcf(
     how the price changes at a different WACC. Returns a dictionary holding every
     intermediate number as well as the final answer, so a page can show any of them; its
     "wacc" entry is the rate that was actually used.
+
+    With pay_for_growth, the terminal value reinvests enough of the last year's profit to pay for its growth, at the
+    industry's return on capital (never below the WACC; no figure means the WACC). Without it, the terminal value
+    grows the last free cash flow, as the Excel valuation sheet does.
     """
     revenues = project_revenue(base_revenue, growth_rates)
     cash_flows = free_cash_flows(revenues, operating_margins, tax_rate, da_pcts, capex_pcts, wc_pcts)
@@ -1065,7 +1096,17 @@ def run_full_dcf(
         discount_rate = wacc_override
 
     pv_of_forecast = present_value_of_forecast(cash_flows, discount_rate)
-    terminal = terminal_value(cash_flows[-1], discount_rate, terminal_growth_rate)
+    final_year_nopat = revenues[-1] * operating_margins[-1] * (1 - tax_rate)
+    if pay_for_growth:
+        new_capital_return = return_on_new_capital_used(industry_return_on_capital, discount_rate)
+        terminal = terminal_value_that_pays_for_growth(
+            final_year_nopat, discount_rate, terminal_growth_rate, new_capital_return
+        )
+        terminal_reinvestment = terminal_growth_rate / new_capital_return
+    else:
+        terminal = terminal_value(cash_flows[-1], discount_rate, terminal_growth_rate)
+        new_capital_return = None
+        terminal_reinvestment = None
     pv_of_terminal = present_value_of_terminal_value(terminal, discount_rate, len(cash_flows))
     enterprise = enterprise_value(pv_of_forecast, pv_of_terminal)
 
@@ -1079,6 +1120,9 @@ def run_full_dcf(
         "after_tax_cost_of_debt": debt_cost,
         "wacc": discount_rate,
         "pv_of_forecast": pv_of_forecast,
+        "final_year_nopat": final_year_nopat,
+        "return_on_new_capital": new_capital_return,
+        "terminal_reinvestment_rate": terminal_reinvestment,
         "terminal_value": terminal,
         "pv_of_terminal_value": pv_of_terminal,
         "enterprise_value": enterprise,

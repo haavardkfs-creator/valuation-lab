@@ -613,6 +613,12 @@
   `screen_market` connect the tests; `valuation.in_usd` gives Oslo prices in dollars; `export.screen_results_csv` writes
   the file; the 1-month timing column uses 21 trading days. Cloud test on 40 stocks, 7 Dec 2026: 17 passed the price
   test; of those, 4 passed the health checks, 7 failed, 3 were "not tested" (finance and property), 3 "data missing". 7 new tests. Next: step 5, the Screener tab.
+- Done (this pull request): growth for free fix, step 1 of 2, the maths (8 Dec 2026). Haavard picked option C: in the
+  terminal value, money reinvested to grow earns the industry's return on capital (Damodaran EVA.html, Jan 2026), never
+  below the WACC; an industry without a figure uses the WACC. `run_full_dcf(pay_for_growth=True,
+  industry_return_on_capital=...)`, `terminal_value_that_pays_for_growth`, `return_on_new_capital_used`, and
+  `INDUSTRY_RETURN_ON_CAPITAL` in `assumptions.py`. Adobe: $305.60 -> $272.22 (checks C39). The old terminal value stays
+  the default, so valuation C26 and its tests are unchanged. Nothing on the page yet. Next: step 2, the page uses it.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
@@ -625,9 +631,6 @@
   - More cyclical industries (steel, mining, paper, chemicals: McKinsey, Oct 2025) once each has a Damodaran margin
     read from his page. Multiples for cyclicals still apply peers' P/E to peak earnings (Micron's multiples value
     $2,503): use mid-cycle profit, or flag it? Ask Haavard.
-  - Adobe's base case grows 2.5% a year forever with no net reinvestment (year 5 free cash flow 12,166 is above NOPAT
-    11,219). Reinvesting enough for new money to earn the WACC (22.9% of NOPAT) would take the price to roughly $244
-    (a hand estimate, not built). Whether to change the terminal year is a separate decision for Haavard.
   - Industry beta (step 2 of the credibility plan) comes after the checks tab is live.
   - Only four Yahoo industries have a Damodaran cost of capital so far (two software, semiconductors, computer
     hardware). Others show a grey row until more are added from his table.
