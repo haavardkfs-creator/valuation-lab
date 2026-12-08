@@ -2927,3 +2927,9 @@ def test_period_return_over_63_trading_days():
     assert v.period_return(closes, a.SCREEN_RETURN_TRADING_DAYS) == pytest.approx(-0.08)
     assert v.period_return(closes[1:], a.SCREEN_RETURN_TRADING_DAYS) is None        # one day too short
     assert v.period_return(None, a.SCREEN_RETURN_TRADING_DAYS) is None
+
+
+def test_in_usd_turns_kroner_into_dollars():
+    assert v.in_usd(394.7, 9.8886) == pytest.approx(39.915, abs=1e-3)      # Equinor, Norges Bank rate 7 Dec 2026
+    assert v.in_usd(None, 9.8886) is None
+    assert v.in_usd(100.0, None) is None

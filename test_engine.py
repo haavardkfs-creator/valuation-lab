@@ -137,3 +137,77 @@ def test_the_checks_carry_the_backstop_and_adobe_passes_it():
     assert backstop["reason"] is None                                  # $305.60 against $251.47
     assert backstop["times_market"] == close(305.60201673218938 / company["share_price"])
     assert backstop["limit"] == assumptions.CANNOT_VALUE_PRICE_MULTIPLE
+
+
+# ---------------------------------------------------------------------------
+# The nightly screen (screener step 4). Made-up prices; Adobe's statements are its 10-K figures (f-score sheet).
+# ---------------------------------------------------------------------------
+
+ADOBE_STOCK = {"ticker": "ADBE", "name": "Adobe Inc.", "market": "US", "exchange": "NMS", "sector": "Technology",
+               "currency": "USD", "price": 214.91, "high_52_weeks": 362.71, "market_cap_usd_millions": 83643}
+ADOBE_FIGURES = {
+    "year_end": "2025-11-30",
+    "year": {"net_income": 7130, "total_assets": 29496, "cash_from_operations": 10031, "long_term_debt": 6210,
+             "current_assets": 10163, "current_liabilities": 10200, "shares_outstanding": 413, "revenue": 23769,
+             "gross_profit": 21218, "operating_income": 8706, "capex": 179, "depreciation_and_amortisation": 818,
+             "debt": 6210, "cash": 6595},
+    "last_year": {"net_income": 5560, "total_assets": 30230, "cash_from_operations": 8056, "long_term_debt": 4129,
+                  "current_assets": 11232, "current_liabilities": 10521, "shares_outstanding": 441, "revenue": 21505,
+                  "gross_profit": 19147, "operating_income": 7741},
+    "assets_two_years_ago": 29779,
+}
+
+
+def flat_then(last, days=64, start=100.0):
+    """Made-up closes: flat at start, then one last close, so the 3-month and 1-month returns are both last/start - 1."""
+    return [start] * (days - 1) + [last]
+
+
+def test_adobe_passes_the_screen_with_its_f_score():
+    closes = {"ADBE": flat_then(92.0), "XLK": flat_then(106.0)}      # down 8% while its fund rose 6%
+    row = engine.screen_stock(ADOBE_STOCK, closes, lambda ticker: ADOBE_FIGURES, nok_per_usd=9.8886)
+    assert row["benchmark"] == "XLK"
+    assert row["below_high"] == pytest.approx(214.91 / 362.71 - 1)
+    assert row["gap_3m"] == pytest.approx(-0.14)
+    assert row["gap_1m"] == pytest.approx(-0.14)
+    assert row["price_usd"] == 214.91
+    assert row["quality"] == "passed"
+    assert row["f_score"] == 7                                        # f-score F25
+    assert row["year_end"] == "2025-11-30"
+
+
+def test_a_stock_near_its_high_and_level_with_its_sector_is_left_out():
+    stock = dict(ADOBE_STOCK, price=350.0)                           # 3.5% below the high
+    closes = {"ADBE": flat_then(100.0), "XLK": flat_then(100.0)}
+    assert engine.screen_stock(stock, closes, lambda ticker: ADOBE_FIGURES, 9.8886) is None
+
+
+def test_oslo_stock_is_compared_with_obx_and_shown_in_dollars():
+    equinor = {"ticker": "EQNR.OL", "name": "Equinor ASA", "market": "Oslo", "exchange": "OSL", "sector": "Energy",
+               "currency": "NOK", "price": 300.0, "high_52_weeks": 454.6, "market_cap_usd_millions": 70000}
+    row = engine.screen_stock(equinor, {}, lambda ticker: ADOBE_FIGURES, nok_per_usd=9.8886)
+    assert row["benchmark"] == "OBX.OL"
+    assert row["price_usd"] == pytest.approx(300.0 / 9.8886)
+    assert row["return_3m"] is None and row["gap_3m"] is None        # no prices: passes on the fall from its high alone
+
+
+def test_banks_skip_the_statements_and_broken_statements_are_data_missing():
+    bank = dict(ADOBE_STOCK, ticker="JPM", sector="Financial Services")
+
+    def must_not_be_called(ticker):
+        raise AssertionError("a bank's statements should not be fetched")
+
+    assert engine.screen_stock(bank, {}, must_not_be_called, 9.8886)["quality"] == "not tested"
+
+    def broken(ticker):
+        raise KeyError("Yahoo sent nothing")
+
+    row = engine.screen_stock(ADOBE_STOCK, {}, broken, 9.8886)
+    assert row["quality"] == "data missing"
+    assert row["f_score"] is None
+
+
+def test_screen_market_keeps_only_the_stocks_that_pass_the_price_test():
+    near_high = dict(ADOBE_STOCK, ticker="NEAR", price=350.0)
+    rows = engine.screen_market([ADOBE_STOCK, near_high], {}, lambda ticker: ADOBE_FIGURES, 9.8886)
+    assert [row["ticker"] for row in rows] == ["ADBE"]

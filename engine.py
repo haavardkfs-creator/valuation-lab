@@ -484,3 +484,65 @@ def value_company(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_r
         value_dcf(company, growth_shift, margin_shift, terminal_growth_rate, wacc_override),
         overview=overview_numbers(company, ttm, history, ttm_error, adjustment),
     )
+
+
+# ---------------------------------------------------------------------------
+# The nightly stock screen (screener step 4): connects data.py's lists and statements to valuation.py's tests
+# ---------------------------------------------------------------------------
+
+def benchmark_for(stock):
+    """Name the fund a stock is compared with: OBX for Oslo, its sector's SPDR fund for the US, None if unknown."""
+    if stock["market"] == "Oslo":
+        return assumptions.SCREEN_OSLO_BENCHMARK
+    return assumptions.SCREEN_SECTOR_FUNDS.get(stock["sector"])
+
+
+def gap_or_none(stock_return, fund_return):
+    """The stock's return minus its fund's (both fractions), or None when either is missing."""
+    return None if stock_return is None or fund_return is None else stock_return - fund_return
+
+
+def screen_stock(stock, closes, fetch_statements, nok_per_usd):
+    """Run one stock through the screen: the price test against its fund, and, if it passes, the five health checks,
+    the verdict and the F-score from its statements. Returns one row of results, or None when the price test fails.
+    A stock whose statements cannot be read gets "data missing", never a guess.
+    """
+    fund = benchmark_for(stock)
+    stock_closes, fund_closes = closes.get(stock["ticker"], []), closes.get(fund, [])
+    months_3 = assumptions.SCREEN_RETURN_TRADING_DAYS
+    stock_3m, fund_3m = valuation.period_return(stock_closes, months_3), valuation.period_return(fund_closes, months_3)
+    price = valuation.price_test(stock["price"], stock["high_52_weeks"], stock_3m, fund_3m,
+                                 assumptions.SCREEN_MIN_BELOW_HIGH, assumptions.SCREEN_MIN_SECTOR_GAP)
+    if not price["passed"]:
+        return None
+    month = assumptions.SCREEN_TIMING_TRADING_DAYS
+    stock_1m, fund_1m = valuation.period_return(stock_closes, month), valuation.period_return(fund_closes, month)
+    local_per_usd = nok_per_usd if stock["currency"] == "NOK" else 1.0
+    row = dict(stock, price_usd=valuation.in_usd(stock["price"], local_per_usd), benchmark=fund,
+               below_high=price["below_high"], return_3m=stock_3m, benchmark_return_3m=fund_3m,
+               gap_3m=price["sector_gap"], return_1m=stock_1m, benchmark_return_1m=fund_1m,
+               gap_1m=gap_or_none(stock_1m, fund_1m), year_end=None, f_score=None)
+    checks = dict.fromkeys(["free_cash_flow_positive", "operating_profit_positive", "debt_manageable",
+                            "revenue_holding_up", "margin_holding_up"])
+    if stock["sector"] in assumptions.QUALITY_NOT_TESTED_SECTORS:
+        row.update(checks, quality="not tested")
+        return row
+    try:
+        figures = fetch_statements(stock["ticker"])
+    except Exception:                       # one company's broken statements must not stop the other 2,000
+        row.update(checks, quality="data missing")
+        return row
+    checks = valuation.quality_checks(figures["year"], figures["last_year"], assumptions.QUALITY_MAX_NET_DEBT_TO_EBITDA,
+                                      assumptions.QUALITY_MAX_REVENUE_FALL, assumptions.QUALITY_MAX_MARGIN_FALL)
+    score = valuation.f_score(figures["year"], figures["last_year"], figures["assets_two_years_ago"])
+    row.update(checks, year_end=figures["year_end"], f_score=score["total"],
+               quality=valuation.quality_verdict(stock["sector"], checks, assumptions.QUALITY_NOT_TESTED_SECTORS))
+    return row
+
+
+def screen_market(universe, closes, fetch_statements, nok_per_usd):
+    """Run every stock in the list through the screen and keep the ones that pass the price test, each with all its
+    numbers, so the hit rate can later judge the whole method and not only the picks.
+    """
+    rows = [screen_stock(stock, closes, fetch_statements, nok_per_usd) for stock in universe]
+    return [row for row in rows if row is not None]

@@ -1789,3 +1789,12 @@ def period_return(closes, trading_days):
     if closes is None or len(closes) <= trading_days or not closes[-1 - trading_days]:
         return None
     return closes[-1] / closes[-1 - trading_days] - 1
+
+
+def in_usd(amount, local_per_usd):
+    """Turn an amount in another currency into US dollars, given how many units of that currency one dollar buys
+    (9.8886 kroner per dollar on 7 Dec 2026). None if either is missing.
+    """
+    if amount is None or not local_per_usd:
+        return None
+    return amount / local_per_usd

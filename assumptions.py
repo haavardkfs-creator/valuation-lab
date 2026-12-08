@@ -446,3 +446,6 @@ SCREEN_OSLO_BENCHMARK = "OBX.OL"
 
 # Three months in trading days: about 252 trading days a year, so 63 a quarter.
 SCREEN_RETURN_TRADING_DAYS = 63
+
+# One month in trading days (252 a year / 12), for the timing column: has the fall stopped against the sector?
+SCREEN_TIMING_TRADING_DAYS = 21

@@ -1332,3 +1332,13 @@ the price test, the five health checks and the F-score. Guard rail 5 says all ma
 win over the plan, so the four functions sit at the end of `valuation.py` and their tests at the end of
 `test_valuation.py`. No new file. The F-score is shown beside the five checks but does not decide the pass (Claude's pick:
 Haavard's brief lists it without a cut-off; Piotroski's own high group is 8-9 and low group 0-1).
+
+**7 Dec 2026 — The nightly screen: run_screen.py, a weekday job, and a screener-data branch.** Screener step 4. Two new
+files outside the folder table (guard rail 8). `run_screen.py` only connects the others: `data.py` fetches the list,
+the dollar rate, prices and statements; `engine.screen_market` runs each stock through `valuation.py`'s tests; and
+`export.screen_results_csv` writes the file. It is a separate file because the job has no page, and app.py must not
+fetch the whole market. `.github/workflows/screener-nightly.yml` runs it at 11:15 UTC on weekdays (5:15 AM Chicago in
+winter, 6:15 AM in summer, both before the 6:43 AM morning report) and saves `results.csv`, `summary.json` and
+`history/results-<date>.csv` to a `screener-data` branch. Not `main`: a daily commit there would redeploy the app every
+morning and bury Haavard's pull requests. Only stocks that pass the price test are saved, with every number, so the hit
+rate can later judge the whole method. A pull request that changes the job runs it on 40 stocks and saves nothing.
