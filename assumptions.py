@@ -246,6 +246,18 @@ INDUSTRY_UNLEVERED_BETA = {
     "Computer Hardware": 1.32,
 }
 
+# The industry's return on capital: Damodaran, "Economic Value Added (EVA) by Sector (US)", return on capital (ROC),
+# data as of January 2026 (pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/EVA.html). Keyed by Yahoo Finance's
+# industry name, like INDUSTRY_COST_OF_CAPITAL. Software (System & Application) 29.32% (Excel: checks C31),
+# Semiconductor 27.23%, Computers/Peripherals 44.76%. In the terminal value, money reinvested to grow earns this, but
+# never less than the WACC; an industry not listed here uses the WACC. haavard's pick (option C), 7 Dec 2026.
+INDUSTRY_RETURN_ON_CAPITAL = {
+    "Software - Infrastructure": 0.2932,
+    "Software - Application": 0.2932,
+    "Semiconductors": 0.2723,
+    "Computer Hardware": 0.4476,
+}
+
 # How far our WACC may sit from the industry's, either way, before the check turns yellow. Damodaran's figure is an
 # average of hundreds of firms, so a band of 2 percentage points flags real outliers rather than noise.
 WACC_INDUSTRY_GAP_WARNING = 0.02

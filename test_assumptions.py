@@ -297,3 +297,10 @@ def test_industry_unlevered_betas_match_the_wacc_sheet():
 def test_cannot_value_limit_is_haavards_ten_times():
     assert a.CANNOT_VALUE_PRICE_MULTIPLE == 10                      # decision card, 7 Dec 2026
 
+
+
+def test_industry_return_on_capital_matches_damodaran_and_the_checks_sheet():
+    assert a.INDUSTRY_RETURN_ON_CAPITAL[a.ADOBE_INDUSTRY] == 0.2932                # checks C31
+    assert a.INDUSTRY_RETURN_ON_CAPITAL["Semiconductors"] == 0.2723
+    assert a.INDUSTRY_RETURN_ON_CAPITAL["Computer Hardware"] == 0.4476
+    assert set(a.INDUSTRY_RETURN_ON_CAPITAL) == set(a.INDUSTRY_COST_OF_CAPITAL)    # the same industries as the checks

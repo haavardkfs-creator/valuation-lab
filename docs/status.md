@@ -613,7 +613,7 @@
   `screen_market` connect the tests; `valuation.in_usd` gives Oslo prices in dollars; `export.screen_results_csv` writes
   the file; the 1-month timing column uses 21 trading days. Cloud test on 40 stocks, 7 Dec 2026: 17 passed the price
   test; of those, 4 passed the health checks, 7 failed, 3 were "not tested" (finance and property), 3 "data missing". 7 new tests. Next: step 5, the Screener tab.
-- Done (this pull request): full-market screener, step 5 of 8 (7 Dec 2026). A new tab, "What looks oversold?", next
+- Done: full-market screener, step 5 of 8 (7 Dec 2026). A new tab, "What looks oversold?", next
   to Compare. It reads `results.csv` and `summary.json` from the `screener-data` branch on GitHub
   (`data.get_screen_results`, remembered 15 minutes) and never asks Yahoo. A line says when the screen ran, in Chicago
   time, and how many passed; filters for market, sector and "Healthy only" (on at first); the table shows price in
@@ -621,22 +621,28 @@
   50 rows (a plain table like the rest of the page), highest F-score first; a note
   gives the Oslo rate and date. If GitHub cannot be reached, a yellow note says so and the rest of the page works.
   4 new tests; the page's tests read made-up results, never GitHub. Next: step 6, a "Value it" button per row.
-- Done (this pull request): full-market screener, step 6 of 8 (8 Dec 2026). Under the Screener table, a "Value one of
+- Done: full-market screener, step 6 of 8 (8 Dec 2026). Under the Screener table, a "Value one of
   these" box and a "Value it" button open the picked stock's page on the DCF tab, the same as typing its ticker. The
   plan said a button on each row; the page's tables are plain tables that cannot hold buttons, so the pick sits under
   the table. First full run, 7 Dec 2026, 7:32 PM Chicago: 2,007 screened, 976 passed the price test, 410 healthy,
   161 not tested, 63 data missing; 32 tested stocks have no F-score (Booking among them). 1 new test. Next: step 7,
   hit-rate maths.
-- Done (this pull request): full-market screener, step 7 of 8 (8 Dec 2026). `return_after`, `excess_return` and
+- Done: full-market screener, step 7 of 8 (8 Dec 2026). `return_after`, `excess_return` and
   `hit_rate` in `valuation.py`, the 1, 3 and 6 month horizons (21, 63, 126 trading days) in `assumptions.py`. A pick
   hits when it beats its own fund; a delisted pick keeps its last price; the rate always comes with its count. 5 new
   tests on made-up prices, including the plan's example (+5% against +8% is a 3-point miss). Next: step 8, the picks
   log in the repo, the nightly job scoring it, and a hit-rate panel on the Screener tab.
-- Done (this pull request): full-market screener, step 8 of 8 (8 Dec 2026). `screener/picks.csv` holds the morning
+- Done: full-market screener, step 8 of 8 (8 Dec 2026). `screener/picks.csv` holds the morning
   report's picks (the four of 7 Dec 2026 carried over). The weekday job scores each against its own fund
   (`engine.score_picks`, `data.dated_closes_since`) and saves `hitrate.json`; a "Did the picks beat their sector?"
   panel under the Screener table shows hits out of picks judged at 1, 3 and 6 months, the average gap, and each pick so
   far. The first 1-month results land around 7 Jan 2027. 7 new tests. The eight screener steps are done.
+- Done (this pull request): growth for free fix, step 1 of 2, the maths (8 Dec 2026). Haavard picked option C: in the
+  terminal value, money reinvested to grow earns the industry's return on capital (Damodaran EVA.html, Jan 2026), never
+  below the WACC; an industry without a figure uses the WACC. `run_full_dcf(pay_for_growth=True,
+  industry_return_on_capital=...)`, `terminal_value_that_pays_for_growth`, `return_on_new_capital_used`, and
+  `INDUSTRY_RETURN_ON_CAPITAL` in `assumptions.py`. Haavard built `checks` rows 30-41 and the tests match his cells; Adobe: $305.60 -> $272.22 (checks C39). The old terminal value stays
+  the default, so valuation C26 and its tests are unchanged. Nothing on the page yet. Next: step 2, the page uses it.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
@@ -651,9 +657,6 @@
   - More cyclical industries (steel, mining, paper, chemicals: McKinsey, Oct 2025) once each has a Damodaran margin
     read from his page. Multiples for cyclicals still apply peers' P/E to peak earnings (Micron's multiples value
     $2,503): use mid-cycle profit, or flag it? Ask Haavard.
-  - Adobe's base case grows 2.5% a year forever with no net reinvestment (year 5 free cash flow 12,166 is above NOPAT
-    11,219). Reinvesting enough for new money to earn the WACC (22.9% of NOPAT) would take the price to roughly $244
-    (a hand estimate, not built). Whether to change the terminal year is a separate decision for Haavard.
   - Industry beta (step 2 of the credibility plan) comes after the checks tab is live.
   - Only four Yahoo industries have a Damodaran cost of capital so far (two software, semiconductors, computer
     hardware). Others show a grey row until more are added from his table.
