@@ -54,6 +54,28 @@ def industry_unlevered_beta(industry):
     return None
 
 
+def industry_return_on_capital(industry):
+    """Look up the industry's return on capital in INDUSTRY_RETURN_ON_CAPITAL, ignoring capitals and spaces at the ends,
+    the same way as the cost of capital. Returns None for an unknown or missing industry.
+    """
+    if not industry:
+        return None
+    wanted = industry.strip().casefold()
+    for name, rate in assumptions.INDUSTRY_RETURN_ON_CAPITAL.items():
+        if name.casefold() == wanted:
+            return rate
+    return None
+
+
+def add_return_on_capital(company, profile_lookup=None):
+    """Add the company's industry and the industry's return on capital to its figures, whichever beta the reader picked,
+    because the terminal value reinvests at that return (Haavard's option C, 7 Dec 2026). None means no industry
+    figure, and the terminal value then uses the WACC.
+    """
+    industry = company_industry(company, profile_lookup)
+    return dict(company, industry=industry, industry_return_on_capital=industry_return_on_capital(industry))
+
+
 def industry_cost_of_capital(industry):
     """Look up the industry's average cost of capital in INDUSTRY_COST_OF_CAPITAL, ignoring capitals and spaces at the
     ends, the same way as the margin caps. Returns None for an unknown or missing industry.
@@ -263,9 +285,14 @@ def build_dcf_inputs(company, growth_shift, margin_shift):
     """Gather every input the DCF needs except the terminal growth rate and the WACC.
 
     The growth and margin shifts move every forecast year by the same amount (0 means the
-    base case). The same inputs feed both the headline DCF and the heatmap.
+    base case). The same inputs feed both the headline DCF and the heatmap. The terminal value pays for its growth at
+    the industry's return on capital (see add_return_on_capital), never below the WACC.
     """
     base = forecast_assumptions(company)
+    if "industry_return_on_capital" in company:
+        return_on_capital = company["industry_return_on_capital"]
+    else:
+        return_on_capital = industry_return_on_capital(company_industry(company))
     return dict(
         base_revenue=company["revenue"],
         growth_rates=valuation.shift_rates(base["growth_rates"], growth_shift),
@@ -282,6 +309,8 @@ def build_dcf_inputs(company, growth_shift, margin_shift):
         shares=company["shares"],
         debt=company["debt"],
         cash_and_investments=company["cash_and_investments"],
+        pay_for_growth=True,
+        industry_return_on_capital=return_on_capital,
     )
 
 

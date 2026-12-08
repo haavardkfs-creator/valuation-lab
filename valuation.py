@@ -368,7 +368,11 @@ def sanity_checks(
             "share_of_peers": None if exit_status == "none" else exit_multiple / peer_ev_ebitda_median,
         },
         "reinvestment": {
-            "status": "yellow" if rate <= 0 else "green",
+            # When the terminal value pays for its growth (run_full_dcf with pay_for_growth), growth is never free
+            # after the forecast, so the check is green whatever the last forecast year puts back.
+            "status": "green" if dcf.get("terminal_reinvestment_rate") is not None or rate > 0 else "yellow",
+            "terminal_reinvestment_rate": dcf.get("terminal_reinvestment_rate"),
+            "terminal_return_on_new_capital": dcf.get("return_on_new_capital"),
             "nopat": final_nopat,
             "free_cash_flow": final_cash_flow,
             "net_reinvestment": final_nopat - final_cash_flow,

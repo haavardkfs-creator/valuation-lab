@@ -1,7 +1,7 @@
 """Tests for export.py: the "Download as Excel" workbook.
 
-They write Adobe's snapshot (the Excel model's figures) at the base case with the industry beta, whose price the WACC
-sheet gives as $316.66 (cell C37), and check that the workbook holds the inputs and formulas that lead there. When
+They write Adobe's snapshot (the Excel model's figures) at the base case with Yahoo's beta and a terminal value that
+pays for its growth, whose price the checks sheet gives as $272.22 (cell C39), and check that the workbook holds the inputs and formulas that lead there. When
 LibreOffice is installed, one test also lets it work the formulas out and checks the workbook's own price.
 """
 
@@ -21,8 +21,8 @@ AS_OF = "7 Dec 2026, 3:00 PM Chicago time"
 
 
 def adobe_workbook():
-    """Write Adobe's base case (industry beta, no slider moved) as a workbook and return the file and the page's numbers."""
-    company = engine.apply_beta_choice(data.snapshot_source("ADBE"), False)
+    """Write Adobe's base case (Yahoo's beta, no slider moved) as a workbook and return the file and the page's numbers."""
+    company = engine.add_return_on_capital(engine.apply_beta_choice(data.snapshot_source("ADBE"), True))
     dcf_inputs = engine.build_dcf_inputs(company, 0.0, 0.0)
     dcf, _ = engine.run_valuation(company, dcf_inputs, assumptions.TERMINAL_GROWTH_RATE)
     labels = [f"Year {n}" for n in range(1, len(dcf_inputs["growth_rates"]) + 1)]
@@ -60,7 +60,7 @@ def test_the_price_is_a_formula_that_divides_equity_value_by_shares():
 
 
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
-def test_libreoffice_works_the_formulas_out_to_the_pages_316_66(tmp_path):
+def test_libreoffice_works_the_formulas_out_to_the_pages_272_22(tmp_path):
     content, _, _, dcf = adobe_workbook()
     source = tmp_path / "in" / "adobe.xlsx"
     source.parent.mkdir()
@@ -73,7 +73,7 @@ def test_libreoffice_works_the_formulas_out_to_the_pages_316_66(tmp_path):
     sheet = load_workbook(out / "adobe.xlsx", data_only=True)["DCF"]
     price = sheet.cell(export.price_row(), 2).value
     assert price == pytest.approx(dcf["implied_share_price"], rel=1e-9)
-    assert round(price, 2) == 316.66
+    assert round(price, 2) == 272.22                                     # checks C39
 
 
 def test_screen_results_csv_has_the_columns_and_blank_gaps():
@@ -85,3 +85,13 @@ def test_screen_results_csv_has_the_columns_and_blank_gaps():
     assert values["ticker"] == "ADBE" and values["price"] == "214.91" and values["f_score"] == "7"
     assert values["gap_3m"] == "" and values["exchange"] == ""          # missing numbers are left blank
     assert values["debt_manageable"] == "True"
+
+
+def test_the_terminal_value_reinvests_at_the_return_on_new_money_in_blue():
+    content, _, _, dcf = adobe_workbook()
+    sheet = load_workbook(io.BytesIO(content))["DCF"]
+    start = export.RESULTS_START
+    assert sheet.cell(start, 2).value == pytest.approx(0.2932)                   # checks C32
+    assert sheet.cell(start, 2).font.color.rgb.endswith("0000FF")
+    assert sheet.cell(start + 1, 2).value == f"=$B${export.INPUT_ROWS['terminal_growth_rate']}/B{start}"   # checks C33
+    assert f"{export.NOPAT}*" in sheet.cell(start + 3, 2).value                  # the terminal value starts from NOPAT
