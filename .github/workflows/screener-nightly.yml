@@ -1,0 +1,69 @@
+name: Nightly stock screen
+
+# Screener step 4 (docs/decisions.md, 7 Dec 2026). Every weekday morning this runs run_screen.py over every US and Oslo
+# stock worth more than $2B and saves results.csv, a dated copy and summary.json to the `screener-data` branch, not to
+# main, so the live app does not redeploy every day. The 6:43 AM morning report and the Screener tab read the files there.
+
+on:
+  schedule:
+    # 11:15 UTC on Monday to Friday: 5:15 AM Chicago time in winter, 6:15 AM in summer, both before the 6:43 AM report.
+    # Minute 15, because GitHub is busiest on the hour and scheduled runs can start a few minutes late.
+    - cron: "15 11 * * 1-5"
+  # Lets Haavard run it by hand from the Actions tab.
+  workflow_dispatch:
+  # A pull request that changes the job runs a quick 40-stock test and saves nothing.
+  pull_request:
+    paths:
+      - ".github/workflows/screener-nightly.yml"
+      - "run_screen.py"
+
+permissions:
+  contents: write     # needed to save the results to the screener-data branch
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    # A full run took about 20-30 minutes in the cloud on 7 Dec 2026 (statements take about 1.6 s per stock).
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Quick test run (pull requests only)
+        if: github.event_name == 'pull_request'
+        run: python run_screen.py --out screen-output --limit 40
+
+      - name: Full run
+        if: github.event_name != 'pull_request'
+        run: python run_screen.py --out screen-output
+
+      - name: Save the results to the screener-data branch
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # The branch holds only the results files. The first run creates it with no history from main.
+          if git clone --quiet --depth 1 --branch screener-data "$remote" data-branch; then
+            echo "Found the screener-data branch."
+          else
+            git init --quiet data-branch
+            git -C data-branch checkout --quiet -b screener-data
+            git -C data-branch remote add origin "$remote"
+          fi
+          mkdir -p data-branch/history
+          cp screen-output/results.csv screen-output/summary.json data-branch/
+          cp screen-output/history/*.csv data-branch/history/
+          cd data-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Screen results $(date -u +%Y-%m-%d)"
+          git push --quiet origin screener-data
+          echo "Saved: https://github.com/${GITHUB_REPOSITORY}/tree/screener-data"

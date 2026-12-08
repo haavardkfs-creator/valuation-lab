@@ -607,11 +607,19 @@
   3 times. `period_return` in `valuation.py` gives the 3-month return; the sector funds (SPDR) and OBX are in
   `assumptions.py`. Live check, 7 Dec 2026: 2,009 companies (45 Oslo) in 11 s; Yahoo's figures give Adobe an F-score of
   7, the same as Haavard's sheet. 9 new tests. Next: step 4, the nightly job.
+- Done (this pull request): full-market screener, step 4 of 8 (7 Dec 2026). `run_screen.py` and the weekday job
+  `.github/workflows/screener-nightly.yml` (11:15 UTC = 5:15 AM Chicago in winter) screen every US and Oslo stock over
+  $2B and save `results.csv`, `summary.json` and a dated copy to the `screener-data` branch. `engine.screen_stock` and
+  `screen_market` connect the tests; `valuation.in_usd` gives Oslo prices in dollars; `export.screen_results_csv` writes
+  the file; the 1-month timing column uses 21 trading days. Cloud test on 40 stocks, 7 Dec 2026: 17 passed the price
+  test; of those, 4 passed the health checks, 7 failed, 3 were "not tested" (finance and property), 3 "data missing". 7 new tests. Next: step 5, the Screener tab.
 - Also next: check the macro numbers on the live app after the merge; the live FMP check with Yahoo switched
   off; the small items below. CLAUDE.md still needs Haavard's edits (the theme line, and rows for theme.py and test_theme.py).
 - Open:
   - Screener: the F-score is shown, not part of the pass. Should a low score (say 3 or under) fail a stock? Ask Haavard
     once the first nightly results show how many stocks it would drop.
+  - Screener: some foreign companies' Yahoo statements have no revenue line we know (Harmony Gold, 7 Dec 2026), so they
+    show "data missing". Count them after the first full run and add the line Yahoo uses if it is common.
   - Screener: a stock Yahoo gives no sector (3 of about 2,070 on 7 Dec 2026) is not in the list, because the list is
     asked one sector at a time.
   - More cyclical industries (steel, mining, paper, chemicals: McKinsey, Oct 2025) once each has a Damodaran margin

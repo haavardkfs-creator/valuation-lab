@@ -74,3 +74,14 @@ def test_libreoffice_works_the_formulas_out_to_the_pages_316_66(tmp_path):
     price = sheet.cell(export.price_row(), 2).value
     assert price == pytest.approx(dcf["implied_share_price"], rel=1e-9)
     assert round(price, 2) == 316.66
+
+
+def test_screen_results_csv_has_the_columns_and_blank_gaps():
+    row = {"ticker": "ADBE", "name": "Adobe Inc.", "price": 214.91, "quality": "passed", "f_score": 7,
+           "gap_3m": None, "debt_manageable": True}
+    lines = export.screen_results_csv([row]).splitlines()
+    assert lines[0].split(",") == export.SCREEN_COLUMNS
+    values = dict(zip(export.SCREEN_COLUMNS, lines[1].split(",")))
+    assert values["ticker"] == "ADBE" and values["price"] == "214.91" and values["f_score"] == "7"
+    assert values["gap_3m"] == "" and values["exchange"] == ""          # missing numbers are left blank
+    assert values["debt_manageable"] == "True"

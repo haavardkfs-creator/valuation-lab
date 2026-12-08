@@ -165,3 +165,29 @@ def valuation_workbook(company, dcf_inputs, dcf, terminal_growth_rate, year_labe
 def price_row():
     """The row of the workbook's implied price per share, for the tests and for anyone checking the file."""
     return RESULTS_START + 6
+
+
+# ---------------------------------------------------------------------------
+# The nightly screen's results file (screener step 4)
+# ---------------------------------------------------------------------------
+
+# The columns of results.csv, in order. Prices are in the currency the stock trades in, with price_usd beside them;
+# returns, gaps and the fall from the high are fractions (-0.20 is 20% down).
+SCREEN_COLUMNS = [
+    "ticker", "name", "market", "exchange", "sector", "currency", "price", "price_usd", "high_52_weeks",
+    "market_cap_usd_millions", "below_high", "benchmark", "return_3m", "benchmark_return_3m", "gap_3m",
+    "return_1m", "benchmark_return_1m", "gap_1m", "quality", "f_score", "free_cash_flow_positive",
+    "operating_profit_positive", "debt_manageable", "revenue_holding_up", "margin_holding_up", "year_end",
+]
+
+
+def screen_results_csv(rows):
+    """Write the screen's rows as CSV text with SCREEN_COLUMNS, one line per stock. A missing number is left blank."""
+    import csv
+
+    text = io.StringIO()
+    writer = csv.DictWriter(text, fieldnames=SCREEN_COLUMNS, extrasaction="ignore", lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({column: "" if row.get(column) is None else row[column] for column in SCREEN_COLUMNS})
+    return text.getvalue()
