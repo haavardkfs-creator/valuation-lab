@@ -723,3 +723,8 @@
   - The snapshot stores debt and cash as finished totals because `data.py` cannot add.
     A live source reading the 10-K's separate lines would need a small adding function in
     `valuation.py`.
+- Done (this pull request): new home screen examples (9 Dec 2026). Aker BP's DCF came out at -$15.25 against a $32.17
+  price, so the four "Try one" buttons were re-checked through the engine (industry beta, live Yahoo figures, 9 Dec 2026).
+  Now ADBE ($282 vs $221, 5 green checks), GOOGL ($297 vs $285), BKNG ($142 vs $151) and ORK.OL (Orkla, $10.16 vs $11.16,
+  converted from kroner). Dropped: AKRBP.OL (below zero) and AMD ($115 vs $419). Nvidia was tried ($354 vs $130, 2.7x).
+  1 new test.

@@ -4052,9 +4052,12 @@ PAGE_TABS = list(TAB_LABELS.values())
 TAB_LINK_NAMES = {name.lower(): label for name, label in TAB_LABELS.items()}
 
 
-# The tickers offered on the home screen, from the plan of 7 Dec 2026: Adobe (the Excel model), a fast grower (AMD), a
-# Norwegian company whose figures are converted from kroner (Aker BP) and a company from the stock screen (Booking).
-HOME_EXAMPLES = ["ADBE", "AMD", "AKRBP.OL", "BKNG"]
+# The tickers offered on the home screen, re-picked 9 Dec 2026 so that each gives a believable DCF: positive, no red
+# "can't value" row, no yellow check, and within about 30% of the market price when checked through the engine. Adobe (the
+# Excel model), Alphabet (a fast grower on the ten-year forecast), Booking (a company from the stock screen) and Orkla (a
+# Norwegian company whose figures are converted from kroner). Aker BP (DCF below zero) and AMD (about a quarter of the
+# market price) were dropped; Nvidia was tried and left out at about 2.7 times its market price.
+HOME_EXAMPLES = ["ADBE", "GOOGL", "BKNG", "ORK.OL"]
 
 
 def home_sample():
