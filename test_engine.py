@@ -190,6 +190,40 @@ def test_a_companys_own_beta_is_kept_inside_the_industry_range_but_adobes_and_in
     assert engine.model_beta(adobe_company, 0.18) == adobe_company["beta"]                 # the Excel model's own
 
 
+def aker_bp_like():
+    """Aker BP's FY2025 tax, interest and debt (Yahoo, $ millions), with Equinor's beta, so every limit is hit."""
+    return {"ticker": "AKRBP.OL", "country": "Norway", "industry": "Oil & Gas E&P", "income_tax": 4474.8,
+            "income_before_tax": 4607.1, "interest_expense": 30.2, "debt": 8665.8, "risk_free_rate": 0.0529,
+            "beta": -0.597}
+
+
+def test_every_input_that_hit_a_limit_is_listed_with_the_figure_from_the_data_and_the_one_used():
+    tax, debt, beta = engine.limited_inputs(aker_bp_like())
+    assert tax == {"input": "tax_rate", "reported": close(4474.8 / 4607.1), "used": 0.78, "limit": "petroleum"}
+    assert debt == {"input": "cost_of_debt", "reported": close(30.2 / 8665.8), "used": close(0.0569), "limit": "aaa_floor"}
+    assert beta["limit"] == "beta_floor" and beta["used"] == 0.24 and beta["adjusted"] == close(-0.0646666666666667)
+
+
+def test_a_us_company_over_the_oecd_ceiling_and_a_high_beta_say_which_limit():
+    intel_like = dict(aker_bp_like(), country="United States", industry="Semiconductors", income_tax=1531.0,
+                      income_before_tax=1557.0, interest_expense=1000.0, beta=2.318)
+    tax, beta = engine.limited_inputs(intel_like)
+    assert tax["limit"] == "oecd" and tax["used"] == 0.3613
+    assert beta["limit"] == "beta_ceiling" and beta["used"] == 1.69
+
+
+def test_nothing_is_listed_for_adobe_or_for_inputs_inside_the_limits():
+    company, *_ = adobe(use_yahoo_beta=True)
+    assert engine.limited_inputs(company) == []
+    ordinary = dict(aker_bp_like(), income_tax=1200.0, interest_expense=700.0, beta=1.0)
+    assert engine.limited_inputs(ordinary) == []
+
+
+def test_an_industry_beta_is_never_listed_as_limited():
+    with_industry_beta = dict(aker_bp_like(), industry_unlevered_beta=1.2)
+    assert [item["input"] for item in engine.limited_inputs(with_industry_beta)] == ["tax_rate", "cost_of_debt"]
+
+
 def test_the_checks_carry_the_backstop_and_adobe_passes_it():
     company, dcf_inputs, dcf, multiples = adobe(use_yahoo_beta=True)
     checks, _ = engine.run_checks(company, dcf, dcf_inputs, multiples, assumptions.TERMINAL_GROWTH_RATE)
