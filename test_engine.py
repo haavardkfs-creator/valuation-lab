@@ -168,6 +168,28 @@ def test_the_overview_moves_onto_the_last_twelve_months_with_the_adjustment():
     assert overview["operating_margin"] == close(8500.0 / 24000.0)      # 9,000 minus the 500 adjustment, over revenue
 
 
+def test_an_estimated_cost_of_debt_never_falls_below_the_floor():
+    company = {"risk_free_rate": 0.0529, "interest_expense": 30.2, "debt": 8665.8}         # Aker BP, FY2025
+    assert engine.cost_of_debt(company) == close(0.0569)
+    assert engine.cost_of_debt(dict(company, interest_expense=700.0)) == close(700 / 8665.8)   # above it: kept
+    assert engine.cost_of_debt(dict(company, risk_free_rate=0.045)) == close(0.049)       # follows today's rate
+
+
+def test_adobes_cost_of_debt_from_its_10k_is_not_floored():
+    # 4.16% from the debt notes is below the 5.69% floor, but it is a real rate, not an estimate: $305.60 must stay.
+    company = data.snapshot_source("ADBE")
+    assert engine.cost_of_debt(company) == company["pre_tax_cost_of_debt"] < 0.0569
+
+
+def test_a_companys_own_beta_is_kept_inside_the_industry_range_but_adobes_and_industry_betas_are_not():
+    other = {"ticker": "EQNR.OL", "beta": -0.597}
+    assert engine.model_beta(other, 0.78) == assumptions.BETA_FLOOR
+    assert engine.model_beta(dict(other, beta=2.318), 0.2) == assumptions.BETA_CEILING
+    assert engine.model_beta(dict(other, beta=1.2), 0.2) == close(1.1333333333333333)
+    adobe_company, *_ = adobe(use_yahoo_beta=True)
+    assert engine.model_beta(adobe_company, 0.18) == adobe_company["beta"]                 # the Excel model's own
+
+
 def test_the_checks_carry_the_backstop_and_adobe_passes_it():
     company, dcf_inputs, dcf, multiples = adobe(use_yahoo_beta=True)
     checks, _ = engine.run_checks(company, dcf, dcf_inputs, multiples, assumptions.TERMINAL_GROWTH_RATE)

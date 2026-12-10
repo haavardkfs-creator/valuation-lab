@@ -1175,7 +1175,10 @@ def wacc_sources(company, source_used):
     elif "pre_tax_cost_of_debt" in company:
         cost_of_debt = "The weighted average interest rate in the 10-K's debt notes"
     else:
-        cost_of_debt = "Estimate: last year's interest expense divided by debt"
+        cost_of_debt = (
+            "Estimate: last year's interest expense divided by debt, never below the risk-free rate plus "
+            f"{precise_percent(assumptions.LOWEST_CREDIT_SPREAD)} (what the best-rated companies pay)"
+        )
     return {
         "risk_free_rate": (
             f"Today's 10-year US Treasury yield from FRED, {day_text(company['risk_free_date'])}"

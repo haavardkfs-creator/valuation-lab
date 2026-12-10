@@ -654,6 +654,28 @@ adjustment) takes two-thirds of the observed beta and one-third of 1.
   Coca-Cola, $276 to $193 for Merck, and $96 to $114 for Nvidia, whose high beta falls.
   A low-beta company's WACC stays low (Pfizer 6.4%): the adjustment helps, it does not cure.
 
+### Limits on the cost of debt and beta
+
+(workbook: `starting point` rows 133-146; analyst review fix, 10 Dec 2026.) Two WACC inputs that come straight from
+Yahoo can be nonsense, and then every discounted cash flow is too.
+- **Cost of debt floor.** Interest expense / debt is never below the risk-free rate plus 0.40%, the spread
+  Aaa/AAA companies pay (Damodaran, ratings.html, large non-financial firms, January 2026), because no company
+  borrows cheaper than the best-rated ones, and a DCF needs what borrowing costs today, not old coupons. Aker BP
+  30.2 / 8,665.8 = 0.35% → 5.69%; Coca-Cola 1,654 / 45,492 = 3.64% → 5.69%. The floor moves with the risk-free rate
+  (FRED's live yield when ticked). Adobe keeps its 10-K rate (4.16%), because that is a real rate, not an estimate,
+  and a company with no interest expense keeps the BBB fallback (6.40%). `assumptions.LOWEST_CREDIT_SPREAD`,
+  `engine.cost_of_debt_floor`, `valuation.floored_cost_of_debt`.
+- **Beta range.** A company's own adjusted beta is kept between 0.24 and 1.69, the lowest and highest levered
+  industry betas in Damodaran's US table, January 2026 (Utility (General), Software (Internet)). Equinor −0.597 →
+  adjusted −0.0647 → 0.24; Nvidia 2.318 → 1.8787 → 1.69. It only matters when the company's own beta is used (no
+  industry beta in the model, or "Use Yahoo's beta" ticked); an industry beta and Adobe's observed beta are left as
+  they are. `assumptions.BETA_FLOOR`, `BETA_CEILING`, `valuation.keep_within`.
+- Live results, 9 Dec 2026 (with the tax ceiling): Aker BP $18.84 → $16.23 (market $32.34), Equinor $64.24 →
+  $48.79 ($39.74), ExxonMobil $74.62 → $72.76 ($163.31), Coca-Cola $34.70 → $33.65 ($96.08), McDonald's $163.04 →
+  $156.07 ($282.30). The four home screen examples move by under 2%.
+- The plan said a BBB floor (6.40%). Claude chose AAA instead: a BBB floor would charge A-rated companies like
+  Coca-Cola more than they really pay; a floor should only remove what is impossible.
+
 
 ## News and management
 

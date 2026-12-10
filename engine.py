@@ -259,7 +259,7 @@ def model_beta(company, tax_rate):
     """Return the beta the model uses. By default it is the industry's beta from Damodaran, relevered for this company's
     own debt (Haavard's choice, 6 Dec 2026). When the industry has no figure, or the reader ticked "Use Yahoo's beta",
     it is Adobe's observed beta as it is, and for every other company the adjusted beta, pulled part of the way towards
-    the market's beta of 1.
+    the market's beta of 1 and kept inside the range of Damodaran's industry betas (BETA_FLOOR to BETA_CEILING).
     """
     unlevered = company.get("industry_unlevered_beta")
     if unlevered is not None:
@@ -267,7 +267,8 @@ def model_beta(company, tax_rate):
         return valuation.relevered_beta(unlevered, tax_rate, ratio)
     if is_base_case(company):
         return company["beta"]
-    return valuation.adjusted_beta(company["beta"], assumptions.BETA_WEIGHT_ON_OBSERVED, assumptions.MARKET_BETA)
+    adjusted = valuation.adjusted_beta(company["beta"], assumptions.BETA_WEIGHT_ON_OBSERVED, assumptions.MARKET_BETA)
+    return valuation.keep_within(adjusted, assumptions.BETA_FLOOR, assumptions.BETA_CEILING)
 
 
 def apply_beta_choice(company, use_yahoo_beta, profile_lookup=None):
@@ -284,12 +285,20 @@ def apply_beta_choice(company, use_yahoo_beta, profile_lookup=None):
 
 
 def cost_of_debt(company):
-    """Use the cost of debt from the company's debt notes if its figures have one (Adobe),
-    otherwise estimate it from interest expense and debt.
+    """Use the cost of debt from the company's debt notes if its figures have one (Adobe), otherwise estimate it from
+    interest expense and debt, never below the risk-free rate plus the best-rated companies' spread (see cost_of_debt_floor).
     """
     if "pre_tax_cost_of_debt" in company:
         return company["pre_tax_cost_of_debt"]
-    return valuation.estimate_pre_tax_cost_of_debt(company["interest_expense"], company["debt"])
+    estimate = valuation.estimate_pre_tax_cost_of_debt(company["interest_expense"], company["debt"])
+    return valuation.floored_cost_of_debt(estimate, cost_of_debt_floor(company))
+
+
+def cost_of_debt_floor(company):
+    """The lowest cost of debt the model accepts for an estimate: the company's risk-free rate plus the spread an
+    Aaa/AAA company pays, because no company borrows cheaper than the best-rated ones (analyst review fix, 10 Dec 2026).
+    """
+    return valuation.fallback_pre_tax_cost_of_debt(company["risk_free_rate"], assumptions.LOWEST_CREDIT_SPREAD)
 
 
 def build_dcf_inputs(company, growth_shift, margin_shift):

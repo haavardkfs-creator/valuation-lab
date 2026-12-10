@@ -120,6 +120,21 @@ def fallback_pre_tax_cost_of_debt(risk_free_rate, credit_spread):
     return risk_free_rate + credit_spread
 
 
+def floored_cost_of_debt(estimate, floor):
+    """Keep an estimated cost of debt from falling below a floor (workbook: `starting point` C139). Interest expense
+    divided by debt can come out far too low, for example when interest is capitalised (ExxonMobil 1.6%) or debt was
+    taken on late in the year (Aker BP 0.35%), and no company borrows cheaper than the floor.
+    """
+    return max(estimate, floor)
+
+
+def keep_within(value, low, high):
+    """Keep a number inside a range: the low end if it is below, the high end if it is above, otherwise the number
+    itself (workbook: `starting point` C146, the beta range).
+    """
+    return min(max(value, low), high)
+
+
 def capital_weights(share_price, shares, debt):
     """Work out how much of the company's funding is equity and how much is debt, each as a
     share of the two together, using market values: equity is the share price times the number
