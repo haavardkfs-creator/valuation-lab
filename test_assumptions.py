@@ -265,33 +265,40 @@ def test_fast_grower_settings_match_the_starting_point_sheet():
 
 
 def test_semiconductor_margin_cap_matches_damodaran_in_the_sheet():
-    assert a.INDUSTRY_MARGIN_CAPS["Semiconductors"] == 0.3533          # starting point C96
-    assert all(0 < cap < 1 for cap in a.INDUSTRY_MARGIN_CAPS.values())
+    assert a.DAMODARAN_INDUSTRIES["Semiconductor"][3] == 0.3533                  # starting point C96
+    assert a.DAMODARAN_INDUSTRIES["Computers/Peripherals"][3] == 0.2248
+    assert all(-1 < row[3] < 1 for row in a.DAMODARAN_INDUSTRIES.values())
 
 
 def test_cyclical_settings_match_the_starting_point_sheet():
     assert a.CYCLICAL_INDUSTRIES == ("Semiconductors",)                 # starting point C111
     assert a.CYCLICAL_GROWTH_CEILING == a.FAST_GROWER_THRESHOLD == 0.15  # C112 (=C92)
-    assert all(name in a.INDUSTRY_MARGIN_CAPS for name in a.CYCLICAL_INDUSTRIES)   # each needs a margin to move to
+    # each needs a margin to move to: a Damodaran row that is not a financial one
+    for name in a.CYCLICAL_INDUSTRIES:
+        assert a.YAHOO_TO_DAMODARAN[name] in a.DAMODARAN_INDUSTRIES
+        assert a.YAHOO_TO_DAMODARAN[name] not in a.DAMODARAN_FINANCIAL_INDUSTRIES
 
 
 def test_sanity_check_inputs_match_the_checks_sheet():
-    assert a.INDUSTRY_COST_OF_CAPITAL["Software - Infrastructure"] == 0.0934   # checks C19 (Adobe's Yahoo industry)
-    assert a.INDUSTRY_COST_OF_CAPITAL["Software - Application"] == 0.0934      # same Damodaran row
+    software = a.DAMODARAN_INDUSTRIES["Software (System & Application)"]
+    assert software[1] == 0.0934                                             # checks C19
+    assert a.YAHOO_TO_DAMODARAN["Software - Infrastructure"] == "Software (System & Application)"   # Adobe's Yahoo industry
+    assert a.YAHOO_TO_DAMODARAN["Software - Application"] == "Software (System & Application)"      # same Damodaran row
     assert a.FED_LONG_RUN_REAL_GDP_GROWTH == 0.02                            # checks C22
     assert a.FED_LONG_RUN_INFLATION == 0.02                                  # checks C23
-    assert all(0 < rate < 0.2 for rate in a.INDUSTRY_COST_OF_CAPITAL.values())
+    assert all(0 < row[1] < 0.2 for row in a.DAMODARAN_INDUSTRIES.values())
     assert a.WACC_INDUSTRY_GAP_WARNING == 0.02                               # chosen with Haavard, 4 Dec 2026
 
 
 def test_adobes_industry_gets_the_software_cost_of_capital_from_the_checks_sheet():
-    assert a.INDUSTRY_COST_OF_CAPITAL[a.ADOBE_INDUSTRY] == 0.0934                  # checks C19
+    assert a.DAMODARAN_INDUSTRIES[a.YAHOO_TO_DAMODARAN[a.ADOBE_INDUSTRY]][1] == 0.0934      # checks C19
 
 
 def test_industry_unlevered_betas_match_the_wacc_sheet():
-    assert a.INDUSTRY_UNLEVERED_BETA[a.ADOBE_INDUSTRY] == 1.25                 # WACC C32
-    assert set(a.INDUSTRY_UNLEVERED_BETA) == set(a.INDUSTRY_COST_OF_CAPITAL)    # the same industries as the checks
-    assert all(0.5 < beta < 2.5 for beta in a.INDUSTRY_UNLEVERED_BETA.values())
+    assert a.DAMODARAN_INDUSTRIES[a.YAHOO_TO_DAMODARAN[a.ADOBE_INDUSTRY]][0] == 1.25       # WACC C32
+    assert a.DAMODARAN_INDUSTRIES["Semiconductor"][0] == 1.50
+    assert a.DAMODARAN_INDUSTRIES["Computers/Peripherals"][0] == 1.32
+    assert all(0.1 < row[0] < 2.0 for row in a.DAMODARAN_INDUSTRIES.values())
 
 
 def test_cannot_value_limit_is_haavards_ten_times():
@@ -300,7 +307,74 @@ def test_cannot_value_limit_is_haavards_ten_times():
 
 
 def test_industry_return_on_capital_matches_damodaran_and_the_checks_sheet():
-    assert a.INDUSTRY_RETURN_ON_CAPITAL[a.ADOBE_INDUSTRY] == 0.2932                # checks C31
-    assert a.INDUSTRY_RETURN_ON_CAPITAL["Semiconductors"] == 0.2723
-    assert a.INDUSTRY_RETURN_ON_CAPITAL["Computer Hardware"] == 0.4476
-    assert set(a.INDUSTRY_RETURN_ON_CAPITAL) == set(a.INDUSTRY_COST_OF_CAPITAL)    # the same industries as the checks
+    assert a.DAMODARAN_INDUSTRIES[a.YAHOO_TO_DAMODARAN[a.ADOBE_INDUSTRY]][2] == 0.2932     # checks C31
+    assert a.DAMODARAN_INDUSTRIES["Semiconductor"][2] == 0.2723
+    assert a.DAMODARAN_INDUSTRIES["Computers/Peripherals"][2] == 0.4476
+    assert a.DAMODARAN_INDUSTRIES["Software (Internet)"][2] == 0.0343
+    # NA in Damodaran's EVA table only for banks, brokers and non-bank financial services
+    assert {name for name, row in a.DAMODARAN_INDUSTRIES.items() if row[2] is None} == {
+        "Bank (Money Center)", "Banks (Regional)", "Brokerage & Investment Banking", "Financial Svcs. (Non-bank & Insurance)"}
+
+
+# Every industry in Yahoo Finance's 11 sectors, as Yahoo listed them on 10 Dec 2026 (yfinance Sector(...).industries).
+YAHOO_INDUSTRIES_10_DEC_2026 = (
+    "Specialty Chemicals", "Gold", "Copper", "Building Materials", "Steel", "Agricultural Inputs", "Chemicals",
+    "Other Industrial Metals & Mining", "Silver", "Lumber & Wood Production", "Aluminum", "Other Precious Metals & Mining",
+    "Coking Coal", "Paper & Paper Products",
+    "Internet Content & Information", "Telecom Services", "Entertainment", "Advertising Agencies",
+    "Electronic Gaming & Multimedia", "Publishing", "Broadcasting",
+    "Internet Retail", "Auto Manufacturers", "Restaurants", "Home Improvement Retail", "Travel Services", "Apparel Retail",
+    "Auto Parts", "Lodging", "Specialty Retail", "Packaging & Containers", "Auto & Truck Dealerships",
+    "Residential Construction", "Footwear & Accessories", "Furnishings, Fixtures & Appliances", "Leisure",
+    "Resorts & Casinos", "Apparel Manufacturing", "Gambling", "Personal Services", "Luxury Goods", "Recreational Vehicles",
+    "Department Stores", "Textile Manufacturing",
+    "Discount Stores", "Beverages - Non-Alcoholic", "Household & Personal Products", "Tobacco", "Packaged Foods",
+    "Confectioners", "Food Distribution", "Farm Products", "Grocery Stores", "Beverages - Brewers",
+    "Education & Training Services", "Beverages - Wineries & Distilleries",
+    "Oil & Gas Integrated", "Oil & Gas Midstream", "Oil & Gas E&P", "Oil & Gas Refining & Marketing",
+    "Oil & Gas Equipment & Services", "Uranium", "Oil & Gas Drilling", "Thermal Coal",
+    "Banks - Diversified", "Credit Services", "Insurance - Diversified", "Asset Management", "Capital Markets",
+    "Banks - Regional", "Insurance - Property & Casualty", "Financial Data & Stock Exchanges", "Insurance Brokers",
+    "Insurance - Life", "Shell Companies", "Insurance - Specialty", "Insurance - Reinsurance", "Mortgage Finance",
+    "Financial Conglomerates",
+    "Drug Manufacturers - General", "Biotechnology", "Diagnostics & Research", "Medical Devices", "Healthcare Plans",
+    "Medical Instruments & Supplies", "Medical Distribution", "Medical Care Facilities",
+    "Drug Manufacturers - Specialty & Generic", "Health Information Services", "Pharmaceutical Retailers",
+    "Aerospace & Defense", "Specialty Industrial Machinery", "Railroads", "Farm & Heavy Construction Machinery",
+    "Engineering & Construction", "Building Products & Equipment", "Specialty Business Services",
+    "Industrial Distribution", "Integrated Freight & Logistics", "Waste Management", "Electrical Equipment & Parts",
+    "Conglomerates", "Rental & Leasing Services", "Airlines", "Trucking", "Tools & Accessories", "Consulting Services",
+    "Metal Fabrication", "Security & Protection Services", "Marine Shipping", "Pollution & Treatment Controls",
+    "Staffing & Employment Services", "Airports & Air Services", "Business Equipment & Supplies",
+    "Infrastructure Operations",
+    "REIT - Specialty", "REIT - Healthcare Facilities", "REIT - Industrial", "REIT - Retail", "REIT - Residential",
+    "Real Estate Services", "REIT - Diversified", "REIT - Hotel & Motel", "REIT - Mortgage", "REIT - Office",
+    "Real Estate - Development", "Real Estate - Diversified",
+    "Semiconductors", "Software - Infrastructure", "Consumer Electronics", "Software - Application", "Computer Hardware",
+    "Communication Equipment", "Semiconductor Equipment & Materials", "Information Technology Services",
+    "Electronic Components", "Scientific & Technical Instruments", "Electronics & Computer Distribution", "Solar",
+    "Utilities - Regulated Electric", "Utilities - Independent Power Producers", "Utilities - Diversified",
+    "Utilities - Regulated Gas", "Utilities - Renewable", "Utilities - Regulated Water",
+)
+
+
+def test_damodarans_table_has_all_94_industries():
+    assert len(a.DAMODARAN_INDUSTRIES) == 94
+    assert all(len(row) == 4 for row in a.DAMODARAN_INDUSTRIES.values())
+    assert set(a.DAMODARAN_FINANCIAL_INDUSTRIES) <= set(a.DAMODARAN_INDUSTRIES)
+    assert len(a.DAMODARAN_FINANCIAL_INDUSTRIES) == 9
+
+
+def test_no_yahoo_industry_is_left_unmapped():
+    assert len(YAHOO_INDUSTRIES_10_DEC_2026) == 145
+    assert set(a.YAHOO_TO_DAMODARAN) == set(YAHOO_INDUSTRIES_10_DEC_2026)
+    assert all(row in a.DAMODARAN_INDUSTRIES for row in a.YAHOO_TO_DAMODARAN.values())
+
+
+def test_the_close_calls_in_the_map_are_the_ones_written_down():
+    assert a.YAHOO_TO_DAMODARAN["Restaurants"] == "Restaurant/Dining"                         # McDonald's
+    assert a.YAHOO_TO_DAMODARAN["Consumer Electronics"] == "Computers/Peripherals"            # Apple, not the 8-firm row
+    assert a.YAHOO_TO_DAMODARAN["Internet Content & Information"] == "Software (Entertainment)"  # Alphabet, Meta
+    assert a.YAHOO_TO_DAMODARAN["Travel Services"] == "Hotel/Gaming"                          # Booking
+    assert a.YAHOO_TO_DAMODARAN["Packaged Foods"] == "Food Processing"                        # Orkla
+    assert a.YAHOO_TO_DAMODARAN["Credit Services"] in a.DAMODARAN_FINANCIAL_INDUSTRIES        # Visa keeps its own beta

@@ -667,14 +667,8 @@
     read from his page. Multiples for cyclicals still apply peers' P/E to peak earnings (Micron's multiples value
     $2,503): use mid-cycle profit, or flag it? Ask Haavard.
   - Industry beta (step 2 of the credibility plan) comes after the checks tab is live.
-  - Companies outside the four mapped industries reinvest at the WACC after the forecast (the strictest version). For a
-    high-return business that is harsh: McDonald's (Restaurants) fell from $249 to $163 on 8 Dec 2026. Adding more
-    industries' return on capital from Damodaran's EVA page would fix this.
-  - Only four Yahoo industries have a Damodaran cost of capital so far (two software, semiconductors, computer
-    hardware). Others show a grey row until more are added from his table.
-  - Damodaran's software margins (Software (System & Application), Software (Internet), Software (Entertainment)) could
-    not be read word for word from his page on 4 Dec 2026, so `INDUSTRY_MARGIN_CAPS` has only semiconductors and computer
-    hardware. Opening his margin.xls would let them be added.
+  - Banks, brokers and insurers still get no industry figures (on purpose, see decisions 10 Dec 2026); they wait for
+    the bank page.
   - Ideas from Haavard (20 Nov 2026): (1) group the overview by type of multiple: done in Phase 4a; (2) a ? help on every
     multiple and every chart, like the overview has: done in Phase 4b; (3) search
     by company name that lists several matching tickers, like Nordnet's search: done (price and day change in the list would cost
@@ -742,8 +736,8 @@
 - Done: "Inputs the model limited" under the checks in "Does it hold up?": one line per input that
   hit the tax ceiling, the cost of debt floor or the beta range, with the figure from the data, the figure used and
   the source (analyst review fix, PR 3 of the plan, 10 Dec 2026). 7 new tests. The WACC limits (fix 1) are complete.
-- Next (separate threads): one Damodaran industry table and a map from every Yahoo industry (PRs 4-6), then the bank
-  page (PRs 8-9).
+- Next (separate threads): the benchmark test of about 20 companies (PR 6), the steady-company fix B with fast-grower
+  option 2, then the bank page (PRs 8-9).
 - Open: the full Damodaran tax method (move every company to its marginal rate over the forecast, marginal rate in
   the terminal value). Not planned.
 - Done (this pull request): fresh prices for the nightly screen (10 Dec 2026). On 9 Dec Yahoo's price history still
@@ -752,3 +746,10 @@
   of its live quote, waits and asks again up to 3 times (10 minutes apart), and stops without saving if a sector fund
   or more than 2% of stocks are still behind. A few stocks still behind get blank returns. `summary.json` now says the
   day the prices run through. 7 new tests, one of them the real Adobe case. Logged in `lessons.md`.
+- Done (this pull request): every Yahoo industry now uses Damodaran's figures (analyst review fix, PRs 4-5 of the plan,
+  10 Dec 2026). One table of his 94 US industries (January 2026: unlevered beta, cost of capital, return on capital,
+  operating margin) and a map from all 145 Yahoo industries replace the four small lists. Banks, brokers and insurers
+  get none. Adobe is unchanged. Live Yahoo, 10 Dec 2026 (before → after): Alphabet $328 → $364, Booking $142 → $161,
+  Orkla $10.09 → $11.78, McDonald's $156 → $156 (higher beta, offset by the 18.36% return on capital), Coca-Cola
+  $34 → $41, ExxonMobil $73 → $92. Orkla's implied exit multiple is now 10.3 times EBITDA against its peers' 9.0, so
+  its "exit multiple" check turns yellow. 7 new tests.

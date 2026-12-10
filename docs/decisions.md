@@ -1351,3 +1351,16 @@ a pull request Haavard can read, and the nightly job can read the file. The morn
 small pull request a week, not every day, so `main` (and the live app) does not change daily. The weekday job scores
 every pick against its own fund (`engine.score_picks`) and saves `hitrate.json` to `screener-data`; the Screener tab
 shows it. Scoring every stock the screen passed, not only the picks, is left for later (see status, "open").
+
+**10 Dec 2026 — One Damodaran table and a map from every Yahoo industry (analyst review fix, PRs 4-5 of the plan)**
+
+The four small lists keyed by Yahoo industry (margin caps, cost of capital, unlevered beta, return on capital) covered
+only four of Yahoo's 145 industries, so most companies fell back to their own beta and the WACC. They are replaced by
+one table of Damodaran's 94 US industries (January 2026) and one map from each Yahoo industry to a row, both in
+`assumptions.py`. Banks, brokers and insurers get no figures, as Damodaran warns their unlevered betas mean little (Visa
+would otherwise get a beta of about 0.35). The close calls, chosen by Claude for Haavard to review: Internet Content &
+Information to Software (Entertainment), where Damodaran's aggregates put Alphabet and Meta; Consumer Electronics to
+Computers/Peripherals, where they put Apple; Travel Services to Hotel/Gaming; Oil & Gas Refining & Marketing to
+Oil/Gas (Integrated); Financial Data & Stock Exchanges to Information Services. The "highest industry margin" a fast
+grower with no industry gets is now Tobacco's 43.54%, by the same rule (Haavard, 4 Dec 2026). No new files.
+

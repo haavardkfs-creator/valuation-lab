@@ -67,7 +67,7 @@ def test_adobe_with_yahoos_beta_is_checks_c39_272_22():
 
 
 def test_an_industry_without_a_return_on_capital_reinvests_at_the_wacc():
-    company = dict(data.snapshot_source("ADBE"), ticker="XYZ", industry="Restaurants")
+    company = dict(data.snapshot_source("ADBE"), ticker="XYZ", industry="Banks - Regional")   # NA in Damodaran's table
     company = engine.add_return_on_capital(company)
     assert company["industry_return_on_capital"] is None
     dcf_inputs = engine.build_dcf_inputs(company, 0.0, 0.0)
@@ -80,6 +80,37 @@ def test_the_return_on_capital_lookup_ignores_capitals_and_spaces():
     assert engine.industry_return_on_capital("  semiconductors ") == 0.2723
     assert engine.industry_return_on_capital(None) is None
     assert engine.industry_return_on_capital("Banks - Regional") is None
+    assert engine.industry_return_on_capital("Utilities\u2014Regulated Electric") == 0.0692        # Yahoo's older dash: Power
+    assert engine.industry_return_on_capital("Widgets") is None
+
+
+def test_every_yahoo_industry_finds_its_damodaran_row():
+    for industry, row in assumptions.YAHOO_TO_DAMODARAN.items():
+        assert engine.damodaran_industry(industry) == row
+        assert engine.damodaran_industry(industry.upper()) == row
+    assert engine.damodaran_industry(None) is None and engine.damodaran_industry("Widgets") is None
+
+
+def test_mcdonalds_gets_damodarans_restaurant_row():
+    assert engine.damodaran_figures("Restaurants") == {
+        "name": "Restaurant/Dining", "unlevered_beta": 0.78, "cost_of_capital": 0.0716,
+        "return_on_capital": 0.1836, "operating_margin": 0.1579,
+    }
+    company = engine.apply_beta_choice(dict(data.snapshot_source("ADBE"), ticker="MCD", industry="Restaurants"), False)
+    assert company["industry_unlevered_beta"] == 0.78
+    assert engine.add_return_on_capital(company)["industry_return_on_capital"] == 0.1836
+
+
+def test_banks_and_insurers_get_no_industry_figures():
+    for industry in ("Banks - Diversified", "Credit Services", "Insurance - Life", "Capital Markets", "Asset Management"):
+        assert engine.damodaran_industry(industry) in assumptions.DAMODARAN_FINANCIAL_INDUSTRIES
+        assert engine.damodaran_figures(industry) is None
+        assert engine.industry_unlevered_beta(industry) is None
+        assert engine.industry_cost_of_capital(industry) is None
+
+
+def test_the_highest_margin_cap_is_tobaccos_and_leaves_out_financial_rows():
+    assert engine.highest_industry_margin_cap() == 0.4354                    # Damodaran, Tobacco, January 2026
 
 
 def test_adobes_multiples_match_the_multiples_sheet():
