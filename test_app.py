@@ -5335,6 +5335,24 @@ def test_a_company_with_no_industry_figure_gets_a_grey_row_and_the_headline_says
     assert app.checks_headline(rows) == "3 of 4 checks pass. 1 could not be run."
 
 
+def test_the_page_names_damodarans_row_and_yahoos_industry():
+    assert app.industry_label("Restaurants") == r"Restaurant/Dining, which Yahoo calls Restaurants"
+    assert app.industry_label("Steel") == "Steel"                     # the same name in both
+    assert app.industry_label("Widgets") == "Widgets"                 # not in the map
+    checks = adobe_checks(wacc_vs_industry={"status": "green", "wacc": 0.0847, "industry": 0.0716, "gap": 0.0131})
+    rows = app.check_rows(checks, "Restaurants", [])
+    assert rows[2]["sentence"] == ("Our WACC of 8.47% is 1.3 points above the industry's 7.16% "
+                                   "(Restaurant/Dining, which Yahoo calls Restaurants).")
+
+
+def test_a_bank_says_why_damodarans_figures_are_not_used():
+    checks = adobe_checks(wacc_vs_industry={"status": "none", "industry": None, "gap": None})
+    rows = app.check_rows(checks, "Banks - Regional", [])
+    assert rows[2]["status"] == "none"
+    assert rows[2]["sentence"].startswith(r"Damodaran's figures for banks, brokers and insurers (Banks \(Regional\), which "
+                                          r"Yahoo calls Banks \- Regional) are not used: their debt is raw material")
+
+
 def test_with_no_peers_the_exit_multiple_is_shown_but_not_judged():
     checks = adobe_checks(exit_multiple={"status": "none", "peer_median": None, "share_of_peers": None})
     [row] = [row for row in app.check_rows(checks, "Software - Infrastructure", []) if row["key"] == "exit"]

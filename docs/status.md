@@ -746,10 +746,13 @@
   of its live quote, waits and asks again up to 3 times (10 minutes apart), and stops without saving if a sector fund
   or more than 2% of stocks are still behind. A few stocks still behind get blank returns. `summary.json` now says the
   day the prices run through. 7 new tests, one of them the real Adobe case. Logged in `lessons.md`.
-- Done (this pull request): every Yahoo industry now uses Damodaran's figures (analyst review fix, PRs 4-5 of the plan,
+- Done: every Yahoo industry now uses Damodaran's figures (analyst review fix, PRs 4-5 of the plan,
   10 Dec 2026). One table of his 94 US industries (January 2026: unlevered beta, cost of capital, return on capital,
   operating margin) and a map from all 145 Yahoo industries replace the four small lists. Banks, brokers and insurers
   get none. Adobe is unchanged. Live Yahoo, 10 Dec 2026 (before → after): Alphabet $328 → $364, Booking $142 → $161,
   Orkla $10.09 → $11.78, McDonald's $156 → $156 (higher beta, offset by the 18.36% return on capital), Coca-Cola
   $34 → $41, ExxonMobil $73 → $92. Orkla's implied exit multiple is now 10.3 times EBITDA against its peers' 9.0, so
-  its "exit multiple" check turns yellow. 7 new tests.
+  its "exit multiple" check turns yellow. 7 new tests. Merged (#134).
+- Done (this pull request): the page names the Damodaran row it used, with Yahoo's name after it ("Restaurant/Dining,
+  which Yahoo calls Restaurants"), in the beta's source and the checks tab; a bank's checks row says why Damodaran's
+  figures are not used. Excel steps for the industry map: project files, industry-map/excel-steps.md. 2 new tests.
