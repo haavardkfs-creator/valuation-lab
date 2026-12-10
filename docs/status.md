@@ -739,10 +739,16 @@
   a range for a company's own beta (0.24 to 1.69, Damodaran's industry betas), analyst review fix, PR 2 of the plan,
   10 Dec 2026. Aker BP $16.23, Equinor $48.79. Excel rows: `starting point` 133-146 (steps in the project files,
   review-fixes/debt-and-beta-excel-steps.md). 10 new tests; 5 low-WACC page tests now get their low WACC from debt.
-- Done (this pull request): "Inputs the model limited" under the checks in "Does it hold up?": one line per input that
+- Done: "Inputs the model limited" under the checks in "Does it hold up?": one line per input that
   hit the tax ceiling, the cost of debt floor or the beta range, with the figure from the data, the figure used and
   the source (analyst review fix, PR 3 of the plan, 10 Dec 2026). 7 new tests. The WACC limits (fix 1) are complete.
 - Next (separate threads): one Damodaran industry table and a map from every Yahoo industry (PRs 4-6), then the bank
   page (PRs 8-9).
 - Open: the full Damodaran tax method (move every company to its marginal rate over the forecast, marginal rate in
   the terminal value). Not planned.
+- Done (this pull request): fresh prices for the nightly screen (10 Dec 2026). On 9 Dec Yahoo's price history still
+  ended on 8 Dec when the job ran, so all 1- and 3-month return gaps were copied from the day before (98% identical;
+  Adobe's 1-month gap showed -4.7 points instead of -6.5). The job now checks each share's last close against the day
+  of its live quote, waits and asks again up to 3 times (10 minutes apart), and stops without saving if a sector fund
+  or more than 2% of stocks are still behind. A few stocks still behind get blank returns. `summary.json` now says the
+  day the prices run through. 7 new tests, one of them the real Adobe case. Logged in `lessons.md`.

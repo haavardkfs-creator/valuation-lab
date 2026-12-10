@@ -2951,3 +2951,20 @@ def test_dated_closes_keep_their_dates_and_skip_shut_days():
     closes = data.dated_closes_since(["ADBE", "OBX.OL", "GONE"], "2026-12-03", fetch_closes=lambda tickers, start: table)
     assert closes == {"ADBE": [("2026-12-03", 217.81), ("2026-12-04", 218.6)], "OBX.OL": [("2026-12-03", 2037.98)],
                       "GONE": []}
+
+
+def test_quote_date_is_the_exchanges_own_day():
+    # 1796934097 is 10 Dec 2026 at 15:21 in New York; 23:30 UTC on 9 Dec is already 10 Dec in Oslo.
+    assert data.quote_date({"regularMarketTime": 1796934097, "exchangeTimezoneName": "America/New_York"}) == "2026-12-10"
+    assert data.quote_date({"regularMarketTime": 1796859000, "exchangeTimezoneName": "Europe/Oslo"}) == "2026-12-10"
+    assert data.quote_date({"regularMarketTime": 1796859000, "exchangeTimezoneName": "America/New_York"}) == "2026-12-09"
+    assert data.quote_date({}) is None
+
+
+def test_closes_come_with_the_date_of_the_last_close():
+    # The 9 Dec 2026 run: Yahoo's history still ended on 8 Dec, and the job could not tell. Now it can.
+    days = pd.to_datetime(["2026-12-04", "2026-12-07", "2026-12-08"])
+    table = pd.DataFrame({"ADBE": [218.60, 214.91, 220.58], "OBX.OL": [2039.98, float("nan"), float("nan")]}, index=days)
+    closes, last_dates = data.closes_and_last_dates(["ADBE", "OBX.OL", "GONE"], fetch_closes=lambda tickers: table)
+    assert closes == {"ADBE": [218.60, 214.91, 220.58], "OBX.OL": [2039.98], "GONE": []}
+    assert last_dates == {"ADBE": "2026-12-08", "OBX.OL": "2026-12-04", "GONE": None}

@@ -1835,6 +1835,20 @@ def one_line_per_company(rows):
     return list(kept.values())
 
 
+def quote_date(row):
+    """The day of a Yahoo quote's last trade, in the exchange's own time zone, as "2026-12-09" (None if Yahoo gave no
+    time). The nightly job checks that the price history reaches this day, so no return is worked out from old prices.
+    """
+    import datetime
+    import zoneinfo
+
+    seconds, zone = row.get("regularMarketTime"), row.get("exchangeTimezoneName")
+    if seconds is None:
+        return None
+    moment = datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc)
+    return moment.astimezone(zoneinfo.ZoneInfo(zone)).strftime("%Y-%m-%d") if zone else moment.strftime("%Y-%m-%d")
+
+
 def screen_universe(nok_per_usd, min_market_cap_usd_millions, us_exchanges, sectors, fetch_rows=fetch_yahoo_screen_rows):
     """List every US and Oslo company worth more than min_market_cap_usd_millions, one row per company, with its sector
     (Yahoo's list carries none, so it is asked one sector at a time), price and 52-week high in the currency it trades
@@ -1861,6 +1875,7 @@ def screen_universe(nok_per_usd, min_market_cap_usd_millions, us_exchanges, sect
                 "sector": row["sector"],
                 "currency": row.get("currency"),
                 "price": row.get("regularMarketPrice"),
+                "quote_date": quote_date(row),
                 "high_52_weeks": row.get("fiftyTwoWeekHigh"),
                 "market_cap_usd_millions": None if market_cap is None else market_cap * usd_per_unit[market] / MILLION,
             })
@@ -1963,15 +1978,24 @@ def fetch_yahoo_closes(tickers):
         list(tickers), period=SCREEN_PRICE_PERIOD, auto_adjust=True, progress=False)["Close"])
 
 
-def closes_by_ticker(tickers, fetch_closes=fetch_yahoo_closes):
-    """Get each share's closing prices, oldest first, as {"AAPL": [271.2, 273.9, ...]}. Days a share did not trade (an
-    Oslo holiday, or a US one) are left out of that share's list, not filled in. A share with no prices gets an empty list.
+def closes_and_last_dates(tickers, fetch_closes=fetch_yahoo_closes):
+    """Get each share's closing prices, oldest first, as {"AAPL": [271.2, 273.9, ...]}, and the date of each share's
+    last close, as {"AAPL": "2026-12-09"}, so the nightly job can tell whether Yahoo's history is up to date. Days a
+    share did not trade (an Oslo holiday, or a US one) are left out of its list, not filled in. A share with no prices
+    gets an empty list and no date (None).
     """
     table = fetch_closes(tickers)
-    return {
-        ticker: [float(close) for close in table[ticker].dropna()] if ticker in table.columns else []
-        for ticker in tickers
-    }
+    closes, last_dates = {}, {}
+    for ticker in tickers:
+        column = table[ticker].dropna() if ticker in table.columns else None
+        closes[ticker] = [] if column is None else [float(close) for close in column]
+        last_dates[ticker] = column.index[-1].strftime("%Y-%m-%d") if column is not None and len(column) else None
+    return closes, last_dates
+
+
+def closes_by_ticker(tickers, fetch_closes=fetch_yahoo_closes):
+    """Get each share's closing prices, oldest first, as {"AAPL": [271.2, 273.9, ...]}, without their dates."""
+    return closes_and_last_dates(tickers, fetch_closes)[0]
 
 
 # ---------------------------------------------------------------------------
