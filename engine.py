@@ -28,43 +28,70 @@ def last_year_growth(company):
     return valuation.revenue_growth(revenue, prior)
 
 
-def industry_margin_cap(industry):
-    """Look up the industry's margin cap in INDUSTRY_MARGIN_CAPS, ignoring capitals and spaces at the ends, because Yahoo
-    and Financial Modeling Prep can write the same name slightly differently. Returns None for an unknown or missing industry.
+def industry_key(industry):
+    """Write an industry name the way the lookups compare it: no capitals, no spaces at the ends, and one kind of dash with
+    a space either side, because Yahoo has written "Utilities—Regulated Electric" as well as "Utilities - Regulated Electric",
+    and Financial Modeling Prep can differ slightly again.
+    """
+    plain = industry.replace("\u2014", "-").replace("\u2013", "-")
+    return " - ".join(part.strip() for part in plain.split("-")).strip().casefold()
+
+
+def damodaran_industry(industry):
+    """Find the name of the Damodaran industry a Yahoo Finance industry uses (assumptions.YAHOO_TO_DAMODARAN), for example
+    "Restaurant/Dining" for "Restaurants". Returns None for a missing industry or one the map does not know.
     """
     if not industry:
         return None
-    wanted = industry.strip().casefold()
-    for name, cap in assumptions.INDUSTRY_MARGIN_CAPS.items():
-        if name.casefold() == wanted:
-            return cap
+    wanted = industry_key(industry)
+    for name, row in assumptions.YAHOO_TO_DAMODARAN.items():
+        if industry_key(name) == wanted:
+            return row
     return None
+
+
+def damodaran_figures(industry):
+    """Look up the Damodaran figures for a Yahoo Finance industry: its unlevered beta, cost of capital, return on capital
+    and operating margin. Returns None when the industry is missing or unknown, and for banks, brokers and insurers,
+    whose figures mean little (assumptions.DAMODARAN_FINANCIAL_INDUSTRIES).
+    """
+    name = damodaran_industry(industry)
+    if name is None or name in assumptions.DAMODARAN_FINANCIAL_INDUSTRIES:
+        return None
+    unlevered_beta, cost_of_capital, return_on_capital, operating_margin = assumptions.DAMODARAN_INDUSTRIES[name]
+    return {"name": name, "unlevered_beta": unlevered_beta, "cost_of_capital": cost_of_capital,
+            "return_on_capital": return_on_capital, "operating_margin": operating_margin}
+
+
+def industry_figure(industry, figure):
+    """Return one of the industry's Damodaran figures (see damodaran_figures), or None when it has none."""
+    figures = damodaran_figures(industry)
+    return None if figures is None else figures[figure]
+
+
+def industry_margin_cap(industry):
+    """Return the industry's operating margin, the highest a fast grower's margin target may reach, or None for an
+    industry with no figure."""
+    return industry_figure(industry, "operating_margin")
+
+
+def highest_industry_margin_cap():
+    """Return the highest operating margin of any industry with figures, the cap a fast grower gets when its own industry
+    has none (Haavard's choice, 4 Dec 2026)."""
+    return max(
+        row[3] for name, row in assumptions.DAMODARAN_INDUSTRIES.items()
+        if name not in assumptions.DAMODARAN_FINANCIAL_INDUSTRIES
+    )
 
 
 def industry_unlevered_beta(industry):
-    """Look up the industry's unlevered beta in INDUSTRY_UNLEVERED_BETA, ignoring capitals and spaces at the ends.
-    Returns None for an unknown or missing industry.
-    """
-    if not industry:
-        return None
-    wanted = industry.strip().casefold()
-    for name, beta in assumptions.INDUSTRY_UNLEVERED_BETA.items():
-        if name.casefold() == wanted:
-            return beta
-    return None
+    """Return the industry's unlevered beta, or None for an industry with no figure."""
+    return industry_figure(industry, "unlevered_beta")
 
 
 def industry_return_on_capital(industry):
-    """Look up the industry's return on capital in INDUSTRY_RETURN_ON_CAPITAL, ignoring capitals and spaces at the ends,
-    the same way as the cost of capital. Returns None for an unknown or missing industry.
-    """
-    if not industry:
-        return None
-    wanted = industry.strip().casefold()
-    for name, rate in assumptions.INDUSTRY_RETURN_ON_CAPITAL.items():
-        if name.casefold() == wanted:
-            return rate
-    return None
+    """Return the industry's return on capital, or None for an industry with no figure (including Damodaran's NA rows)."""
+    return industry_figure(industry, "return_on_capital")
 
 
 def add_return_on_capital(company, profile_lookup=None):
@@ -77,16 +104,8 @@ def add_return_on_capital(company, profile_lookup=None):
 
 
 def industry_cost_of_capital(industry):
-    """Look up the industry's average cost of capital in INDUSTRY_COST_OF_CAPITAL, ignoring capitals and spaces at the
-    ends, the same way as the margin caps. Returns None for an unknown or missing industry.
-    """
-    if not industry:
-        return None
-    wanted = industry.strip().casefold()
-    for name, rate in assumptions.INDUSTRY_COST_OF_CAPITAL.items():
-        if name.casefold() == wanted:
-            return rate
-    return None
+    """Return the industry's average cost of capital (WACC), or None for an industry with no figure."""
+    return industry_figure(industry, "cost_of_capital")
 
 
 def fast_grower_plan(company):
@@ -109,7 +128,7 @@ def fast_grower_plan(company):
     margin = valuation.operating_margin(company["ebit"], company["revenue"])
     peer_median = valuation.median_of_available(company.get("peer_operating_margin") or [], assumptions.MINIMUM_PEERS)
     own_cap = industry_margin_cap(company.get("industry"))
-    cap = own_cap if own_cap is not None else max(assumptions.INDUSTRY_MARGIN_CAPS.values())
+    cap = own_cap if own_cap is not None else highest_industry_margin_cap()
     cyclical = (
         valuation.is_cyclical(company.get("industry"), assumptions.CYCLICAL_INDUSTRIES)
         and company.get("loss_year") is True and own_cap is not None

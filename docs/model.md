@@ -951,6 +951,32 @@ beta, and adds back this company's own debt (`WACC` rows 32-38, `valuation.debt_
 The workbook's base case keeps Yahoo's beta in C9, so every earlier figure still matches. The website uses the industry
 beta by default (Haavard, 6 Dec 2026), with a tick box to use Yahoo's beta instead.
 
+## Industry figures from Damodaran (the industry map)
+
+Four numbers in the model are borrowed from a company's whole industry rather than from the company itself, because an
+average over many firms is less noisy than one firm's own history: the unlevered beta (see above), the industry's cost
+of capital (the "WACC against the industry" check), its return on capital (what new money earns in the terminal value)
+and its operating margin (the highest a fast grower's margin target may reach).
+
+All four come from one table, `assumptions.DAMODARAN_INDUSTRIES`: Damodaran's 94 US industries, data as of January
+2026, from his pages Betas.html, wacc.html, EVA.html and margin.html. A second table, `assumptions.YAHOO_TO_DAMODARAN`,
+says which of his rows each of Yahoo Finance's 145 industries uses (`engine.damodaran_figures`). A test fails if Yahoo's
+list (as of 10 Dec 2026) has an industry the map leaves out.
+
+Example, McDonald's (Yahoo: Restaurants, Damodaran: Restaurant/Dining): unlevered beta 0.78, cost of capital 7.16%,
+return on capital 18.36%, operating margin 15.79%. Before the map it had none of these: its own beta, and new money
+in the terminal value earning only the WACC, so growth added nothing.
+
+Two rules:
+
+- Banks, brokers and insurers (Damodaran's nine financial industries) get no figures. For them debt is raw material,
+  so an unlevered beta, a return on capital and an operating margin mean little. They keep their own (limited) beta,
+  as before.
+- Where Damodaran's return on capital is NA, or below the WACC, new money earns the WACC (Haavard's option C).
+
+The software, semiconductor and computer rows are the ones already in the Excel model (WACC C32, checks C19 and C31,
+starting point C96), so Adobe's figures do not change.
+
 ## The stock screen: oversold, but still healthy
 
 Haavard's screen (7 Dec 2026) looks for stocks whose price fell much more than their business did. The limits are in

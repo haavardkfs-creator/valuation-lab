@@ -374,11 +374,15 @@ def other_company():
     return fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, longName="Example Corp"))
 
 
-def low_wacc_company(debt, beta=-0.95):
+def low_wacc_company(monkeypatch, debt, beta=-0.95):
     """A stand-in for a company whose WACC is very low: a Norwegian oil producer (78% tax ceiling, so debt's after-tax
     cost is only 22% of the 5.69% floor) with a beta held at the 0.24 floor and a lot of debt. Since the WACC limits
     (10 Dec 2026), a negative beta alone can no longer pull the WACC down; borrowing still can. Debt in $ millions.
+    Since the industry map (10 Dec 2026) oil producers have a Damodaran beta, so here the map leaves their industry out,
+    to keep the company's own beta at the floor.
     """
+    no_oil_row = {name: row for name, row in assumptions.YAHOO_TO_DAMODARAN.items() if name != "Oil & Gas E&P"}
+    monkeypatch.setattr(assumptions, "YAHOO_TO_DAMODARAN", no_oil_row)
     income = dict(ADOBE_YAHOO_INCOME, **{"Tax Provision": (8500e6, 1371e6)})      # 97% of 8,734 pre-tax income
     balance = dict(ADOBE_YAHOO_BALANCE, **{"Long Term Debt": (debt * 1e6, 4129e6)})
     info = dict(ADOBE_YAHOO_INFO, beta=beta, country="Norway", industry="Oil & Gas E&P")
@@ -525,7 +529,7 @@ def test_a_loss_maker_with_a_negative_operating_margin_shows_its_overview_number
 
 
 def test_a_discount_rate_that_is_too_low_also_keeps_the_overview_and_history(monkeypatch):
-    odd = low_wacc_company(debt=400_000)                                      # debt 81% of the capital
+    odd = low_wacc_company(monkeypatch, debt=400_000)                                      # debt 81% of the capital
     page = run_page(monkeypatch, ticker="odd", yahoo=odd)
     assert_footer_and_no_crash(page)
     assert "must be lower than the discount rate" in texts(page.error)[0]
@@ -533,7 +537,7 @@ def test_a_discount_rate_that_is_too_low_also_keeps_the_overview_and_history(mon
 
 
 def test_a_wacc_at_or_below_terminal_growth_shows_a_plain_error(monkeypatch):
-    odd = low_wacc_company(debt=400_000)                                      # pulls the WACC below 2.5%
+    odd = low_wacc_company(monkeypatch, debt=400_000)                                      # pulls the WACC below 2.5%
     page = run_page(monkeypatch, ticker="odd", yahoo=odd)
     assert_footer_and_no_crash(page)
     assert "must be lower than the discount rate" in texts(page.error)[0]
@@ -621,7 +625,7 @@ def test_a_very_low_wacc_still_draws_the_heatmap_with_the_impossible_cells_left_
     # A lot of cheap (78% tax) debt pulls the WACC to about 4%: fine for the DCF, but the heatmap's lower rows (down
     # to 3 points lower) have a WACC at or below some of its terminal growth rates (up to 3.5%), where the formula has
     # no answer. Those cells stay blank and the rest of the table is drawn.
-    low_beta = low_wacc_company(debt=60_000)
+    low_beta = low_wacc_company(monkeypatch, debt=60_000)
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert_footer_and_no_crash(page)
     assert not page.error
@@ -698,7 +702,7 @@ def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_cau
 
 
 def test_the_checks_tab_lists_every_input_the_model_limited_and_why(monkeypatch):
-    page = run_page(monkeypatch, ticker="lowb", yahoo=low_wacc_company(debt=60_000))
+    page = run_page(monkeypatch, ticker="lowb", yahoo=low_wacc_company(monkeypatch, debt=60_000))
     lines = texts(tab_named(page, "Checks").markdown)
     assert "**Inputs the model limited**" in lines
     tax = next(line for line in lines if line.startswith("**Tax rate:**"))
@@ -725,7 +729,7 @@ def test_the_limit_sentences_name_the_oecd_ceiling_and_the_highest_industry_beta
 
 def test_a_low_wacc_company_gets_the_cautions_on_the_page(monkeypatch):
     # The cautions moved from under the charts into the "Does it hold up?" tab (4 Dec 2026), as its fifth row.
-    low_beta = low_wacc_company(debt=60_000)                                        # WACC about 4%
+    low_beta = low_wacc_company(monkeypatch, debt=60_000)                                        # WACC about 4%
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
@@ -1262,7 +1266,7 @@ def test_when_the_reader_sets_a_wacc_the_page_still_shows_the_models_own_build(m
 
 
 def test_a_very_low_wacc_company_still_gets_its_wacc_table(monkeypatch):
-    low_beta = low_wacc_company(debt=60_000)
+    low_beta = low_wacc_company(monkeypatch, debt=60_000)
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert not page.exception
     assert wacc_table_of(page).loc["Beta", "Value"] == "0.24 (observed -0.95)"     # -0.30 adjusted, held at the floor
@@ -5080,7 +5084,7 @@ def test_the_margin_target_is_capped_raise_only_and_needs_peers(no_cyclical_indu
     capped = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
     assert capped["target_margin"] == pytest.approx(0.3533)                             # Damodaran's semiconductors
     unknown = app.fast_grower_plan(amd_like(peer_operating_margin=[0.40, 0.50, 0.60], industry="Widgets"))
-    assert unknown["target_margin"] == pytest.approx(0.3533)        # not in the table: the highest known cap (Haavard, 4 Dec 2026)
+    assert unknown["target_margin"] == pytest.approx(0.4354)        # not in the table: the highest known cap, Tobacco (Haavard, 4 Dec 2026)
     assert unknown["cap_is_own_industry"] is False
     below = app.fast_grower_plan(amd_like(peer_operating_margin=[0.20, 0.25, 0.30], industry=None))
     assert below["target_margin"] == pytest.approx(0.25)            # a peer median under the cap is used as it is
@@ -5098,10 +5102,10 @@ def test_the_starting_point_note_explains_a_fast_growers_forecast(no_cyclical_in
     capped = app.starting_point_note(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
     assert "to 35.3% by year 5 (capped at its industry's 35.3% (Damodaran, January 2026))" in capped
     no_cap = app.starting_point_note(amd_like(industry=None))
-    assert ("(its peers' median, below the highest industry margin we have, 35.3% (Damodaran, January 2026), because its "
+    assert ("(its peers' median, below the highest industry margin we have, 43.5% (Damodaran, January 2026), because its "
             "own industry has no figure)") in no_cap
     no_cap_high = app.starting_point_note(amd_like(industry=None, peer_operating_margin=[0.55, 0.579, 0.62]))
-    assert "to 35.3% by year 5 (capped at the highest industry margin we have, 35.3%" in no_cap_high
+    assert "to 43.5% by year 5 (capped at the highest industry margin we have, 43.5%" in no_cap_high
     assert "already at or above its peers'" in app.starting_point_note(amd_like(ebit=34639 * 0.6))
     assert "too few peers to compare with" in app.starting_point_note(amd_like(peer_operating_margin=[]))
     plain = app.starting_point_note(amd_like(revenue=28000))
