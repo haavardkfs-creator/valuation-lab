@@ -673,6 +673,10 @@ Yahoo can be nonsense, and then every discounted cash flow is too.
 - Live results, 9 Dec 2026 (with the tax ceiling): Aker BP $18.84 → $16.23 (market $32.34), Equinor $64.24 →
   $48.79 ($39.74), ExxonMobil $74.62 → $72.76 ($163.31), Coca-Cola $34.70 → $33.65 ($96.08), McDonald's $163.04 →
   $156.07 ($282.30). The four home screen examples move by under 2%.
+- The page says so (analyst review fix, PR 3): under the checks in "Does it hold up?", an "Inputs the model limited"
+  block has one line per input that hit a limit, with the figure from the data, the figure used and why, and a
+  caption naming the sources. Nothing is shown when every input was inside the limits, and never for Adobe.
+  `engine.limited_inputs`, `app.limit_sentence`.
 - The plan said a BBB floor (6.40%). Claude chose AAA instead: a BBB floor would charge A-rated companies like
   Coca-Cola more than they really pay; a floor should only remove what is impossible.
 

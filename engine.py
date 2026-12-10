@@ -249,6 +249,34 @@ def last_year_tax_rate(company):
     return valuation.ratio_or_none(company["income_tax"], company["income_before_tax"])
 
 
+def limited_inputs(company):
+    """List the WACC and forecast inputs that hit one of the model's limits (analyst review fix, 10 Dec 2026), so the
+    page can say so: for each, which input ("tax_rate", "cost_of_debt" or "beta"), the figure from the data, the figure
+    used, and which limit ("petroleum", "oecd", "aaa_floor", "beta_floor" or "beta_ceiling"). Adobe's inputs are the
+    Excel model's own and never limited. An empty list when nothing hit a limit.
+    """
+    if is_base_case(company):
+        return []
+    limited = []
+    rate = last_year_tax_rate(company)
+    ceiling = company_tax_ceiling(company)
+    if rate is not None and rate > ceiling:
+        kind = "oecd" if ceiling == assumptions.TAX_CEILING else "petroleum"
+        limited.append({"input": "tax_rate", "reported": rate, "used": ceiling, "limit": kind})
+    if "pre_tax_cost_of_debt" not in company:
+        estimate = valuation.estimate_pre_tax_cost_of_debt(company["interest_expense"], company["debt"])
+        floor = cost_of_debt_floor(company)
+        if estimate < floor:
+            limited.append({"input": "cost_of_debt", "reported": estimate, "used": floor, "limit": "aaa_floor"})
+    if company.get("industry_unlevered_beta") is None:
+        adjusted = valuation.adjusted_beta(company["beta"], assumptions.BETA_WEIGHT_ON_OBSERVED, assumptions.MARKET_BETA)
+        used = valuation.keep_within(adjusted, assumptions.BETA_FLOOR, assumptions.BETA_CEILING)
+        if used != adjusted:
+            kind = "beta_floor" if used == assumptions.BETA_FLOOR else "beta_ceiling"
+            limited.append({"input": "beta", "reported": company["beta"], "adjusted": adjusted, "used": used, "limit": kind})
+    return limited
+
+
 def tax_rate_was_replaced(company):
     """Say whether the forecast uses the normal tax rate because last year's was negative."""
     rate = last_year_tax_rate(company)

@@ -697,6 +697,32 @@ def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_cau
                for caption in captions)                                                                   # checks C33
 
 
+def test_the_checks_tab_lists_every_input_the_model_limited_and_why(monkeypatch):
+    page = run_page(monkeypatch, ticker="lowb", yahoo=low_wacc_company(debt=60_000))
+    lines = texts(tab_named(page, "Checks").markdown)
+    assert "**Inputs the model limited**" in lines
+    tax = next(line for line in lines if line.startswith("**Tax rate:**"))
+    assert tax == ("**Tax rate:** 97.32% last year, so the forecast uses 78.00%, the highest rate Norway charges on oil and "
+                   "gas profit (22% company tax plus 71.8% special tax).")
+    assert any(line.startswith("**Cost of debt:**") and "uses 5.69%" in line for line in lines)
+    assert any(line.startswith("**Beta:** -0.95 measured (-0.30 after") and "uses 0.24" in line for line in lines)
+    [note] = [c for c in texts(tab_named(page, "Checks").caption) if c.startswith("A figure this far from normal")]
+    assert "Norsk Petroleum" in note and "Damodaran, rating spreads" in note and "Damodaran, betas by industry" in note
+
+
+def test_adobe_has_no_limited_inputs_on_the_checks_tab(monkeypatch):
+    assert "**Inputs the model limited**" not in texts(tab_named(run_page(monkeypatch), "Checks").markdown)
+
+
+def test_the_limit_sentences_name_the_oecd_ceiling_and_the_highest_industry_beta():
+    tax = app.limit_sentence({"input": "tax_rate", "reported": 0.9833, "used": 0.3613, "limit": "oecd"})
+    assert tax == ("**Tax rate:** 98.33% last year, so the forecast uses 36.13%, the highest combined corporate tax rate "
+                   "in any OECD country (France).")
+    beta = app.limit_sentence({"input": "beta", "reported": 2.318, "adjusted": 1.8787, "used": 1.69, "limit": "beta_ceiling"})
+    assert beta == ("**Beta:** 2.32 measured (1.88 after the usual pull towards 1), so the WACC uses 1.69, the highest beta "
+                    "of any whole industry (Software, Internet).")
+
+
 def test_a_low_wacc_company_gets_the_cautions_on_the_page(monkeypatch):
     # The cautions moved from under the charts into the "Does it hold up?" tab (4 Dec 2026), as its fifth row.
     low_beta = low_wacc_company(debt=60_000)                                        # WACC about 4%

@@ -1739,6 +1739,49 @@ def checks_headline(rows):
     return headline
 
 
+# What the page says about each limit an input can hit (see engine.limited_inputs), and where the limit comes from.
+LIMIT_REASONS = {
+    "petroleum": ("the highest rate Norway charges on oil and gas profit (22% company tax plus 71.8% special tax)",
+                  "Norsk Petroleum, the petroleum tax system"),
+    "oecd": ("the highest combined corporate tax rate in any OECD country (France)",
+             "Tax Foundation, Corporate Tax Rates around the World, 2025"),
+    "aaa_floor": ("the risk-free rate plus what the best-rated (AAA) companies pay, because nobody borrows cheaper",
+                  "Damodaran, rating spreads for large non-financial firms, January 2026"),
+    "beta_floor": ("the lowest beta of any whole industry (Utility, General)", "Damodaran, betas by industry, January 2026"),
+    "beta_ceiling": ("the highest beta of any whole industry (Software, Internet)", "Damodaran, betas by industry, January 2026"),
+}
+
+
+def limit_sentence(limited):
+    """Say in one sentence what one limited input was in the data, what the model used instead, and why, for example
+    "Tax rate: 97.13% last year, so the forecast uses 78.00%, the highest rate Norway charges on oil and gas profit".
+    """
+    reason, _ = LIMIT_REASONS[limited["limit"]]
+    if limited["input"] == "tax_rate":
+        return (f"**Tax rate:** {precise_percent(limited['reported'])} last year, so the forecast uses "
+                f"{precise_percent(limited['used'])}, {reason}.")
+    if limited["input"] == "cost_of_debt":
+        return (f"**Cost of debt:** interest divided by debt gives {precise_percent(limited['reported'])}, so the WACC uses "
+                f"{precise_percent(limited['used'])}, {reason}.")
+    return (f"**Beta:** {limited['reported']:.2f} measured ({limited['adjusted']:.2f} after the usual pull towards 1), so "
+            f"the WACC uses {limited['used']:.2f}, {reason}.")
+
+
+def draw_limited_inputs(company):
+    """Draw, under the checks, one line for each input from the data that was outside the model's limits and what the
+    model used instead (see engine.limited_inputs). Nothing is drawn when every input was inside them.
+    """
+    limited = engine.limited_inputs(company)
+    if not limited:
+        return
+    st.markdown("**Inputs the model limited**")
+    for item in limited:
+        st.markdown(limit_sentence(item))
+    sources = dict.fromkeys(LIMIT_REASONS[item["limit"]][1] for item in limited)
+    st.caption("A figure this far from normal is usually one unusual year, not a lasting one. Limits from: "
+               + "; ".join(sources) + ".")
+
+
 def draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
     """Draw the "Does it hold up?" tab: a headline saying how many checks pass, then one row per check with its
     verdict in words, one sentence with the numbers, a ? with the idea and where the outside figure comes from.
@@ -1756,6 +1799,7 @@ def draw_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate):
             st.markdown(f"**{CHECK_STATUS_WORDS[row['status']]}: {row['title']}**", help=row["help"])
             st.markdown(row["sentence"])
             st.caption(row["source"])
+    draw_limited_inputs(company)
 
 
 def football_field_headline(company_name, above, total):

@@ -735,10 +735,14 @@
   Norwegian oil and gas producers, 36.13% (highest OECD rate) for everyone else, Haavard's pick. Aker BP −$15.25 →
   $18.85. Excel rows: `starting point` 122-131 (steps in the project files, review-fixes/tax-ceiling-excel-steps.md).
   Yahoo's figures now carry the company's industry and country. 15 new tests.
-- Done (this pull request): a floor on the estimated cost of debt (risk-free + 0.40%, the AAA spread, 5.69% today) and
+- Done: a floor on the estimated cost of debt (risk-free + 0.40%, the AAA spread, 5.69% today) and
   a range for a company's own beta (0.24 to 1.69, Damodaran's industry betas), analyst review fix, PR 2 of the plan,
   10 Dec 2026. Aker BP $16.23, Equinor $48.79. Excel rows: `starting point` 133-146 (steps in the project files,
   review-fixes/debt-and-beta-excel-steps.md). 10 new tests; 5 low-WACC page tests now get their low WACC from debt.
-- Next: a Checks tab line for every input that hit a limit.
+- Done (this pull request): "Inputs the model limited" under the checks in "Does it hold up?": one line per input that
+  hit the tax ceiling, the cost of debt floor or the beta range, with the figure from the data, the figure used and
+  the source (analyst review fix, PR 3 of the plan, 10 Dec 2026). 7 new tests. The WACC limits (fix 1) are complete.
+- Next (separate threads): one Damodaran industry table and a map from every Yahoo industry (PRs 4-6), then the bank
+  page (PRs 8-9).
 - Open: the full Damodaran tax method (move every company to its marginal rate over the forecast, marginal rate in
   the terminal value). Not planned.
