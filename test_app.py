@@ -196,7 +196,7 @@ def test_adobe_falls_back_to_the_snapshot_when_yahoo_cannot_be_reached(monkeypat
     page = run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)
     assert_footer_and_no_crash(page)
     assert any("could not be reached" in warning for warning in texts(page.warning))
-    assert metrics(page)["DCF implied price"] == "$272.22"                 # checks C39 (Yahoo's beta, pays for growth)
+    assert metrics(page)["DCF implied price"] == "$436.42"                 # checks C55 (Yahoo's beta, stable stage)
     assert market_price_of(page) == "$251.47"
 
 
@@ -237,7 +237,7 @@ def test_the_page_shows_the_base_case_sentence_under_the_price(monkeypatch):
 
     page = run_page(monkeypatch, yahoo=BrokenTicker, yahoo_beta=True)          # the snapshot, so the exact Excel numbers
     assert_footer_and_no_crash(page)
-    price = 272.21597040861394                                                  # checks C39
+    price = 436.4197375317413                                                   # checks C55
     assert story_of(page) == app.price_story("Adobe Inc.", 0.081, 0.3765, price, price / 251.47 - 1, 251.47)
 
 
@@ -282,9 +282,9 @@ def test_the_page_shows_a_hint_under_each_slider_with_adobes_dollars_per_point(m
     page = snapshot_page(monkeypatch)
     assert_footer_and_no_crash(page)
     shown = [text.replace("\\$", "$") for text in texts(page.caption)]
-    # One margin point on Adobe's base case is $6.82 a share with the terminal value that pays for its growth
-    # ($7.25 with the old one, checked by hand in test_valuation.py): valuation.run_full_dcf, margins +1 point.
-    assert "More profit kept from each dollar of sales. +1 pt ≈ +$6.82 a share." in shown
+    # One margin point on Adobe's base case is $11.03 a share with the stable stage ($6.82 before it, $7.25 with the
+    # old terminal value, checked by hand in test_valuation.py): valuation.run_full_dcf, margins +1 point.
+    assert "More profit kept from each dollar of sales. +1 pt ≈ +$11.03 a share." in shown
     assert any(text.startswith(app.SLIDER_HINTS["growth_rates"] + " +1 pt ≈ +$") for text in shown)
     assert any(text.startswith(app.SLIDER_HINTS["terminal_growth_rate"] + " +1 pt ≈ +$") for text in shown)
 
@@ -294,17 +294,17 @@ def test_the_bear_and_bull_buttons_give_the_scenarios_sheets_prices_and_base_put
     page.button(key="preset_bear").click().run()
     assert page.slider(key=app.GROWTH_KEY).value == -2.0 and page.slider(key=app.MARGIN_KEY).value == -5.0
     # The scenarios sheet's C19 and E19 ($248.29, $370.49) use the old terminal value; these are valuation.run_full_dcf
-    # with the same shifts and the terminal value that pays for its growth (checks rows 31-39).
-    assert metrics(page)["DCF implied price"] == "$219.84"
+    # with the same shifts, the terminal value that pays for its growth and the stable stage (checks rows 31-55).
+    assert metrics(page)["DCF implied price"] == "$350.23"
     page.button(key="preset_bull").click().run()
-    assert metrics(page)["DCF implied price"] == "$331.54"
+    assert metrics(page)["DCF implied price"] == "$534.58"
     page.slider(key=app.TERMINAL_GROWTH_KEY).set_value(0.03).run()
     page.checkbox(key=app.WACC_TICK_KEY).check().run()
     page.button(key="preset_base").click().run()
     assert page.slider(key=app.GROWTH_KEY).value == 0.0 and page.slider(key=app.MARGIN_KEY).value == 0.0
-    assert page.slider(key=app.TERMINAL_GROWTH_KEY).value == assumptions.TERMINAL_GROWTH_RATE
+    assert page.slider(key=app.TERMINAL_GROWTH_KEY).value == assumptions.STABLE_GROWTH_RATE
     assert page.checkbox(key=app.WACC_TICK_KEY).value is False
-    assert metrics(page)["DCF implied price"] == "$272.22"                  # checks C39
+    assert metrics(page)["DCF implied price"] == "$436.42"                  # checks C55
     assert_footer_and_no_crash(page)
 
 
@@ -463,8 +463,9 @@ def test_another_companys_price_is_the_starting_point_dcf(monkeypatch):
         shares=company["shares"],
         debt=company["debt"],
         cash_and_investments=company["cash_and_investments"],
-        terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,
+        terminal_growth_rate=assumptions.STABLE_GROWTH_RATE,
         pay_for_growth=True,              # no industry figure for this made-up company, so new money earns the WACC
+        stable_beta=assumptions.STABLE_BETA,
     )
     assert metrics(page)["DCF implied price"] == app.dollars(expected["implied_share_price"])
     # ... and it is not the price Adobe's hand-chosen assumptions would give.
@@ -638,9 +639,9 @@ def test_a_very_low_wacc_still_draws_the_heatmap_with_the_impossible_cells_left_
     wacc_table = next(element.value for element in page.table if element.value.index.name == "WACC")
     assert wacc_table.iloc[0].isna().all()                                  # the lowest WACC is below every growth rate
     base_row, base_column = assumptions.HEATMAP_WACC_OFFSETS.index(0.0), assumptions.HEATMAP_TERMINAL_GROWTH_RATES.index(
-        assumptions.TERMINAL_GROWTH_RATE
+        assumptions.STABLE_GROWTH_RATE
     )
-    assert wacc_table.iloc[base_row, base_column] > 0
+    assert not pd.isna(wacc_table.iloc[base_row, base_column])             # the base case has an answer
     assert wacc_table.iloc[-1].notna().all()                                # three points higher: every cell has an answer
 
 
@@ -680,7 +681,7 @@ def test_a_high_terminal_value_share_gets_a_caution():
 
 def test_a_small_gap_between_wacc_and_terminal_growth_gets_a_caution():
     [caution] = app.terminal_value_cautions(dcf_figures(0.60, 0.05), 0.025)
-    assert "WACC (5.00%) is only 2.5 points above terminal growth (2.50%)" in caution
+    assert "WACC after the forecast (5.00%) is only 2.5 points above terminal growth (2.50%)" in caution
 
 
 def test_both_cautions_can_appear_together():
@@ -696,9 +697,10 @@ def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_cau
     page = run_page(monkeypatch, yahoo_beta=True)
     assert not page.warning
     captions = texts(page.caption)
-    assert any("The terminal value is 66% of the enterprise value." in caption for caption in captions)   # checks C37 / C38
-    assert any("the company puts back 8.5% of its after-tax operating profit every year" in caption
-               for caption in captions)                                                                   # checks C33
+    # With the stable stage (checks C53 / C54 on the snapshot price) the terminal value's share rises from 66% to 79%.
+    assert any("The terminal value is 79% of the enterprise value." in caption for caption in captions)
+    assert any("the company puts back 18.0% of its after-tax operating profit every year" in caption
+               for caption in captions)                                                                   # checks C49
 
 
 def test_the_checks_tab_lists_every_input_the_model_limited_and_why(monkeypatch):
@@ -734,8 +736,9 @@ def test_a_low_wacc_company_gets_the_cautions_on_the_page(monkeypatch):
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
     assert "**Worth a second look: How much rests on the far future**" in lines
-    assert any("only" in line and "points above terminal growth" in line for line in lines)
-    assert any("comes from after year 5" in line for line in lines)
+    # Its stable-stage WACC (6.40%) sits only 1.1 points above the 5.29% stable growth. Its terminal value is no longer
+    # above 75% of its value, because that higher stable WACC discounts the years after the forecast more.
+    assert any("The WACC after the forecast (6.40%) is only 1.1 points above terminal growth (5.29%)" in line for line in lines)
 
 
 # ---------------------------------------------------------------------------
@@ -1105,7 +1108,7 @@ def test_the_page_shows_what_the_model_assumes_for_adobe_year_by_year(monkeypatc
 def test_the_assumptions_line_says_where_they_come_from_and_what_the_sliders_do(monkeypatch):
     page = run_page(monkeypatch)
     [line] = [caption for caption in texts(page.caption) if caption.startswith("Adobe's assumptions")]
-    assert "hand-chosen" in line and "2.50%" in line
+    assert "hand-chosen" in line and "5.29%" in line
     assert "growth by +0.0 points" in line and "operating margin by +0.0 points" in line
 
 
@@ -1725,7 +1728,7 @@ def test_the_pages_implied_figures_match_the_solver_for_the_pages_price(monkeypa
     page = run_page(monkeypatch, yahoo=adobe_with_four_years())
     company = data.get_company_data_with_fallback("ADBE")[0]
     answers = valuation.reverse_dcf(
-        app.build_dcf_inputs(app.apply_beta_choice(company, False), 0, 0), company["share_price"], assumptions.TERMINAL_GROWTH_RATE, None,
+        app.build_dcf_inputs(app.apply_beta_choice(company, False), 0, 0), company["share_price"], assumptions.STABLE_GROWTH_RATE, None,
         assumptions.REVERSE_DCF_SEARCH_RANGE, assumptions.REVERSE_DCF_TOLERANCE,
     )
     assert metrics(page)["Operating margin it implies"] == app.percent(answers["margin"]["implied_average"])
@@ -1815,7 +1818,7 @@ def test_the_tables_prices_are_the_models_for_each_pair_of_shifts(monkeypatch):
     table = margin_growth_table_of(page)
     company = data.get_company_data_with_fallback("ADBE")[0]
     expected = valuation.margin_growth_table(
-        app.build_dcf_inputs(app.apply_beta_choice(company, False), 0, 0), assumptions.TERMINAL_GROWTH_RATE, None,
+        app.build_dcf_inputs(app.apply_beta_choice(company, False), 0, 0), assumptions.STABLE_GROWTH_RATE, None,
         assumptions.MARGIN_GROWTH_TABLE_MARGIN_SHIFTS, assumptions.MARGIN_GROWTH_TABLE_GROWTH_SHIFTS,
     )
     assert table.to_numpy().flatten().tolist() == pytest.approx([price for row in expected["prices"] for price in row])
@@ -2544,7 +2547,7 @@ def test_by_default_adobe_uses_the_software_industry_beta_relevered_like_wacc_c3
     assert wacc.loc["Beta", "Where it comes from"].startswith("Damodaran, Betas by Sector (US)")
     assert wacc.loc["Cost of equity", "Value"] == "11.07%"                                       # WACC C35
     assert wacc.loc["WACC", "Value"] == "10.64%"                                                 # WACC C36
-    assert metrics(page)["DCF implied price"] == "$281.66"       # WACC C36 with the checks sheet's rows 31-39 (WACC C37
+    assert metrics(page)["DCF implied price"] == "$441.59"       # WACC C36 with the checks sheet's rows 31-55 (WACC C37
                                                                      # is $316.66 with the old terminal value)
 
 
@@ -2682,7 +2685,7 @@ def test_the_adjustment_lowers_the_dcf_price_by_what_the_model_says(monkeypatch)
     assert not page.exception
     company = app.apply_adjustment(data.get_company_data("EXMP", source="yahoo"), -1000)
     inputs = app.build_dcf_inputs(company, 0, 0)
-    expected, _ = app.run_valuation(company, inputs, assumptions.TERMINAL_GROWTH_RATE)
+    expected, _ = app.run_valuation(company, inputs, assumptions.STABLE_GROWTH_RATE)
     assert metrics(page)["DCF implied price"] == app.dollars(expected["implied_share_price"])
     assert metrics(page)["DCF implied price"] != metrics(run_exmp_with_quarters(monkeypatch))["DCF implied price"]
 
@@ -2970,7 +2973,7 @@ def test_a_price_far_above_the_dcf_value_is_overvalued_in_the_down_colour(monkey
 
 
 def test_a_price_close_to_the_dcf_value_is_fairly_valued_with_no_colour_on_the_upside(monkeypatch):
-    page = run_page(monkeypatch, yahoo=fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, currentPrice=290.0)))
+    page = run_page(monkeypatch, yahoo=fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, currentPrice=440.0)))
     header = header_of(page)
     assert "● FAIRLY VALUED" in header
     assert 'class="vl-badge"' in header                           # grey: neither the up nor the down class
@@ -3429,8 +3432,9 @@ def test_adobes_page_has_both_heatmaps_with_a_sentence_and_the_numbers_in_a_clos
     page = run_page(monkeypatch)
     assert_footer_and_no_crash(page)
     markdown = texts(page.markdown)
-    assert any(line.startswith("**") and "of 35 combinations" in line for line in markdown)       # 7 WACCs by 5 growth rates
-    assert any(line.startswith("**") and "of 25 combinations" in line for line in markdown)       # 5 margins by 5 growth rates
+    # Since the stable stage every Adobe cell is above the market price, so the sentence reads "All 35 combinations".
+    assert any(line.startswith("**") and "35 combinations" in line for line in markdown)          # 7 WACCs by 5 growth rates
+    assert any(line.startswith("**") and "25 combinations" in line for line in markdown)          # 5 margins by 5 growth rates
     assert len(page.expander) >= 2
     assert sum(1 for expander in page.expander if expander.label == "Show the numbers as a table") == 2
 
@@ -3440,7 +3444,7 @@ def test_the_wacc_heatmap_now_spans_three_points_each_way_and_its_base_cell_is_t
     wacc_table = next(element.value for element in page.table if element.value.index.name == "WACC")
     assert wacc_table.shape == (7, 5)
     base_row = assumptions.HEATMAP_WACC_OFFSETS.index(0.0)
-    base_column = assumptions.HEATMAP_TERMINAL_GROWTH_RATES.index(assumptions.TERMINAL_GROWTH_RATE)
+    base_column = assumptions.HEATMAP_TERMINAL_GROWTH_RATES.index(assumptions.STABLE_GROWTH_RATE)
     assert app.dollars(wacc_table.iloc[base_row, base_column]) == metrics(page)["DCF implied price"]
     rates = [float(label.rstrip("%")) / 100 for label in wacc_table.index]
     assert rates[base_row] - rates[0] == pytest.approx(0.03, abs=1e-4) and rates[-1] - rates[base_row] == pytest.approx(0.03, abs=1e-4)
@@ -3986,9 +3990,9 @@ def test_the_sources_line_names_every_source_and_matches_the_wacc_table(monkeypa
 
 def test_the_dcf_tab_shows_the_terminal_growth_in_use_and_it_follows_the_slider(monkeypatch):
     page = run_page(monkeypatch)
-    assert {metric.label: metric.value for metric in tab_named(page, "DCF").metric}["Terminal growth"] == "2.5%"
+    assert {metric.label: metric.value for metric in tab_named(page, "DCF").metric}["Terminal growth"] == "5.29%"
     page.slider[2].set_value(0.03).run()
-    assert {metric.label: metric.value for metric in tab_named(page, "DCF").metric}["Terminal growth"] == "3.0%"
+    assert {metric.label: metric.value for metric in tab_named(page, "DCF").metric}["Terminal growth"] == "3.00%"
 
 
 def test_the_dcf_tab_has_three_top_cards_and_what_the_market_implies_has_two(monkeypatch):
@@ -4308,7 +4312,7 @@ def test_the_analyst_headline_compares_the_target_with_the_price_and_with_the_dc
     assert headline.value.startswith(
         "**Analysts rate Adobe Inc. hold (33 analysts); their mean price target of \\$266.91 is 10.9% above today's price."
     )
-    assert "The model's DCF value of \\$272.42 is above that target.**" in headline.value
+    assert "The model's DCF value of \\$437.80 is above that target.**" in headline.value
     assert headline.help == app.explanations.help_text("analyst_split")
 
 
@@ -4591,7 +4595,7 @@ def test_the_plain_page_has_a_plain_address():
     assert app.link_from_state({}) == {}
     state = {
         app.TICKER_BOX_KEY: app.DEFAULT_TICKER, app.GROWTH_KEY: 0.0, app.MARGIN_KEY: 0.0,
-        app.TERMINAL_GROWTH_KEY: assumptions.TERMINAL_GROWTH_RATE, app.WACC_TICK_KEY: False,
+        app.TERMINAL_GROWTH_KEY: assumptions.STABLE_GROWTH_RATE, app.WACC_TICK_KEY: False,
     }
     assert app.link_from_state(state) == {}
 
@@ -4876,16 +4880,17 @@ def run_snapshot_with_live_rate(monkeypatch, percent=4.5, tick=True):
 def test_the_live_rate_is_off_until_it_is_ticked_and_then_the_snapshot_page_is_unchanged(monkeypatch):
     page = run_snapshot_with_live_rate(monkeypatch, tick=False)
     assert page.checkbox(key=app.LIVE_RF_KEY).value is False
-    assert metrics(page)["DCF implied price"] == "$272.22"                  # checks C39
+    assert metrics(page)["DCF implied price"] == "$436.42"                  # checks C55
     assert wacc_table_of(page)["Where it comes from"].to_dict()["Risk-free rate"] == "Damodaran, 1 Nov 2026 (typed in by hand)"
 
 
-def test_ticking_it_at_4_50_percent_gives_wacc_10_18_and_298_30(monkeypatch):
+def test_ticking_it_at_4_50_percent_gives_wacc_10_18_and_530_23(monkeypatch):
     """The workbook with WACC!C8 typed as 4.50%: WACC 10.1812%, price $336.1776 with the old terminal value; with the
-    checks sheet's terminal value that pays for its growth (rows 31-39) at that WACC, valuation.run_full_dcf gives $298.30."""
+    checks sheet's terminal value that pays for its growth (rows 31-39) at that WACC, valuation.run_full_dcf gave $298.30.
+    With the stable stage (rows 43-55: beta 1 on the 4.50% rate, stable growth still the slider's 5.29%) it gives $530.23."""
     page = run_snapshot_with_live_rate(monkeypatch, 4.5)
     assert_footer_and_no_crash(page)
-    assert metrics(page)["DCF implied price"] == "$298.30"
+    assert metrics(page)["DCF implied price"] == "$530.23"
     table = wacc_table_of(page)
     assert table.loc["Risk-free rate"].iloc[0] == "4.50%"
     assert table.loc["WACC"].iloc[0] == "10.18%"
@@ -4913,7 +4918,7 @@ def test_a_yield_fred_cannot_give_leaves_the_models_own_rate_and_says_so(monkeyp
     page.checkbox(key=app.LIVE_RF_KEY).check().run()
     assert_footer_and_no_crash(page)
     assert "Today's yield is not available (No FRED key is set.) so the model's own risk-free rate is used." in texts(page.warning)
-    assert metrics(page)["DCF implied price"] == "$272.22"                  # checks C39
+    assert metrics(page)["DCF implied price"] == "$436.42"                  # checks C55
 
 
 def test_a_typed_in_wacc_still_wins_over_the_live_rate(monkeypatch):
@@ -4974,7 +4979,7 @@ def test_the_live_rate_is_part_of_the_link(monkeypatch):
     page = run_linked(monkeypatch, {"live_rf": "1", "yahoo_beta": "1"}, yahoo=BrokenYahoo)
     assert page.checkbox(key=app.LIVE_RF_KEY).value is True
     assert page.checkbox(key=app.YAHOO_BETA_KEY).value is True
-    assert metrics(page)["DCF implied price"] == "$298.30"
+    assert metrics(page)["DCF implied price"] == "$530.23"
     assert address_of(page) == {"live_rf": "1", "yahoo_beta": "1"}
 
 
@@ -5067,17 +5072,49 @@ def no_cyclical_industries(monkeypatch):
 
 
 def test_amd_gets_ten_years_and_the_sheets_margin_path(no_cyclical_industries):
-    plan = app.fast_grower_plan(amd_like())
+    # Starting point rows 86-102 ("raise only", margin target by year 5) now apply only when the company's own industry
+    # has no Damodaran margin, so AMD's figures are run here without an industry (the cap is then the highest one).
+    plan = app.fast_grower_plan(amd_like(industry=None))
     assert plan["years"] == 10
     assert plan["peer_median_margin"] == pytest.approx(0.25)
-    assert plan["industry_margin_cap"] == pytest.approx(0.3533)
+    assert plan["cap_is_own_industry"] is False
     assert plan["target_margin"] == pytest.approx(0.25)                                # starting point C97
-    base = app.forecast_assumptions(amd_like())
+    assert plan["years_to_target"] == 5                                                # C98
+    base = app.forecast_assumptions(amd_like(industry=None))
     assert len(base["growth_rates"]) == 10 and base["growth_rates"][-1] == pytest.approx(0.025)
     assert base["operating_margins"][:5] == pytest.approx(                              # starting point D102:H102
         [0.13531424117324403, 0.16398568087993304, 0.19265712058662204, 0.22132856029331105, 0.25]
     )
     assert base["operating_margins"][5:] == pytest.approx([0.25] * 5)                   # held to year 10
+
+
+def test_a_fast_grower_with_its_own_industry_margin_moves_to_it_by_year_ten(no_cyclical_industries):
+    # Option 2 (10 Dec 2026): the margin goes to the industry's, up or down, over the whole forecast; peers don't set it.
+    plan = app.fast_grower_plan(amd_like())
+    assert plan["target_margin"] == pytest.approx(0.3533)                              # Damodaran's semiconductors
+    assert plan["years_to_target"] == 10 and plan["cap_is_own_industry"] is True
+    margins = app.forecast_assumptions(amd_like())["operating_margins"]
+    step = (0.3533 - 3694 / 34639) / 10
+    assert margins == pytest.approx([3694 / 34639 + step * year for year in range(1, 11)])
+    falls = app.forecast_assumptions(amd_like(ebit=34639 * 0.6))["operating_margins"]
+    assert falls[0] < 0.6 and falls[-1] == pytest.approx(0.3533)                       # down as well as up
+
+
+def test_nvidia_meets_the_size_speed_limit_and_its_margin_falls_to_the_industrys(no_cyclical_industries):
+    # Starting point rows 148-160: Nvidia FY2026, revenue $215,938m after $130,497m (+65.5%), EBIT $130,387m.
+    nvidia = amd_like(ticker="NVDA", company_name="NVIDIA", revenue=215938, prior_year_revenue=130497, ebit=130387)
+    plan = app.fast_grower_plan(nvidia)
+    assert plan["growth"] == pytest.approx(215938 / 130497 - 1)                          # C159: 65.47%
+    assert plan["starting_growth"] == pytest.approx(0.35388888888888886)                 # C158 and C160: 35.39%
+    assert plan["size_limited"] is True
+    base = app.forecast_assumptions(nvidia)
+    assert base["growth_rates"][0] == pytest.approx(0.35388888888888886 + (0.025 - 0.35388888888888886) / 10)
+    assert sum(base["growth_rates"]) / 10 == pytest.approx(assumptions.SIZE_LIMIT_AVERAGE_GROWTH)   # averages 17.3%
+    assert base["operating_margins"][-1] == pytest.approx(0.3533)                        # C152, down from 60.4%
+    small = app.fast_grower_plan(amd_like(revenue=20000, prior_year_revenue=10000))       # +100%, but under $25bn
+    assert small["starting_growth"] == pytest.approx(1.0) and small["size_limited"] is False
+    slower = app.fast_grower_plan(amd_like())                                            # AMD: 34.3% is under 35.39%
+    assert slower["starting_growth"] == pytest.approx(34639 / 25785 - 1) and slower["size_limited"] is False
 
 
 def test_the_margin_target_is_capped_raise_only_and_needs_peers(no_cyclical_industries):
@@ -5088,26 +5125,29 @@ def test_the_margin_target_is_capped_raise_only_and_needs_peers(no_cyclical_indu
     assert unknown["cap_is_own_industry"] is False
     below = app.fast_grower_plan(amd_like(peer_operating_margin=[0.20, 0.25, 0.30], industry=None))
     assert below["target_margin"] == pytest.approx(0.25)            # a peer median under the cap is used as it is
-    above = app.fast_grower_plan(amd_like(ebit=34639 * 0.6))
-    assert above["target_margin"] == pytest.approx(0.6)                                 # raise only: never pulled down
-    no_peers = app.fast_grower_plan(amd_like(peer_operating_margin=[0.3]))
+    above = app.fast_grower_plan(amd_like(ebit=34639 * 0.6, industry=None))
+    assert above["target_margin"] == pytest.approx(0.6)             # no own industry: raise only, never pulled down
+    no_peers = app.fast_grower_plan(amd_like(peer_operating_margin=[0.3], industry=None))
     assert no_peers["peer_median_margin"] is None and no_peers["target_margin"] == pytest.approx(3694 / 34639)
 
 
 def test_the_starting_point_note_explains_a_fast_growers_forecast(no_cyclical_industries):
     note = app.starting_point_note(amd_like())
     assert note.startswith("Starting point, not a forecast: Advanced Micro Devices grew 34.3% last year")
-    assert "over ten years instead of five" in note
-    assert "rises from 10.7% to 25.0% by year 5 (its peers' median, below its industry's 35.3% (Damodaran, January 2026))" in note
-    capped = app.starting_point_note(amd_like(peer_operating_margin=[0.40, 0.50, 0.60]))
-    assert "to 35.3% by year 5 (capped at its industry's 35.3% (Damodaran, January 2026))" in capped
+    assert "its growth fades to 2.5% over ten years instead of five" in note
+    assert "its operating margin rises from 10.7% to its industry's 35.3% by year 10 as competition catches up" in note
+    falls = app.starting_point_note(amd_like(ebit=34639 * 0.6))
+    assert "its operating margin falls from 60.0% to its industry's 35.3% by year 10" in falls
+    nvidia = app.starting_point_note(amd_like(company_name="NVIDIA", revenue=215938, prior_year_revenue=130497, ebit=130387))
+    assert "its growth starts at 35.4%, because companies with over $25bn of sales almost never grow faster" in nvidia
+    assert "(Mauboussin, The Base Rate Book, 2016), and fades to 2.5% over ten years" in nvidia
     no_cap = app.starting_point_note(amd_like(industry=None))
-    assert ("(its peers' median, below the highest industry margin we have, 43.5% (Damodaran, January 2026), because its "
-            "own industry has no figure)") in no_cap
+    assert ("rises from 10.7% to 25.0% by year 5 (its peers' median, below the highest industry margin we have, 43.5% "
+            "(Damodaran, January 2026), because its own industry has no figure)") in no_cap
     no_cap_high = app.starting_point_note(amd_like(industry=None, peer_operating_margin=[0.55, 0.579, 0.62]))
     assert "to 43.5% by year 5 (capped at the highest industry margin we have, 43.5%" in no_cap_high
-    assert "already at or above its peers'" in app.starting_point_note(amd_like(ebit=34639 * 0.6))
-    assert "too few peers to compare with" in app.starting_point_note(amd_like(peer_operating_margin=[]))
+    assert "already at or above its peers'" in app.starting_point_note(amd_like(ebit=34639 * 0.6, industry=None))
+    assert "too few peers to compare with" in app.starting_point_note(amd_like(peer_operating_margin=[], industry=None))
     plain = app.starting_point_note(amd_like(revenue=28000))
     assert plain.startswith("Starting point, not a forecast: this holds Advanced Micro Devices's last reported margins flat.")
 
@@ -5137,7 +5177,8 @@ def test_a_chip_maker_without_a_loss_year_keeps_the_fast_grower_path():
     # Haavard's loss-year rule (7 Dec 2026): Nvidia and AMD made no operating loss in Yahoo's last four years.
     plan = app.fast_grower_plan(amd_like(loss_year=False))
     assert plan["cyclical"] is False and plan["years"] == 10
-    assert plan["target_margin"] == pytest.approx(0.25)                 # the peers' median, as on starting point C97
+    assert plan["target_margin"] == pytest.approx(0.3533)               # its industry's margin by year 10 (option 2)
+    assert plan["years_to_target"] == 10
     assert app.fast_grower_plan(micron_like(loss_year=False))["cyclical"] is False
     assert app.fast_grower_plan(micron_like(loss_year=None))["cyclical"] is False      # no history: not cyclical
 
@@ -5243,27 +5284,27 @@ def test_an_industry_already_in_the_figures_is_used_without_asking_yahoo(monkeyp
 # "Does it hold up?": five sanity checks on the DCF (4 Dec 2026)
 # ---------------------------------------------------------------------------
 
-def test_adobes_checks_tab_shows_five_passes_now_growth_is_paid_for(monkeypatch):
+def test_adobes_checks_tab_shows_four_passes_with_the_stable_stage(monkeypatch):
     page = run_page(monkeypatch, yahoo_beta=True)          # Yahoo's beta, as in the checks sheet
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
-    assert "**5 of 5 checks pass.**" in lines
+    # The stable stage raises the terminal value's share from 66% to 79%, past the 75% rule of thumb (fix B, 10 Dec 2026).
+    assert "**4 of 5 checks pass.**" in lines
     assert "**Passes: Exit multiple against peers**" in lines
     assert "**Passes: Is growth paid for?**" in lines
     assert "**Passes: WACC against the industry**" in lines
-    assert "**Passes: Terminal growth against the economy**" in lines
-    assert "**Passes: How much rests on the far future**" in lines
-    assert any(line.startswith("The terminal value is 8.5x year 5 EBITDA, against 18.2x for peers") for line in lines)  # C41
-    assert any(line.startswith("Yes. After year 5, the model puts back 8.5% of profit every year")         # checks C33
-               and "29.3%, the industry's return on capital" in line                                     # checks C32
+    assert "**Passes: Terminal growth against the risk-free rate**" in lines
+    assert "**Worth a second look: How much rests on the far future**" in lines
+    assert any(line.startswith("The terminal value is 16.3x year 5 EBITDA, against 18.2x for peers") for line in lines)
+    assert any(line.startswith("Yes. After year 5, the model puts back 18.0% of profit every year to grow 5.29%")  # C49
+               and "29.3%, the industry's return on capital" in line                                     # checks C48
                and "Year 5 itself puts nothing back" in line for line in lines)
     assert any("Infrastructure" in line and "1.6 points above" in line for line in lines)
-    assert any("2.0% real growth plus 2.0% inflation" in line for line in lines)
-    assert any("66% of the value comes from after year 5" in line for line in lines)
+    assert any("Terminal growth of 5.29% against the risk-free rate of 5.29%" in line for line in lines)
+    assert any("79% of this company's value comes from after year 5" in line for line in lines)
     captions = texts(tab_named(page, "Checks").caption)
     assert any("data as of January 2026" in caption for caption in captions)
     assert any(caption.startswith("Damodaran, Economic Value Added (EVA) by Sector (US)") for caption in captions)
-    assert any("16 Sep 2026" in caption for caption in captions)
 
 
 def test_the_terminal_value_caution_no_longer_sits_under_the_charts(monkeypatch):
@@ -5318,7 +5359,7 @@ def test_the_checks_tab_shows_the_backstop_when_the_limit_is_crossed(monkeypatch
     page = run_page(monkeypatch, yahoo_beta=True)
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
-    assert "**This model can't value this company. 5 of 5 checks pass.**" in lines
+    assert "**This model can't value this company. 4 of 5 checks pass.**" in lines
     assert "**Don't use this price: This model can't value this company**" in lines
 
 
@@ -5392,7 +5433,7 @@ def test_a_first_visit_lands_on_the_home_screen_with_examples_a_sample_and_three
     shown = "".join(html_blocks(page))
     assert "<h1>What is a company really worth?</h1>" in shown
     assert [button.label for button in page.button if button.key.startswith("home_")] == app.HOME_EXAMPLES
-    assert "$281.66" in shown and "$251.47" in shown          # Adobe from the Excel model (industry beta) and the 2 Nov price
+    assert "$441.59" in shown and "$251.47" in shown          # Adobe from the Excel model (industry beta) and the 2 Nov price
     assert all(title in shown for title, _ in theme.HOME_STEPS)
     assert not page.tabs and not page.slider                  # no company yet, so no tabs and no sliders
     assert not any('class="vl-header"' in block for block in html_blocks(page))
@@ -5408,10 +5449,10 @@ def test_the_home_examples_are_four_different_companies_with_one_from_oslo():
 
 def test_the_home_sample_is_adobe_from_the_engine_at_the_industry_beta():
     sample = app.home_sample()
-    # WACC C36 with the checks sheet's rows 31-39 (WACC C37 is $316.66 with the old terminal value).
-    assert sample["dcf_price"] == pytest.approx(281.6572814472086)
+    # WACC C36 with the checks sheet's rows 31-55 (WACC C37 is $316.66 with the old terminal value).
+    assert sample["dcf_price"] == pytest.approx(441.5907632504752)
     assert sample["market_price"] == pytest.approx(251.47)
-    assert sample["upside"] == pytest.approx(281.6572814472086 / 251.47 - 1)
+    assert sample["upside"] == pytest.approx(441.5907632504752 / 251.47 - 1)
 
 
 def test_clicking_an_example_opens_that_company(monkeypatch):
@@ -5749,5 +5790,5 @@ def test_growth_paid_for_at_the_wacc_says_so_when_there_is_no_higher_industry_fi
     rows = app.check_rows(checks, "Restaurants", [])
     [row] = [row for row in rows if row["key"] == "reinvestment"]
     assert row["status"] == "green"
-    assert "the WACC (there is no higher industry figure to use)" in row["sentence"]
+    assert "the WACC after the forecast (there is no higher industry figure to use)" in row["sentence"]
     assert row["source"] == "From the model's own forecast."

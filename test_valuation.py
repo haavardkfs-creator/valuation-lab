@@ -3249,17 +3249,6 @@ def test_stable_growth_at_or_above_the_stable_wacc_is_refused():
 # Fast growers meet competition and their size (Haavard's option 2, 9 Dec 2026): starting point rows 148-160 (Nvidia)
 # ---------------------------------------------------------------------------
 
-def test_competitive_margin_target_goes_down_to_the_industry_margin():
-    peer_median = v.median_of_available([0.51743, 0.17820999, 0.745, 0.74586], 3)   # C150: 63.12%
-    assert peer_median == close(0.631215)
-    assert v.competitive_margin_target(peer_median, 0.3533) == close(0.3533)       # C152: semis 35.33%, not 60.4%
-
-
-def test_competitive_margin_target_uses_the_peers_when_they_are_lower():
-    assert v.competitive_margin_target(0.20, 0.3533) == close(0.20)
-    assert v.competitive_margin_target(None, 0.3533) == close(0.3533)
-
-
 def test_size_speed_limit_matches_the_ten_year_formula():
     assert v.size_growth_ceiling(0.173, 0.025, 10) == close(0.35388888888888886)   # C158: (17.3% - 0.55 x 2.5%) / 0.45
     assert v.size_growth_ceiling(0.173, 0.0529, 10) == close((0.173 - 0.55 * 0.0529) / 0.45)   # 31.98%

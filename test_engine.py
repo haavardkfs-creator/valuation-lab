@@ -22,10 +22,11 @@ def close(expected):
 
 
 def adobe(use_yahoo_beta):
-    """Value Adobe's snapshot at the base case (no slider moved, the model's own WACC), with either beta."""
+    """Value Adobe's snapshot at the page's base case (no slider moved, the model's own WACC, terminal growth at the
+    risk-free rate with the stable stage), with either beta."""
     company = engine.apply_beta_choice(data.snapshot_source("ADBE"), use_yahoo_beta)
     dcf_inputs = engine.build_dcf_inputs(company, 0.0, 0.0)
-    dcf, multiples = engine.run_valuation(company, dcf_inputs, assumptions.TERMINAL_GROWTH_RATE)
+    dcf, multiples = engine.run_valuation(company, dcf_inputs, assumptions.STABLE_GROWTH_RATE)
     return company, dcf_inputs, dcf, multiples
 
 
@@ -48,8 +49,9 @@ def test_adobe_with_the_industry_beta_pays_for_its_growth():
     assert dcf_inputs["pay_for_growth"] is True
     assert dcf_inputs["industry_return_on_capital"] == 0.2932       # checks C31, Software (System & Application)
     assert dcf["return_on_new_capital"] == close(0.2932)
-    assert dcf["implied_share_price"] == close(281.6572814472086)   # Python: WACC C36 with checks rows 31-39
-    assert round(dcf["implied_share_price"], 2) == 281.66
+    assert dcf_inputs["stable_beta"] == 1.0                          # checks C44
+    assert dcf["implied_share_price"] == close(441.5907632504752)   # Python: WACC C36 beta with checks rows 43-55
+    assert round(dcf["implied_share_price"], 2) == 441.59
 
 
 def test_adobe_with_yahoos_beta_is_the_excel_base_case_305_60_with_the_old_terminal_value():
@@ -59,11 +61,19 @@ def test_adobe_with_yahoos_beta_is_the_excel_base_case_305_60_with_the_old_termi
     assert old_terminal_value_price(dcf_inputs) == close(305.60201673218938)   # valuation sheet C26
 
 
-def test_adobe_with_yahoos_beta_is_checks_c39_272_22():
+def test_adobe_with_yahoos_beta_is_checks_c55_436_42():
     _, _, dcf, _ = adobe(use_yahoo_beta=True)
+    assert dcf["terminal_wacc"] == close(0.0934538071363916)          # checks C46
+    assert dcf["terminal_value"] == close(238728.16644205526)         # checks C52
+    assert dcf["implied_share_price"] == close(436.4197375317413)    # checks C55
+    assert round(dcf["implied_share_price"], 2) == 436.42
+
+
+def test_adobe_with_yahoos_beta_and_no_stable_stage_is_still_checks_c39_272_22():
+    company, dcf_inputs, _, _ = adobe(use_yahoo_beta=True)
+    dcf, _ = engine.run_valuation(company, dict(dcf_inputs, stable_beta=None), assumptions.TERMINAL_GROWTH_RATE)
     assert dcf["terminal_value"] == close(124831.1624559925)          # checks C36
     assert dcf["implied_share_price"] == close(272.21597040861394)   # checks C39
-    assert round(dcf["implied_share_price"], 2) == 272.22
 
 
 def test_an_industry_without_a_return_on_capital_reinvests_at_the_wacc():
@@ -72,8 +82,8 @@ def test_an_industry_without_a_return_on_capital_reinvests_at_the_wacc():
     assert company["industry_return_on_capital"] is None
     dcf_inputs = engine.build_dcf_inputs(company, 0.0, 0.0)
     dcf, _ = engine.run_valuation(company, dcf_inputs, assumptions.TERMINAL_GROWTH_RATE)
-    assert dcf["return_on_new_capital"] == close(dcf["wacc"])
-    assert dcf["terminal_reinvestment_rate"] == close(assumptions.TERMINAL_GROWTH_RATE / dcf["wacc"])
+    assert dcf["return_on_new_capital"] == close(dcf["terminal_wacc"])     # the stable stage's WACC
+    assert dcf["terminal_reinvestment_rate"] == close(assumptions.TERMINAL_GROWTH_RATE / dcf["terminal_wacc"])
 
 
 def test_the_return_on_capital_lookup_ignores_capitals_and_spaces():
@@ -166,7 +176,7 @@ def test_value_company_gives_every_number_for_adobe_in_one_call():
     company = engine.apply_beta_choice(data.snapshot_source("ADBE"), False)
     valued = engine.value_company(company)
     assert valued["dcf_error"] is None
-    assert valued["dcf"]["implied_share_price"] == close(281.6572814472086)    # industry beta, pays for its growth
+    assert valued["dcf"]["implied_share_price"] == close(441.5907632504752)    # industry beta, stable stage
     assert valued["base_wacc"] == close(valued["dcf"]["wacc"])                 # no WACC typed in, so the two agree
     assert valued["multiples"]["median_price"] == close(390.5925)
     assert valued["overview"]["ttm_period_end"] is None                        # no last twelve months given
@@ -257,10 +267,10 @@ def test_an_industry_beta_is_never_listed_as_limited():
 
 def test_the_checks_carry_the_backstop_and_adobe_passes_it():
     company, dcf_inputs, dcf, multiples = adobe(use_yahoo_beta=True)
-    checks, _ = engine.run_checks(company, dcf, dcf_inputs, multiples, assumptions.TERMINAL_GROWTH_RATE)
+    checks, _ = engine.run_checks(company, dcf, dcf_inputs, multiples, assumptions.STABLE_GROWTH_RATE)
     backstop = checks["cannot_value"]
-    assert backstop["reason"] is None                                  # $272.22 against $251.47
-    assert backstop["times_market"] == close(272.21597040861394 / company["share_price"])   # checks C39
+    assert backstop["reason"] is None                                  # $436.42 against $251.47
+    assert backstop["times_market"] == close(436.4197375317413 / company["share_price"])   # checks C55
     assert backstop["limit"] == assumptions.CANNOT_VALUE_PRICE_MULTIPLE
 
 

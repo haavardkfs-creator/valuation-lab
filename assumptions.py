@@ -71,6 +71,7 @@ CYCLICAL_GROWTH_CEILING = FAST_GROWER_THRESHOLD     # Excel: starting point C112
 # Estimating Terminal Value" (NYU Stern) and his ERP paper (2026 ed.): stable growth should not exceed the risk-free rate,
 # and stable-growth firms have betas close to 1. Excel: checks C44 (beta) and C47 (growth = WACC C8).
 STABLE_BETA = 1.0
+STABLE_GROWTH_RATE = 0.0529     # the risk-free rate, the same Damodaran 1 Nov 2026 figure as data.RISK_FREE_RATE
 
 # Size speed limit for fast growers (Haavard's option 2, 9 Dec 2026; see docs/model.md, "Fast growers"). A fast grower with
 # revenue of SIZE_LIMIT_REVENUE or more ($ millions) cannot start its growth fade so high that its forecast's average
@@ -239,11 +240,11 @@ MARGIN_SHIFT_STEP = MARGIN_SHIFT_STEP_POINTS / 100
 # themselves move in. Chosen by Claude for first-visit upgrade 3 (24 Nov 2026).
 SLIDER_HINT_POINT = 0.01
 
-# Terminal growth slider. The top is capped at 4% because the Gordon growth formula needs
-# terminal growth to stay well below the WACC (10.93%), and long-run growth above the
-# economy's own growth is not realistic. Chosen for Phase 5.
+# Terminal growth slider. It starts at STABLE_GROWTH_RATE, the risk-free rate (fix B, 10 Dec 2026), and its top is 6%,
+# a little above it, because the stable stage's growth must stay well below the stable WACC (Adobe: 9.35%). Phase 5
+# capped it at 4% when the base case was 2.5%.
 TERMINAL_GROWTH_MIN = 0.0
-TERMINAL_GROWTH_MAX = 0.04
+TERMINAL_GROWTH_MAX = 0.06
 TERMINAL_GROWTH_STEP = 0.0025
 
 # When to warn that a price rests mostly on the far future (the page shows a yellow note).
@@ -302,8 +303,9 @@ HEATMAP_WACC_OFFSETS = [-0.03, -0.02, -0.01, 0.0, 0.01, 0.02, 0.03]
 # from $24 to $450 for Coca-Cola. Chosen with Haavard on 21 Nov 2026.
 FOOTBALL_FIELD_WACC_OFFSETS = [-0.01, -0.005, 0.0, 0.005, 0.01]
 
-# The terminal growth rate of each column of the heatmap. Excel: valuation D36:H36.
-HEATMAP_TERMINAL_GROWTH_RATES = [0.015, 0.02, 0.025, 0.03, 0.035]
+# The terminal growth rate of each column of the heatmap: the page's base case (STABLE_GROWTH_RATE) in the middle, half a
+# point and one point either side. The workbook's table (valuation D36:H36) is centred on its own 2.5%.
+HEATMAP_TERMINAL_GROWTH_RATES = [round(STABLE_GROWTH_RATE + offset, 4) for offset in (-0.01, -0.005, 0.0, 0.005, 0.01)]
 
 
 # ---------------------------------------------------------------------------
@@ -347,10 +349,10 @@ SCENARIO_PROBABILITY_TOLERANCE = 1e-9
 # the model works out its own WACC (10.9266%).
 # ---------------------------------------------------------------------------
 
-# Range of the WACC slider. The bottom is 6% so it always stays above the top of the terminal
-# growth slider (4%), because the Gordon growth formula breaks down when terminal growth
-# reaches the WACC. Chosen for Phase 5.
-WACC_SLIDER_MIN = 0.06
+# Range of the WACC slider. The bottom is 7% so it always stays above the top of the terminal
+# growth slider (6% since fix B, 10 Dec 2026), because the Gordon growth formula breaks down when terminal growth
+# reaches the WACC. Chosen for Phase 5 (6% then, under a 4% top).
+WACC_SLIDER_MIN = 0.07
 WACC_SLIDER_MAX = 0.14
 WACC_SLIDER_STEP = 0.0025
 

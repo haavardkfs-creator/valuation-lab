@@ -141,8 +141,8 @@ SECTION_TERMS = {
 LIMITS = {
     "verdict_limit": f"{assumptions.VERDICT_THRESHOLD:.0%}",
     "terminal_limit": f"{assumptions.TERMINAL_VALUE_SHARE_WARNING:.0%}",
-    "growth_low": f"{min(assumptions.HEATMAP_TERMINAL_GROWTH_RATES):.1%}",
-    "growth_high": f"{max(assumptions.HEATMAP_TERMINAL_GROWTH_RATES):.1%}",
+    "growth_low": f"{min(assumptions.HEATMAP_TERMINAL_GROWTH_RATES):.2%}",
+    "growth_high": f"{max(assumptions.HEATMAP_TERMINAL_GROWTH_RATES):.2%}",
     "wacc_points": f"{max(assumptions.FOOTBALL_FIELD_WACC_OFFSETS) * 100:g}",
     "industry_band": f"{assumptions.WACC_INDUSTRY_GAP_WARNING * 100:g}",
     "wacc_gap_points": f"{assumptions.WACC_GAP_WARNING * 100:g}",
@@ -258,10 +258,10 @@ HELP_TEXTS = {
         "beta rather than from a real difference in risk.",
     ),
     "check_terminal_growth": (
-        "Terminal growth against the economy",
-        "Terminal growth is how fast the company grows forever after the forecast. The Federal Reserve's long-run "
-        "view of real growth plus inflation gives how fast the whole economy grows in dollars. A company cannot "
-        "outgrow the economy forever, so terminal growth above it turns yellow.",
+        "Terminal growth against the risk-free rate",
+        "Terminal growth is how fast the company grows forever after the forecast. The equity risk premium we use "
+        "(Damodaran's) assumes the whole market grows at the risk-free rate forever, so that is the base case. A "
+        "company cannot outgrow the market forever, so terminal growth above the risk-free rate turns yellow.",
     ),
     "check_cannot_value": (
         "When the model can't value a company",

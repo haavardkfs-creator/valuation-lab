@@ -144,6 +144,14 @@ def valuation_workbook(company, dcf_inputs, dcf, terminal_growth_rate, year_labe
         sheet.cell(r + 1, 1, "Share of profit put back to grow, after the forecast")
         sheet.cell(r + 1, 2, f"={growth}/B{r}").number_format = PERCENT
         terminal_formula = f"={last}{NOPAT}*(1+{growth})*(1-B{r + 1})/({wacc_ref}-{growth})"
+        if dcf.get("terminal_wacc") is not None:
+            # The stable stage (fix B): the years after the forecast have their own WACC, with a beta of 1. The terminal
+            # value uses it; the discount factor that brings it back to today stays the forecast years' WACC.
+            sheet.cell(r + 2, 1, "WACC after the forecast (stable stage, beta 1)")
+            cell = sheet.cell(r + 2, 2, dcf["terminal_wacc"])
+            cell.font, cell.number_format = INPUT_FONT, PERCENT
+            terminal_formula = f"={last}{NOPAT}*(1+{growth})*(1-B{r + 1})/(B{r + 2}-{growth})"
+            r += 1
         r += 2
     results = [
         ("Present value of the forecast years ($m)", f"=SUM(B{PV}:{last}{PV})", MONEY),
@@ -172,10 +180,10 @@ def valuation_workbook(company, dcf_inputs, dcf, terminal_growth_rate, year_labe
     return output.getvalue()
 
 
-def price_row(pays_for_growth=True):
+def price_row(pays_for_growth=True, stable_stage=True):
     """The row of the workbook's implied price per share, for the tests and for anyone checking the file. A terminal
-    value that pays for its growth (the page's way) adds two rows above the results."""
-    return RESULTS_START + 6 + (2 if pays_for_growth else 0)
+    value that pays for its growth (the page's way) adds two rows above the results, and the stable stage's WACC one more."""
+    return RESULTS_START + 6 + (2 if pays_for_growth else 0) + (1 if pays_for_growth and stable_stage else 0)
 
 
 # ---------------------------------------------------------------------------

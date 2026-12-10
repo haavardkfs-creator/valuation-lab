@@ -24,9 +24,9 @@ def adobe_workbook():
     """Write Adobe's base case (Yahoo's beta, no slider moved) as a workbook and return the file and the page's numbers."""
     company = engine.add_return_on_capital(engine.apply_beta_choice(data.snapshot_source("ADBE"), True))
     dcf_inputs = engine.build_dcf_inputs(company, 0.0, 0.0)
-    dcf, _ = engine.run_valuation(company, dcf_inputs, assumptions.TERMINAL_GROWTH_RATE)
+    dcf, _ = engine.run_valuation(company, dcf_inputs, assumptions.STABLE_GROWTH_RATE)
     labels = [f"Year {n}" for n in range(1, len(dcf_inputs["growth_rates"]) + 1)]
-    content = export.valuation_workbook(company, dcf_inputs, dcf, assumptions.TERMINAL_GROWTH_RATE, labels, AS_OF)
+    content = export.valuation_workbook(company, dcf_inputs, dcf, assumptions.STABLE_GROWTH_RATE, labels, AS_OF)
     return content, company, dcf_inputs, dcf
 
 
@@ -44,7 +44,7 @@ def test_the_inputs_are_the_ones_the_page_used_in_blue():
     rows = export.INPUT_ROWS
     assert sheet.cell(rows["base_revenue"], 2).value == pytest.approx(dcf_inputs["base_revenue"])
     assert sheet.cell(rows["wacc"], 2).value == pytest.approx(dcf["wacc"])
-    assert sheet.cell(rows["terminal_growth_rate"], 2).value == pytest.approx(assumptions.TERMINAL_GROWTH_RATE)
+    assert sheet.cell(rows["terminal_growth_rate"], 2).value == pytest.approx(assumptions.STABLE_GROWTH_RATE)
     assert sheet.cell(rows["shares"], 2).value == pytest.approx(dcf_inputs["shares"])
     assert sheet.cell(rows["wacc"], 2).font.color.rgb.endswith("0000FF")
     for row, _, key in export.YEARLY_INPUTS:
@@ -60,7 +60,7 @@ def test_the_price_is_a_formula_that_divides_equity_value_by_shares():
 
 
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
-def test_libreoffice_works_the_formulas_out_to_the_pages_272_22(tmp_path):
+def test_libreoffice_works_the_formulas_out_to_the_pages_436_42(tmp_path):
     content, _, _, dcf = adobe_workbook()
     source = tmp_path / "in" / "adobe.xlsx"
     source.parent.mkdir()
@@ -73,7 +73,7 @@ def test_libreoffice_works_the_formulas_out_to_the_pages_272_22(tmp_path):
     sheet = load_workbook(out / "adobe.xlsx", data_only=True)["DCF"]
     price = sheet.cell(export.price_row(), 2).value
     assert price == pytest.approx(dcf["implied_share_price"], rel=1e-9)
-    assert round(price, 2) == 272.22                                     # checks C39
+    assert round(price, 2) == 436.42                                     # checks C55
 
 
 def test_screen_results_csv_has_the_columns_and_blank_gaps():
@@ -94,4 +94,7 @@ def test_the_terminal_value_reinvests_at_the_return_on_new_money_in_blue():
     assert sheet.cell(start, 2).value == pytest.approx(0.2932)                   # checks C32
     assert sheet.cell(start, 2).font.color.rgb.endswith("0000FF")
     assert sheet.cell(start + 1, 2).value == f"=$B${export.INPUT_ROWS['terminal_growth_rate']}/B{start}"   # checks C33
-    assert f"{export.NOPAT}*" in sheet.cell(start + 3, 2).value                  # the terminal value starts from NOPAT
+    assert sheet.cell(start + 2, 2).value == pytest.approx(0.0934538071363916)   # checks C46, the stable WACC
+    assert sheet.cell(start + 2, 2).font.color.rgb.endswith("0000FF")
+    terminal = sheet.cell(start + 4, 2).value
+    assert f"{export.NOPAT}*" in terminal and f"(B{start + 2}-" in terminal     # NOPAT, over stable WACC minus growth

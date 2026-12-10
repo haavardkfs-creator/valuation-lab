@@ -568,11 +568,11 @@ Adobe that grew faster than the threshold last year:
 growth over ten years and holding the margin ("raise only") gave year-10 revenue of $2.88 trillion, more than the whole
 world chip market, and a price of $353 against about $126. Two rules, picked by Haavard on 9 Dec 2026, fix it:
 
-- **Competition.** When the company's own industry has a Damodaran margin, the target margin =
-  MIN(peers' median margin, industry margin), and the margin moves there in equal steps by the last forecast year,
-  down as well as up (`valuation.competitive_margin_target`, C152). Nvidia: MIN(63.1%, 35.33%) = 35.33%, reached in
-  year 10. With no peer median, the industry margin is the target. A company whose industry has no figure keeps the
-  "raise only" rule above.
+- **Competition.** When the company's own industry has a Damodaran margin, its margin moves to that industry margin in
+  equal steps by the last forecast year, down as well as up (C152 = C151). Nvidia: 60.4% → 35.33% by year 10. The plan
+  said MIN(peers' median, industry margin), but on 10 Dec 2026 Yahoo's peer medians were too noisy for that (Microsoft's
+  peers 25.3%, Oracle's 14.5%, dragging Microsoft to $241 and Oracle to $18), so the build uses the industry margin alone.
+  A company whose industry has no figure keeps the "raise only" rule above.
 - **Size speed limit.** A fast grower with revenue of $25bn or more (`SIZE_LIMIT_REVENUE`, C155) starts its growth fade
   no higher than the rate whose straight-line fade averages 17.3% a year (`SIZE_LIMIT_AVERAGE_GROWTH`, C156). Source:
   Mauboussin, Callahan and Majd, "The Base Rate Book" (Credit Suisse, 26 Sep 2016), Exhibit 4: of companies with sales
@@ -923,6 +923,12 @@ beta close to 1):
   $272.22 with the old terminal value (C39). The forecast years are unchanged.
 - A WACC typed by the reader moves the stable WACC by the same amount (`valuation.stable_wacc_after_override`).
 - The forecast's growth still fades to 2.5% (`TERMINAL_GROWTH_RATE`); only the years after it grow at the risk-free rate.
+- On the page (10 Dec 2026): the terminal growth slider starts at the risk-free rate (`STABLE_GROWTH_RATE`, 5.29%) and
+  goes up to 6%; the WACC slider starts at 7%; the heatmap's columns are 4.29% to 6.29%; the "terminal growth" check
+  compares terminal growth with the risk-free rate instead of the Fed's 4.04%; the "far future" check compares the stable
+  WACC with terminal growth; the Excel download has a blue "WACC after the forecast" row. Adobe on the page: $441.59
+  (industry beta), $436.42 with Yahoo's beta (checks C55). Its terminal value is now 79% of its value, so that check is
+  yellow.
 
 ## Does it hold up? (sanity checks)
 

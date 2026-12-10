@@ -119,6 +119,10 @@ def fast_grower_plan(company):
     add_industry) is "cyclical": True (Haavard's option B and loss-year rule, 7 Dec 2026). It is not projected forward
     from its boom year: growth starts no higher than CYCLICAL_GROWTH_CEILING ("starting_growth"), the forecast keeps the
     usual five years, and the margin moves to its industry's margin, down as well as up (see docs/model.md, "Cyclical companies").
+
+    Any other fast grower whose own industry has a Damodaran margin moves to that margin by the last forecast year, down
+    as well as up, as competition catches up ("years_to_target"); and one with revenue of SIZE_LIMIT_REVENUE or more starts
+    its growth no higher than the size speed limit ("starting_growth", "size_limited"). Option 2, 10 Dec 2026.
     """
     if is_base_case(company):
         return None
@@ -144,19 +148,35 @@ def fast_grower_plan(company):
             "industry_margin_cap": cap,
             "cap_is_own_industry": True,
             "target_margin": own_cap,
+            "size_limited": False,
+            "years_to_target": assumptions.YEARS_TO_TARGET_MARGIN,
         }
+    years = valuation.forecast_years(
+        growth, assumptions.FAST_GROWER_THRESHOLD, assumptions.STARTING_POINT_YEARS, assumptions.FAST_GROWER_YEARS,
+    )
+    size_limited = company["revenue"] >= assumptions.SIZE_LIMIT_REVENUE
+    starting_growth = growth
+    if size_limited:
+        ceiling = valuation.size_growth_ceiling(assumptions.SIZE_LIMIT_AVERAGE_GROWTH, assumptions.TERMINAL_GROWTH_RATE, years)
+        starting_growth = valuation.cap_starting_growth(growth, ceiling)
+    if own_cap is not None:
+        target = own_cap
+        years_to_target = years
+    else:
+        target = valuation.target_margin(margin, peer_median, cap)
+        years_to_target = assumptions.YEARS_TO_TARGET_MARGIN
     return {
         "growth": growth,
         "cyclical": False,
-        "starting_growth": growth,
-        "years": valuation.forecast_years(
-            growth, assumptions.FAST_GROWER_THRESHOLD, assumptions.STARTING_POINT_YEARS, assumptions.FAST_GROWER_YEARS,
-        ),
+        "starting_growth": starting_growth,
+        "size_limited": size_limited and starting_growth < growth,
+        "years": years,
         "last_margin": margin,
         "peer_median_margin": peer_median,
         "industry_margin_cap": cap,
         "cap_is_own_industry": own_cap is not None,
-        "target_margin": valuation.target_margin(margin, peer_median, cap),
+        "target_margin": target,
+        "years_to_target": years_to_target,
     }
 
 
@@ -244,8 +264,8 @@ def forecast_assumptions(company):
     return valuation.starting_point_assumptions(
         ratios, assumptions.TERMINAL_GROWTH_RATE, plan["years"],
         normal_tax_rate=assumptions.NORMAL_TAX_RATE, tax_ceiling=ceiling,
-        margin_target=plan["target_margin"], years_to_target=assumptions.YEARS_TO_TARGET_MARGIN,
-        growth_ceiling=assumptions.CYCLICAL_GROWTH_CEILING if plan["cyclical"] else None,
+        margin_target=plan["target_margin"], years_to_target=plan["years_to_target"],
+        growth_ceiling=plan["starting_growth"],
     )
 
 
@@ -378,6 +398,7 @@ def build_dcf_inputs(company, growth_shift, margin_shift):
         cash_and_investments=company["cash_and_investments"],
         pay_for_growth=True,
         industry_return_on_capital=return_on_capital,
+        stable_beta=assumptions.STABLE_BETA,
     )
 
 
@@ -523,7 +544,7 @@ def apply_adjustment_to_ttm(ttm, amount):
 
 def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, profile_lookup=None):
     """Run the "Does it hold up?" checks for the DCF the page shows, with the peers' EV/EBITDA median, the company's
-    industry and the Fed's long-run growth, plus the backstop that says when the DCF price is too far off to use
+    industry and the risk-free rate (the most terminal growth may be, fix B), plus the backstop that says when the DCF price is too far off to use
     ("cannot_value"). Returns the checks and the industry they used.
     """
     industry = company_industry(company, profile_lookup)
@@ -535,7 +556,7 @@ def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, profil
         terminal_growth_rate,
         None if multiples is None else multiples["median_ev_ebitda"],
         industry_cost_of_capital(industry),
-        valuation.long_run_nominal_growth(assumptions.FED_LONG_RUN_REAL_GDP_GROWTH, assumptions.FED_LONG_RUN_INFLATION),
+        dcf_inputs["risk_free_rate"],
         assumptions.TERMINAL_VALUE_SHARE_WARNING,
         assumptions.WACC_INDUSTRY_GAP_WARNING,
         wacc_gap_floor=assumptions.WACC_GAP_WARNING,
@@ -556,7 +577,7 @@ def backstop(company, dcf):
     )
 
 
-def value_dcf(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,
+def value_dcf(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.STABLE_GROWTH_RATE,
               wacc_override=None):
     """Value a company with the page's settings: its DCF inputs, the DCF, the multiples and the model's own WACC (which the
     heatmap is centred on). When a DCF cannot be built, for example for a company that lost money, those four are None and
@@ -581,7 +602,7 @@ def overview_numbers(company, ttm=None, history=None, ttm_error=None, adjustment
     return apply_quality(overview, company, history)
 
 
-def value_company(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,
+def value_company(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.STABLE_GROWTH_RATE,
                   wacc_override=None, ttm=None, history=None, ttm_error=None, adjustment=0.0):
     """Return every number the page shows for one company in one call: the DCF and multiples from value_dcf, plus the
     Overview's numbers under "overview". With no settings given it is the base case (no slider moved, the model's own WACC).
