@@ -216,16 +216,27 @@ def forecast_assumptions(company):
         cash_from_working_capital=company["cash_from_working_capital"],
     )
     plan = fast_grower_plan(company)
+    ceiling = company_tax_ceiling(company)
     if plan is None:
         return valuation.starting_point_assumptions(
             ratios, assumptions.TERMINAL_GROWTH_RATE, assumptions.STARTING_POINT_YEARS,
-            normal_tax_rate=assumptions.NORMAL_TAX_RATE,
+            normal_tax_rate=assumptions.NORMAL_TAX_RATE, tax_ceiling=ceiling,
         )
     return valuation.starting_point_assumptions(
         ratios, assumptions.TERMINAL_GROWTH_RATE, plan["years"],
-        normal_tax_rate=assumptions.NORMAL_TAX_RATE,
+        normal_tax_rate=assumptions.NORMAL_TAX_RATE, tax_ceiling=ceiling,
         margin_target=plan["target_margin"], years_to_target=assumptions.YEARS_TO_TARGET_MARGIN,
         growth_ceiling=assumptions.CYCLICAL_GROWTH_CEILING if plan["cyclical"] else None,
+    )
+
+
+def company_tax_ceiling(company):
+    """Find the highest tax rate the forecast may use for a company other than Adobe, from its country and industry
+    in its figures and the ceilings in assumptions.py (see valuation.tax_ceiling).
+    """
+    return valuation.tax_ceiling(
+        company.get("country"), company.get("industry"), assumptions.PETROLEUM_TAX_CEILINGS,
+        assumptions.PETROLEUM_INDUSTRIES, assumptions.TAX_CEILING,
     )
 
 

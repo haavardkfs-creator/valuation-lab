@@ -151,6 +151,20 @@ MINIMUM_HISTORY_YEARS = 3
 # Excel: starting point C72.
 NORMAL_TAX_RATE = 0.21
 
+# The ceiling on the tax rate a company other than Adobe gets (analyst review fix, 10 Dec 2026; Excel: starting point
+# rows 122-131). The starting point keeps last year's rate for ever, and a one-off year can be absurd: Aker BP paid
+# 97.1% in FY2025, which put its DCF below zero. No country charges that for good, so the rate used is never above:
+# - PETROLEUM_TAX_CEILINGS: for an oil or gas producer (PETROLEUM_INDUSTRIES, Yahoo's names) in a country listed here,
+#   that country's combined marginal rate on petroleum profit. Norway: 22% company tax plus a 71.8% special tax,
+#   set so the combined marginal rate is 78% (Norsk Petroleum, norskpetroleum.no/en/economy/petroleum-tax, read
+#   9 Dec 2026).
+# - TAX_CEILING: for every other company, the highest combined statutory corporate rate in the OECD, France's
+#   36.13% (Tax Foundation, "Corporate Tax Rates around the World, 2025"). Big companies pay tax abroad too, so
+#   their home country's rate is not a real ceiling; this one only removes rates no rich country charges.
+PETROLEUM_TAX_CEILINGS = {"Norway": 0.78}
+PETROLEUM_INDUSTRIES = ("Oil & Gas E&P", "Oil & Gas Integrated")
+TAX_CEILING = 0.3613
+
 # The adjusted beta, for companies other than Adobe: two-thirds of the observed beta plus one-third of the
 # market's beta of 1 (the Blume adjustment, a standard analyst step), because extreme betas drift towards 1.
 # Adobe keeps its observed beta so its hand-built base case still gives $305.60. Excel: starting point C77

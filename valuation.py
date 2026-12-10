@@ -1633,12 +1633,24 @@ def cap_starting_growth(last_year_growth, ceiling):
     return min(last_year_growth, ceiling)
 
 
-def tax_rate_used(last_year_tax_rate, normal_tax_rate):
+def tax_rate_used(last_year_tax_rate, normal_tax_rate, ceiling=None):
     """Pick the tax rate for a forecast: last year's rate, unless it was negative (the company got a tax
     benefit that year, which cannot go on forever), and then a normal rate instead (workbook: `starting
-    point` C73, the IF in that cell). A rate of zero or more is used as it is.
+    point` C73, the IF in that cell). With a ceiling, the rate is never above it (workbook: `starting point`
+    C131), because a one-off year such as Aker BP's 97.1% cannot be paid for ever.
     """
-    return normal_tax_rate if last_year_tax_rate < 0 else last_year_tax_rate
+    rate = normal_tax_rate if last_year_tax_rate < 0 else last_year_tax_rate
+    return rate if ceiling is None else min(rate, ceiling)
+
+
+def tax_ceiling(country, industry, petroleum_ceilings, petroleum_industries, general_ceiling):
+    """Find the highest tax rate a company could pay for good: its country's petroleum rate when it is an oil or gas
+    producer in a country with a petroleum tax (Norway's 78%), otherwise the general ceiling (workbook: `starting
+    point` C130). A missing country or industry gets the general ceiling.
+    """
+    if industry in petroleum_industries and country in petroleum_ceilings:
+        return petroleum_ceilings[country]
+    return general_ceiling
 
 
 def adjusted_beta(observed_beta, weight_on_observed, market_beta):
@@ -1666,12 +1678,13 @@ def relevered_beta(unlevered_beta, tax_rate, debt_to_equity_ratio):
 
 def starting_point_assumptions(
     ratios, terminal_growth_rate, years, normal_tax_rate=None, margin_target=None, years_to_target=None,
-    growth_ceiling=None,
+    growth_ceiling=None, tax_ceiling=None,
 ):
     """Turn last year's ratios into a starting forecast: growth fades to the terminal rate,
     capex fades down to the D&A level if it was above it, working capital fades to zero, and
     the operating margin, tax rate and D&A % stay at last year's level. If a normal tax rate is given and
-    last year's rate was negative, the normal rate is used instead (see tax_rate_used). If a margin
+    last year's rate was negative, the normal rate is used instead, and if a tax ceiling is given the rate is never
+    above it (see tax_rate_used). If a margin
     target is given (a fast grower or a cyclical company), the margin moves to it by year years_to_target instead
     of staying flat, up or down. If a growth ceiling is given (a cyclical company), growth fades from last year's
     rate or the ceiling, whichever is lower (see cap_starting_growth).
@@ -1684,7 +1697,7 @@ def starting_point_assumptions(
         starting_growth = cap_starting_growth(starting_growth, growth_ceiling)
     tax_rate = ratios["tax_rate"]
     if normal_tax_rate is not None:
-        tax_rate = tax_rate_used(tax_rate, normal_tax_rate)
+        tax_rate = tax_rate_used(tax_rate, normal_tax_rate, tax_ceiling)
     return {
         "growth_rates": fade_growth_rates(starting_growth, terminal_growth_rate, years),
         "operating_margins": (

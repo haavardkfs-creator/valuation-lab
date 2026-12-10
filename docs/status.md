@@ -728,8 +728,13 @@
   Now ADBE ($282 vs $221, 5 green checks), GOOGL ($297 vs $285), BKNG ($142 vs $151) and ORK.OL (Orkla, $10.16 vs $11.16,
   converted from kroner). Dropped: AKRBP.OL (below zero) and AMD ($115 vs $419). Nvidia was tried ($354 vs $130, 2.7x).
   1 new test.
-- Done (this pull request): no verdict when the model can't value a company (analyst review fix, PR 7 of the plan,
+- Done: no verdict when the model can't value a company (analyst review fix, PR 7 of the plan,
   10 Dec 2026). When the backstop trips, the header badge says a grey "Can't value with a DCF", the upside card says
   "Not meaningful", and the line under the name points to "Does it hold up?". Same in the Compare table. 9 new tests.
-- Next: WACC input limits (tax ceiling first, Excel rows from Haavard), then the cost of debt floor and beta range, then
-  a Checks tab line for every limited input.
+- Done (this pull request): a ceiling on the tax rate (analyst review fix, PR 1 of the plan, 10 Dec 2026). 78% for
+  Norwegian oil and gas producers, 36.13% (highest OECD rate) for everyone else, Haavard's pick. Aker BP −$15.25 →
+  $18.85. Excel rows: `starting point` 122-131 (steps in the project files, review-fixes/tax-ceiling-excel-steps.md).
+  Yahoo's figures now carry the company's industry and country. 15 new tests.
+- Next: the cost of debt floor and beta range, then a Checks tab line for every limited input.
+- Open: the full Damodaran tax method (move every company to its marginal rate over the forecast, marginal rate in
+  the terminal value). Not planned.

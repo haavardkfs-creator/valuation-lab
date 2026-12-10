@@ -73,8 +73,9 @@ def test_expected_snapshot_lists_every_package_field():
     # Adobe reports and trades in dollars, so its snapshot has no currency fields. It has a real
     # cost of debt from the 10-K, so it does not have the fallback flag either, and the snapshot has
     # no peer operating margins (Excel's Multiples sheet has none for Adobe's peers; the page fetches them), nor an industry
-    # (only a fast grower's margin cap needs one, and Adobe is never treated as a fast grower).
-    not_in_adobes_snapshot = CURRENCY_FIELDS | {"cost_of_debt_is_fallback", "peer_operating_margin", "industry"}
+    # (only a fast grower's margin cap needs one, and Adobe is never treated as a fast grower), nor a country (only the
+    # tax ceiling needs one, and Adobe's 18% tax rate is the Excel model's own).
+    not_in_adobes_snapshot = CURRENCY_FIELDS | {"cost_of_debt_is_fallback", "peer_operating_margin", "industry", "country"}
     assert set(EXPECTED_SNAPSHOT) == set(data.PACKAGE_FIELDS) | (set(data.OPTIONAL_FIELDS) - not_in_adobes_snapshot)
 
 
@@ -528,6 +529,32 @@ def test_the_yahoo_source_works_for_a_company_that_is_not_adobe(monkeypatch):
     package = data.get_company_data("exmp", source="yahoo")
     assert package["ticker"] == "EXMP"
     assert package["company_name"] == "Example Corp"
+
+
+def test_the_yahoo_package_carries_the_industry_and_country_that_decide_the_tax_ceiling(monkeypatch):
+    info = dict(ADOBE_YAHOO_INFO, industry="Oil & Gas E&P", country="Norway")
+    monkeypatch.setattr("yfinance.Ticker", fake_statements_ticker(info=info))
+    package = data.get_company_data("exmp", source="yahoo")
+    assert package["industry"] == "Oil & Gas E&P" and package["country"] == "Norway"
+
+
+def test_a_norwegian_oil_producers_97_percent_tax_rate_reaches_the_forecast_as_78_percent(monkeypatch):
+    import engine
+    income = dict(ADOBE_YAHOO_INCOME, **{"Tax Provision": (4474.8e6, 1371e6), "Pretax Income": (4607.1e6, 6931e6)})
+    oil = dict(ADOBE_YAHOO_INFO, industry="Oil & Gas E&P", country="Norway")
+    monkeypatch.setattr("yfinance.Ticker", fake_statements_ticker(income=income, info=oil))
+    assert engine.forecast_assumptions(data.get_company_data("exmp", source="yahoo"))["tax_rate"] == pytest.approx(0.78)
+    plain = dict(ADOBE_YAHOO_INFO, industry="Software - Application", country="United States")
+    monkeypatch.setattr("yfinance.Ticker", fake_statements_ticker(income=income, info=plain))
+    assert engine.forecast_assumptions(data.get_company_data("exmp", source="yahoo"))["tax_rate"] == pytest.approx(0.3613)
+
+
+def test_a_company_without_a_country_keeps_its_own_ordinary_tax_rate(monkeypatch):
+    import engine
+    monkeypatch.setattr("yfinance.Ticker", fake_statements_ticker())
+    package = data.get_company_data("exmp", source="yahoo")
+    assert "country" not in package
+    assert engine.forecast_assumptions(package)["tax_rate"] == pytest.approx(1604 / 8734)     # 18.4%, under the ceiling
 
 
 def test_current_debt_is_added_to_long_term_debt_when_yahoo_has_it(monkeypatch):
@@ -2738,6 +2765,12 @@ def test_fmp_figures_without_an_industry_leave_it_out(monkeypatch):
     with_fmp(monkeypatch)
     assert data.fetch_fmp_statements("ADBE")["industry"] is None
     assert "industry" not in data.fmp_source("XYZ")
+    assert "country" not in data.fmp_source("XYZ")
+
+
+def test_fmp_country_codes_become_the_country_names_the_tax_ceiling_uses(monkeypatch):
+    with_fmp(monkeypatch, profile=[dict(FMP_PROFILE[0], country="US")])
+    assert data.fmp_source("XYZ")["country"] == "United States"
 
 
 # ---------------------------------------------------------------------------
