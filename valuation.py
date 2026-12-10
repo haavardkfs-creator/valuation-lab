@@ -247,6 +247,23 @@ def terminal_value_that_pays_for_growth(final_year_nopat, discount_rate, termina
     return next_year_nopat * (1 - reinvestment_needed) / (discount_rate - terminal_growth_rate)
 
 
+def stable_stage_wacc(share_price, shares, debt, risk_free_rate, stable_beta, equity_risk_premium, after_tax_cost_of_debt_rate):
+    """Work out the WACC for the years after the forecast, when the company has become an ordinary, mature one: the same
+    mix of shares and debt, but a cost of equity with the stable beta (1, the market's) instead of today's beta
+    (Damodaran, "Closure in Valuation: Estimating Terminal Value", stable growth firms have betas close to 1).
+    """
+    stable_equity_cost = cost_of_equity(risk_free_rate, stable_beta, equity_risk_premium)
+    return wacc(share_price, shares, debt, stable_equity_cost, after_tax_cost_of_debt_rate)
+
+
+def stable_wacc_after_override(wacc_override, model_wacc_rate, model_stable_wacc_rate):
+    """When the reader types a WACC of their own, move the stable-stage WACC by the same amount, so the gap between the
+    forecast years' rate and the stable years' rate stays as the model has it (a 1-point higher WACC is 1 point higher in
+    both stages).
+    """
+    return wacc_override + (model_stable_wacc_rate - model_wacc_rate)
+
+
 def present_value_of_terminal_value(terminal_value_amount, discount_rate, forecast_years):
     """Convert the terminal value into today's money, using the discount factor of the
     last forecast year.
@@ -1095,6 +1112,7 @@ def run_full_dcf(
     wacc_override=None,
     pay_for_growth=False,
     industry_return_on_capital=None,
+    stable_beta=None,
 ):
     """Run every step of the DCF in order, from revenue forecast to implied share price.
 
@@ -1107,6 +1125,10 @@ def run_full_dcf(
     With pay_for_growth, the terminal value reinvests enough of the last year's profit to pay for its growth, at the
     industry's return on capital (never below the WACC; no figure means the WACC). Without it, the terminal value
     grows the last free cash flow, as the Excel valuation sheet does.
+
+    With a stable_beta as well (the stable stage, Haavard's fix B, 9 Dec 2026), the years after the forecast get their own
+    WACC: the cost of equity uses the stable beta, and the return on new money is floored at that stable WACC. The
+    terminal value is then brought back to today at the forecast years' WACC, as before (workbook: checks rows 43-55).
     """
     revenues = project_revenue(base_revenue, growth_rates)
     cash_flows = free_cash_flows(revenues, operating_margins, tax_rate, da_pcts, capex_pcts, wc_pcts)
@@ -1118,12 +1140,21 @@ def run_full_dcf(
     else:
         discount_rate = wacc_override
 
+    terminal_rate = discount_rate
+    if pay_for_growth and stable_beta is not None:
+        model_rate = wacc(share_price, shares, debt, equity_cost, debt_cost)
+        terminal_rate = stable_stage_wacc(
+            share_price, shares, debt, risk_free_rate, stable_beta, equity_risk_premium, debt_cost
+        )
+        if wacc_override is not None:
+            terminal_rate = stable_wacc_after_override(wacc_override, model_rate, terminal_rate)
+
     pv_of_forecast = present_value_of_forecast(cash_flows, discount_rate)
     final_year_nopat = revenues[-1] * operating_margins[-1] * (1 - tax_rate)
     if pay_for_growth:
-        new_capital_return = return_on_new_capital_used(industry_return_on_capital, discount_rate)
+        new_capital_return = return_on_new_capital_used(industry_return_on_capital, terminal_rate)
         terminal = terminal_value_that_pays_for_growth(
-            final_year_nopat, discount_rate, terminal_growth_rate, new_capital_return
+            final_year_nopat, terminal_rate, terminal_growth_rate, new_capital_return
         )
         terminal_reinvestment = terminal_growth_rate / new_capital_return
     else:
@@ -1142,6 +1173,7 @@ def run_full_dcf(
         "cost_of_equity": equity_cost,
         "after_tax_cost_of_debt": debt_cost,
         "wacc": discount_rate,
+        "terminal_wacc": terminal_rate,
         "pv_of_forecast": pv_of_forecast,
         "final_year_nopat": final_year_nopat,
         "return_on_new_capital": new_capital_return,
@@ -1620,6 +1652,28 @@ def fade_margins(last_year_margin, target, years_to_target, years):
         last_year_margin + step * year if year < years_to_target else target
         for year in range(1, years + 1)
     ]
+
+
+def competitive_margin_target(peer_median_margin, industry_margin):
+    """Pick the operating margin a fast grower drifts to by the end of its forecast once competition catches up: its
+    peers' median margin, but never above its own industry's margin, and it can go down as well as up (Haavard's pick,
+    option 2, 9 Dec 2026; workbook: `starting point` C152). With no peer median the industry's margin is used.
+    """
+    if peer_median_margin is None:
+        return industry_margin
+    return min(peer_median_margin, industry_margin)
+
+
+def size_growth_ceiling(average_growth_limit, terminal_growth_rate, years):
+    """Find the highest growth a large company's forecast may start at, so that growth fading in a straight line to the
+    terminal rate over the forecast averages no more than the limit (workbook: `starting point` C158). The average of
+    such a fade is starting growth x (1 - k) + terminal growth x k, with k = (years + 1) / (2 x years); this solves it
+    for the starting growth. Over 10 years: (limit - 0.55 x terminal) / 0.45.
+    """
+    if years < 2:
+        raise ValueError("A speed limit needs a forecast of at least two years.")
+    weight_on_terminal = (years + 1) / (2 * years)
+    return (average_growth_limit - weight_on_terminal * terminal_growth_rate) / (1 - weight_on_terminal)
 
 
 def is_cyclical(industry, cyclical_industries):

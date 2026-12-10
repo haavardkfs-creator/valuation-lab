@@ -756,3 +756,10 @@
 - Done (this pull request): the page names the Damodaran row it used, with Yahoo's name after it ("Restaurant/Dining,
   which Yahoo calls Restaurants"), in the beta's source and the checks tab; a bank's checks row says why Damodaran's
   figures are not used. Excel steps for the industry map: project files, industry-map/excel-steps.md. 2 new tests.
+- Done (this pull request): steady-company fix B and fast-grower option 2, step 1 of 2, the maths (10 Dec 2026).
+  `run_full_dcf(stable_beta=...)` gives the years after the forecast their own WACC (beta 1, `STABLE_BETA`), floors the
+  return on new money at it, and a typed-in WACC moves it by the same amount. `competitive_margin_target` (MIN of peers'
+  median and industry margin, down as well as up) and `size_growth_ceiling` (a $25bn+ fast grower's growth fade averages
+  at most 17.3%, Mauboussin's Base Rate Book). Adobe's Excel base with a 5.29% stable growth: $436.42 (checks C55).
+  The page does not use any of it yet. Excel steps: project files, steady-caps/excel-steps.md. 21 new tests.
+- Next: step 2, the page (terminal growth slider default = the risk-free rate, max 6%; checks row; fast-grower note).
