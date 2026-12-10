@@ -374,6 +374,17 @@ def other_company():
     return fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, longName="Example Corp"))
 
 
+def low_wacc_company(debt, beta=-0.95):
+    """A stand-in for a company whose WACC is very low: a Norwegian oil producer (78% tax ceiling, so debt's after-tax
+    cost is only 22% of the 5.69% floor) with a beta held at the 0.24 floor and a lot of debt. Since the WACC limits
+    (10 Dec 2026), a negative beta alone can no longer pull the WACC down; borrowing still can. Debt in $ millions.
+    """
+    income = dict(ADOBE_YAHOO_INCOME, **{"Tax Provision": (8500e6, 1371e6)})      # 97% of 8,734 pre-tax income
+    balance = dict(ADOBE_YAHOO_BALANCE, **{"Long Term Debt": (debt * 1e6, 4129e6)})
+    info = dict(ADOBE_YAHOO_INFO, beta=beta, country="Norway", industry="Oil & Gas E&P")
+    return fake_statements_ticker(income=income, balance=balance, info=info)
+
+
 def test_another_company_gets_a_starting_point_with_a_warning_and_no_multiples_without_peers(monkeypatch):
     page = run_page(monkeypatch, ticker="exmp", yahoo=other_company())      # lower case on purpose
     assert_footer_and_no_crash(page)
@@ -440,8 +451,9 @@ def test_another_companys_price_is_the_starting_point_dcf(monkeypatch):
         risk_free_rate=company["risk_free_rate"],
         beta=valuation.adjusted_beta(company["beta"], assumptions.BETA_WEIGHT_ON_OBSERVED, assumptions.MARKET_BETA),
         equity_risk_premium=company["equity_risk_premium"],
-        pre_tax_cost_of_debt=valuation.estimate_pre_tax_cost_of_debt(
-            company["interest_expense"], company["debt"]
+        pre_tax_cost_of_debt=valuation.floored_cost_of_debt(       # 4.24%, under the 5.69% floor
+            valuation.estimate_pre_tax_cost_of_debt(company["interest_expense"], company["debt"]),
+            company["risk_free_rate"] + assumptions.LOWEST_CREDIT_SPREAD,
         ),
         share_price=company["share_price"],
         shares=company["shares"],
@@ -513,7 +525,7 @@ def test_a_loss_maker_with_a_negative_operating_margin_shows_its_overview_number
 
 
 def test_a_discount_rate_that_is_too_low_also_keeps_the_overview_and_history(monkeypatch):
-    odd = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-10))
+    odd = low_wacc_company(debt=400_000)                                      # debt 81% of the capital
     page = run_page(monkeypatch, ticker="odd", yahoo=odd)
     assert_footer_and_no_crash(page)
     assert "must be lower than the discount rate" in texts(page.error)[0]
@@ -521,7 +533,7 @@ def test_a_discount_rate_that_is_too_low_also_keeps_the_overview_and_history(mon
 
 
 def test_a_wacc_at_or_below_terminal_growth_shows_a_plain_error(monkeypatch):
-    odd = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-10))     # pulls the WACC far below 2.5%
+    odd = low_wacc_company(debt=400_000)                                      # pulls the WACC below 2.5%
     page = run_page(monkeypatch, ticker="odd", yahoo=odd)
     assert_footer_and_no_crash(page)
     assert "must be lower than the discount rate" in texts(page.error)[0]
@@ -562,7 +574,8 @@ def test_another_company_gets_the_starting_point_and_the_estimated_cost_of_debt(
     start = app.forecast_assumptions(company)
     assert start["growth_rates"][-1] == pytest.approx(assumptions.TERMINAL_GROWTH_RATE)    # the fade
     assert start["tax_rate"] == pytest.approx(1604 / 8734)                                  # last year's rate
-    assert app.cost_of_debt(company) == pytest.approx(263 / 6210)                           # starting point C27
+    assert 263 / 6210 < company["risk_free_rate"] + assumptions.LOWEST_CREDIT_SPREAD           # C27's 4.24% is under the floor
+    assert app.cost_of_debt(company) == pytest.approx(0.0569)                                # starting point C138, the floor
 
 
 def test_the_year_labels_for_other_companies_are_numbered_and_as_long_as_the_forecast():
@@ -605,11 +618,10 @@ def test_the_conversion_note_names_what_was_converted():
 
 
 def test_a_very_low_wacc_still_draws_the_heatmap_with_the_impossible_cells_left_blank(monkeypatch):
-    # A negative beta pulls the WACC to about 4%: fine for the DCF, but the heatmap's lower rows (down to 3 points
-    # lower) have a WACC at or below some of its terminal growth rates (up to 3.5%), where the formula has no
-    # answer. Those cells stay blank and the rest of the table is drawn. The page adjusts the beta towards 1
-    # (two-thirds observed plus one-third of 1), so -0.95 observed is -0.30 in the model.
-    low_beta = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-0.95))
+    # A lot of cheap (78% tax) debt pulls the WACC to about 4%: fine for the DCF, but the heatmap's lower rows (down
+    # to 3 points lower) have a WACC at or below some of its terminal growth rates (up to 3.5%), where the formula has
+    # no answer. Those cells stay blank and the rest of the table is drawn.
+    low_beta = low_wacc_company(debt=60_000)
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert_footer_and_no_crash(page)
     assert not page.error
@@ -687,7 +699,7 @@ def test_adobes_page_says_how_much_of_its_value_is_terminal_value_and_has_no_cau
 
 def test_a_low_wacc_company_gets_the_cautions_on_the_page(monkeypatch):
     # The cautions moved from under the charts into the "Does it hold up?" tab (4 Dec 2026), as its fifth row.
-    low_beta = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-0.3))      # WACC about 4%
+    low_beta = low_wacc_company(debt=60_000)                                        # WACC about 4%
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert_footer_and_no_crash(page)
     lines = texts(tab_named(page, "Checks").markdown)
@@ -1182,7 +1194,10 @@ def test_the_wacc_table_is_on_the_page_and_its_wacc_is_the_one_the_dcf_uses(monk
 def test_another_companys_inputs_are_labelled_as_estimates_from_its_own_figures(monkeypatch):
     page = run_page(monkeypatch, ticker="exmp", yahoo=other_company())
     where = wacc_table_of(page)["Where it comes from"]
-    assert where["Pre-tax cost of debt"] == "Estimate: last year's interest expense divided by debt"
+    assert where["Pre-tax cost of debt"] == (
+        "Estimate: last year's interest expense divided by debt, never below the risk-free rate plus 0.40% "
+        "(what the best-rated companies pay)"
+    )
     assert where["Tax rate"] == "Last year's rate: income tax divided by pre-tax income"
     assert where["Debt"] == "Yahoo Finance: current plus long-term debt"
 
@@ -1221,10 +1236,10 @@ def test_when_the_reader_sets_a_wacc_the_page_still_shows_the_models_own_build(m
 
 
 def test_a_very_low_wacc_company_still_gets_its_wacc_table(monkeypatch):
-    low_beta = fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, beta=-0.95))
+    low_beta = low_wacc_company(debt=60_000)
     page = run_page(monkeypatch, ticker="lowb", yahoo=low_beta)
     assert not page.exception
-    assert wacc_table_of(page).loc["Beta", "Value"] == "-0.30 (observed -0.95)"
+    assert wacc_table_of(page).loc["Beta", "Value"] == "0.24 (observed -0.95)"     # -0.30 adjusted, held at the floor
 
 
 # ---------------------------------------------------------------------------

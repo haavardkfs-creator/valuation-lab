@@ -172,6 +172,22 @@ TAX_CEILING = 0.3613
 BETA_WEIGHT_ON_OBSERVED = 2 / 3
 MARKET_BETA = 1.0
 
+# The range a company's own (adjusted) beta is kept inside, for companies other than Adobe whose industry has no
+# Damodaran beta in the model or whose reader ticked "Use Yahoo's beta" (analyst review fix, 10 Dec 2026; Excel:
+# starting point C143-C146). The lowest and highest levered industry betas in Damodaran's US table, January 2026
+# (pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html): Utility (General) 0.24 and Software (Internet)
+# 1.69. A whole industry's average is a fair limit for one company's measured beta: Equinor's Yahoo beta of -0.60
+# (adjusted -0.07) would say its shares are safer than lending to the US government.
+BETA_FLOOR = 0.24
+BETA_CEILING = 1.69
+
+# The floor under an estimated cost of debt (interest expense / debt) for companies other than Adobe: the risk-free
+# rate plus the spread the best-rated companies pay, because no company borrows cheaper than an Aaa/AAA one (analyst
+# review fix, 10 Dec 2026; Excel: starting point C137-C139). Interest / debt can come out far too low (Aker BP 0.35%,
+# ExxonMobil 1.62%), and old low-coupon bonds understate what borrowing costs today. Damodaran, ratings.html, large
+# non-financial firms, January 2026: Aaa/AAA 0.40% (the BBB spread in data.CREDIT_SPREAD, 1.11%, is from the same table).
+LOWEST_CREDIT_SPREAD = 0.0040
+
 # When the page warns that the model's free cash flow for the last year is far above the one the company
 # reports (see docs/model.md, "Cash flow check"). Warn when the model's figure is more than this many times the
 # reported one. Pfizer's is 1.83 times (about $7bn of costs sit between its operating profit and its pre-tax

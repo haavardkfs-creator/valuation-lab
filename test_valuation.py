@@ -1876,6 +1876,53 @@ def test_without_a_ceiling_the_tax_rate_is_as_before():
     assert v.tax_rate_used(0.9713, NORMAL_TAX_RATE) == 0.9713
 
 
+# The cost of debt floor and the beta range (workbook: `starting point` rows 133-146; analyst review fix, 10 Dec 2026).
+LOWEST_CREDIT_SPREAD = 0.0040                     # C137, Damodaran Aaa/AAA, Jan 2026
+BETA_FLOOR, BETA_CEILING = 0.24, 1.69             # C144, C145, Damodaran Utility (General) and Software (Internet)
+RISK_FREE_RATE = 0.0529                           # C35
+
+
+def test_the_debt_and_beta_limits_match_assumptions():
+    import assumptions
+    assert assumptions.LOWEST_CREDIT_SPREAD == LOWEST_CREDIT_SPREAD
+    assert (assumptions.BETA_FLOOR, assumptions.BETA_CEILING) == (BETA_FLOOR, BETA_CEILING)
+
+
+def test_aker_bps_cost_of_debt_is_lifted_to_the_floor_as_in_the_sheet():
+    estimate = v.estimate_pre_tax_cost_of_debt(30.2, 8665.8)                  # C136: 0.35%
+    assert round(estimate, 4) == 0.0035
+    floor = v.fallback_pre_tax_cost_of_debt(RISK_FREE_RATE, LOWEST_CREDIT_SPREAD)   # C138
+    assert floor == close(0.0569)
+    assert v.floored_cost_of_debt(estimate, floor) == close(0.0569)           # C139
+
+
+def test_coca_colas_old_low_coupons_are_lifted_to_the_floor_as_in_the_sheet():
+    estimate = v.estimate_pre_tax_cost_of_debt(1654, 45492)                   # D136: 3.64%
+    assert round(estimate, 4) == 0.0364
+    assert v.floored_cost_of_debt(estimate, 0.0569) == close(0.0569)          # D139
+
+
+def test_a_cost_of_debt_above_the_floor_is_kept_as_in_the_sheets_first_check():
+    assert round(v.floored_cost_of_debt(700 / 8665.8, 0.0569), 4) == 0.0808
+
+
+def test_equinors_negative_beta_is_held_at_the_lowest_industry_beta_as_in_the_sheet():
+    adjusted = v.adjusted_beta(-0.597, BETA_WEIGHT_ON_OBSERVED, MARKET_BETA)  # C143
+    assert round(adjusted, 4) == -0.0647
+    assert v.keep_within(adjusted, BETA_FLOOR, BETA_CEILING) == 0.24          # C146
+
+
+def test_nvidias_high_beta_is_held_at_the_highest_industry_beta_as_in_the_sheet():
+    adjusted = v.adjusted_beta(2.318, BETA_WEIGHT_ON_OBSERVED, MARKET_BETA)   # D143
+    assert round(adjusted, 4) == 1.8787
+    assert v.keep_within(adjusted, BETA_FLOOR, BETA_CEILING) == 1.69          # D146
+
+
+def test_a_beta_inside_the_range_is_kept_as_in_the_sheets_second_check():
+    adjusted = v.adjusted_beta(1.2, BETA_WEIGHT_ON_OBSERVED, MARKET_BETA)
+    assert v.keep_within(adjusted, BETA_FLOOR, BETA_CEILING) == close(1.1333333333333333)
+
+
 def test_the_adjusted_beta_matches_the_sheet():
     assert v.adjusted_beta(0.297, BETA_WEIGHT_ON_OBSERVED, MARKET_BETA) == close(0.53133333333333332)       # C79
 
