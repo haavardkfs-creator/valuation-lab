@@ -1821,6 +1821,61 @@ def test_a_tax_rate_of_exactly_zero_is_used_as_it_is():
     assert v.tax_rate_used(0.0, NORMAL_TAX_RATE) == 0.0
 
 
+# The tax ceiling (workbook: `starting point` rows 122-131; analyst review fix, 10 Dec 2026). Aker BP and Intel, FY2025.
+PETROLEUM_TAX_CEILINGS = {"Norway": 0.78}                                       # C127
+PETROLEUM_INDUSTRIES = ("Oil & Gas E&P", "Oil & Gas Integrated")
+TAX_CEILING = 0.3613                                                            # C128
+
+
+def test_the_ceiling_values_match_assumptions():
+    import assumptions
+    assert assumptions.PETROLEUM_TAX_CEILINGS == PETROLEUM_TAX_CEILINGS
+    assert assumptions.PETROLEUM_INDUSTRIES == PETROLEUM_INDUSTRIES
+    assert assumptions.TAX_CEILING == TAX_CEILING
+
+
+def ceiling_for(country, industry):
+    return v.tax_ceiling(country, industry, PETROLEUM_TAX_CEILINGS, PETROLEUM_INDUSTRIES, TAX_CEILING)
+
+
+def test_aker_bps_97_percent_tax_rate_is_capped_at_norways_petroleum_rate_as_in_the_sheet():
+    last_year = 4474.8 / 4607.1                                                 # C125: 97.13%
+    assert last_year == close(0.9712834537995702)
+    ceiling = ceiling_for("Norway", "Oil & Gas E&P")                            # C130
+    assert ceiling == 0.78
+    assert v.tax_rate_used(last_year, NORMAL_TAX_RATE, ceiling) == close(0.78)  # C131
+
+
+def test_intels_98_percent_tax_rate_is_capped_at_the_highest_oecd_rate_as_in_the_sheet():
+    last_year = 1531 / 1557                                                     # D125: 98.33%
+    ceiling = ceiling_for("United States", "Semiconductors")                    # D130
+    assert v.tax_rate_used(last_year, NORMAL_TAX_RATE, ceiling) == close(0.3613)  # D131
+
+
+def test_a_rate_under_the_ceiling_is_used_as_it_is_as_in_the_sheets_first_check():
+    rate = v.tax_rate_used(1200 / 4607.1, NORMAL_TAX_RATE, 0.78)
+    assert rate == close(1200 / 4607.1) and round(rate, 4) == 0.2605
+
+
+def test_a_negative_rate_still_becomes_the_normal_rate_under_a_ceiling_as_in_the_sheets_second_check():
+    assert v.tax_rate_used(-50 / 1557, NORMAL_TAX_RATE, TAX_CEILING) == close(0.21)
+
+
+@pytest.mark.parametrize("country, industry, expected", [
+    ("Norway", "Oil & Gas E&P", 0.78),
+    ("Norway", "Oil & Gas Integrated", 0.78),           # Equinor
+    ("Norway", "Packaged Foods", TAX_CEILING),          # Orkla: Norway's petroleum tax is for oil and gas only
+    ("United States", "Oil & Gas Integrated", TAX_CEILING),   # Chevron: no US petroleum tax in the table
+    (None, None, TAX_CEILING),                          # nothing known: the general ceiling
+])
+def test_the_ceiling_depends_on_country_and_industry(country, industry, expected):
+    assert ceiling_for(country, industry) == expected
+
+
+def test_without_a_ceiling_the_tax_rate_is_as_before():
+    assert v.tax_rate_used(0.9713, NORMAL_TAX_RATE) == 0.9713
+
+
 def test_the_adjusted_beta_matches_the_sheet():
     assert v.adjusted_beta(0.297, BETA_WEIGHT_ON_OBSERVED, MARKET_BETA) == close(0.53133333333333332)       # C79
 

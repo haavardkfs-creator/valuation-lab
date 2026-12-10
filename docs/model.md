@@ -619,6 +619,27 @@ the forecast cash flows too high and the after-tax cost of debt higher than the 
   and the free cash flow yield uses the reported rate.
 - The page says when it replaced a rate, and the WACC table says where the tax rate comes from.
 
+### A ceiling on the tax rate
+
+(workbook: `starting point` rows 122-131, Aker BP and Intel FY2025; analyst review fix, 10 Dec 2026.) A one-off
+year can also be absurdly high: Aker BP paid 4,474.8 of tax on 4,607.1 of pre-tax profit (97.13%), so the starting
+point kept 2.9 cents of every dollar for ever and the DCF came out at −$15.25. No country charges that for good.
+- Ceiling = 78% for an oil or gas producer (Yahoo industry "Oil & Gas E&P" or "Oil & Gas Integrated") based in
+  Norway: 22% company tax plus a 71.8% special tax, set so the combined marginal rate is 78% (Norsk Petroleum,
+  norskpetroleum.no/en/economy/petroleum-tax).
+- Ceiling = 36.13% for every other company: the highest combined statutory corporate rate in the OECD, France's
+  (Tax Foundation, "Corporate Tax Rates around the World, 2025"). Haavard's pick on a decision card, 9 Dec 2026
+  (Chicago): a home-country cap (US 25.57%) would also cut real foreign taxes, such as Chevron's 36.8%.
+- Tax rate used = the smaller of the ceiling and the rate from the rule above. Aker BP 78.00%, Intel (1,531 /
+  1,557 = 98.33%) 36.13%. A normal year is untouched (1,200 / 4,607.1 = 26.05%).
+- `assumptions.PETROLEUM_TAX_CEILINGS`, `PETROLEUM_INDUSTRIES`, `TAX_CEILING`; `valuation.tax_ceiling`,
+  `valuation.tax_rate_used`. The country and industry come with Yahoo's figures (Financial Modeling Prep's "US"
+  becomes "United States").
+- Live result, 9 Dec 2026: Aker BP −$15.25 → $18.85 against $32.32. Intel stays below zero (−$3.17), so the
+  backstop still says the model can't value it.
+- Not the full textbook method: Damodaran moves every company to its marginal rate over the forecast and uses the
+  marginal rate in the terminal value. This ceiling only removes rates nobody could pay for good.
+
 ### The adjusted beta
 
 (workbook: `starting point` rows 75-84, Pfizer.) A beta measured over five years can be extreme by chance, and
