@@ -3172,3 +3172,110 @@ def test_the_growth_check_is_green_when_the_terminal_value_pays_for_its_growth()
     assert reinvest["terminal_reinvestment_rate"] == close(0.08526603001364257)   # checks C33
     assert reinvest["terminal_return_on_new_capital"] == close(0.2932)            # checks C32
     assert checks["exit_multiple"]["implied_multiple"] == close(8.492373527377366)  # checks C41
+
+
+# The stable stage after the forecast (Haavard's fix B, 9 Dec 2026): checks sheet, rows 43-55
+# ---------------------------------------------------------------------------
+
+STABLE_BETA = 1.0          # checks C44: the market's beta
+
+
+def run_base_case_with_stable_stage(wacc_override=None, industry_return_on_capital=INDUSTRY_RETURN_ON_CAPITAL):
+    return v.run_full_dcf(
+        base_revenue=BASE_REVENUE, growth_rates=GROWTH_RATES, operating_margins=OPERATING_MARGINS, tax_rate=TAX_RATE,
+        da_pcts=DA_PCTS, capex_pcts=CAPEX_PCTS, wc_pcts=WC_PCTS, risk_free_rate=RISK_FREE_RATE, beta=BETA,
+        equity_risk_premium=EQUITY_RISK_PREMIUM, pre_tax_cost_of_debt=PRE_TAX_COST_OF_DEBT, share_price=SHARE_PRICE,
+        shares=SHARES, debt=DEBT, cash_and_investments=CASH_AND_INVESTMENTS,
+        terminal_growth_rate=RISK_FREE_RATE,                                   # checks C47: stable growth = the risk-free rate, WACC C8
+        wacc_override=wacc_override, pay_for_growth=True, industry_return_on_capital=industry_return_on_capital,
+        stable_beta=STABLE_BETA,
+    )
+
+
+def test_stable_stage_wacc_uses_a_beta_of_one():
+    debt_cost = v.after_tax_cost_of_debt(PRE_TAX_COST_OF_DEBT, TAX_RATE)
+    rate = v.stable_stage_wacc(SHARE_PRICE, SHARES, DEBT, RISK_FREE_RATE, STABLE_BETA, EQUITY_RISK_PREMIUM, debt_cost)
+    assert v.cost_of_equity(RISK_FREE_RATE, STABLE_BETA, EQUITY_RISK_PREMIUM) == close(0.097)    # checks C45: 9.70%
+    assert rate == close(0.0934538071363916)                                                   # checks C46
+
+
+def test_stable_stage_matches_checks_c46_to_c55():
+    result = run_base_case_with_stable_stage()
+    assert result["wacc"] == close(0.1092663186975655)                       # the forecast years keep WACC C29
+    assert result["terminal_wacc"] == close(0.0934538071363916)              # C46
+    assert result["return_on_new_capital"] == close(0.2932)                  # C48: industry ROC is above the stable WACC
+    assert result["terminal_reinvestment_rate"] == close(0.18042291950886766)   # C49: 5.29% / 29.32%
+    assert result["final_year_nopat"] * (1 + RISK_FREE_RATE) == close(11812.59975463681)   # C50
+    assert result["terminal_value"] == close(238728.16644205526)              # C52
+    assert result["pv_of_terminal_value"] == close(142142.69004372074)       # C53: discounted at the forecast WACC
+    assert result["enterprise_value"] == close(179856.35160060917)           # C54
+    assert result["implied_share_price"] == close(436.4197375317413)         # C55
+
+
+def test_stable_stage_leaves_the_forecast_years_alone():
+    old, new = run_base_case_paying_for_growth(), run_base_case_with_stable_stage()
+    assert new["pv_of_forecast"] == close(old["pv_of_forecast"])
+
+
+def test_without_a_stable_beta_the_terminal_wacc_is_the_forecast_wacc():
+    result = run_base_case_paying_for_growth()
+    assert result["terminal_wacc"] == close(result["wacc"])
+    assert result["implied_share_price"] == close(272.21597040861394)       # checks C39 is unchanged
+
+
+def test_a_typed_in_wacc_moves_the_stable_wacc_by_the_same_amount():
+    result = run_base_case_with_stable_stage(wacc_override=0.12)
+    assert result["wacc"] == 0.12
+    assert result["terminal_wacc"] == close(0.12 + 0.0934538071363916 - 0.1092663186975655)
+    assert v.stable_wacc_after_override(0.12, 0.11, 0.09) == close(0.10)
+
+
+def test_stable_stage_floors_new_money_at_the_stable_wacc():
+    result = run_base_case_with_stable_stage(industry_return_on_capital=None)
+    assert result["return_on_new_capital"] == close(0.0934538071363916)
+
+
+def test_stable_growth_at_or_above_the_stable_wacc_is_refused():
+    with pytest.raises(ValueError):
+        v.run_full_dcf(
+            base_revenue=BASE_REVENUE, growth_rates=GROWTH_RATES, operating_margins=OPERATING_MARGINS,
+            tax_rate=TAX_RATE, da_pcts=DA_PCTS, capex_pcts=CAPEX_PCTS, wc_pcts=WC_PCTS, risk_free_rate=RISK_FREE_RATE,
+            beta=BETA, equity_risk_premium=EQUITY_RISK_PREMIUM, pre_tax_cost_of_debt=PRE_TAX_COST_OF_DEBT,
+            share_price=SHARE_PRICE, shares=SHARES, debt=DEBT, cash_and_investments=CASH_AND_INVESTMENTS,
+            terminal_growth_rate=0.095, pay_for_growth=True, industry_return_on_capital=0.2932, stable_beta=1.0,
+        )
+
+
+# Fast growers meet competition and their size (Haavard's option 2, 9 Dec 2026): starting point rows 148-160 (Nvidia)
+# ---------------------------------------------------------------------------
+
+def test_competitive_margin_target_goes_down_to_the_industry_margin():
+    peer_median = v.median_of_available([0.51743, 0.17820999, 0.745, 0.74586], 3)   # C150: 63.12%
+    assert peer_median == close(0.631215)
+    assert v.competitive_margin_target(peer_median, 0.3533) == close(0.3533)       # C152: semis 35.33%, not 60.4%
+
+
+def test_competitive_margin_target_uses_the_peers_when_they_are_lower():
+    assert v.competitive_margin_target(0.20, 0.3533) == close(0.20)
+    assert v.competitive_margin_target(None, 0.3533) == close(0.3533)
+
+
+def test_size_speed_limit_matches_the_ten_year_formula():
+    assert v.size_growth_ceiling(0.173, 0.025, 10) == close(0.35388888888888886)   # C158: (17.3% - 0.55 x 2.5%) / 0.45
+    assert v.size_growth_ceiling(0.173, 0.0529, 10) == close((0.173 - 0.55 * 0.0529) / 0.45)   # 31.98%
+
+
+def test_a_growth_fade_from_the_ceiling_averages_the_limit():
+    ceiling = v.size_growth_ceiling(0.173, 0.025, 10)
+    assert v.average_rate(v.fade_growth_rates(ceiling, 0.025, 10)) == close(0.173)
+
+
+def test_size_speed_limit_needs_two_years():
+    with pytest.raises(ValueError):
+        v.size_growth_ceiling(0.173, 0.025, 1)
+
+
+def test_stable_stage_and_size_limit_constants_match_their_sources():
+    assert a.STABLE_BETA == 1.0                                       # checks C44
+    assert a.SIZE_LIMIT_REVENUE == 25000                              # starting point C155: $25bn (Base Rate Book bucket)
+    assert a.SIZE_LIMIT_AVERAGE_GROWTH == close(0.173)                # C156: 15% real x Fed 2% inflation

@@ -64,6 +64,23 @@ YEARS_TO_TARGET_MARGIN = 5
 CYCLICAL_INDUSTRIES = ("Semiconductors",)
 CYCLICAL_GROWTH_CEILING = FAST_GROWER_THRESHOLD     # Excel: starting point C112 (=C92)
 
+# The stable stage after the forecast (Haavard's fix B, picked 9 Dec 2026; see docs/model.md, "The stable stage"). Once
+# the forecast ends, a company is treated as a mature one: its beta moves to the market's (STABLE_BETA), and its growth
+# forever is the risk-free rate, because the equity risk premium the model uses (Damodaran's implied ERP, 1 Nov 2026) is
+# worked out assuming the whole market's earnings grow at the risk-free rate forever. Damodaran, "Closure in Valuation:
+# Estimating Terminal Value" (NYU Stern) and his ERP paper (2026 ed.): stable growth should not exceed the risk-free rate,
+# and stable-growth firms have betas close to 1. Excel: checks C44 (beta) and C47 (growth = WACC C8).
+STABLE_BETA = 1.0
+
+# Size speed limit for fast growers (Haavard's option 2, 9 Dec 2026; see docs/model.md, "Fast growers"). A fast grower with
+# revenue of SIZE_LIMIT_REVENUE or more ($ millions) cannot start its growth fade so high that its forecast's average
+# growth is above SIZE_LIMIT_AVERAGE_GROWTH. Source: Mauboussin, Callahan and Majd, "The Base Rate Book", Credit Suisse,
+# 26 Sep 2016, Exhibit 4 (1950-2015, 2015 dollars): of companies with sales above $25bn, 1.3% grew 15-20% a year in real
+# terms over the next 10 years and 0.2% grew faster. So 15% real is the edge of what has been done; with the Fed's 2%
+# long-run inflation it is (1.15 x 1.02) - 1 = 17.3% a year in dollars. Excel: starting point C155 and C156.
+SIZE_LIMIT_REVENUE = 25000
+SIZE_LIMIT_REAL_GROWTH = 0.15
+
 # The fewest peers a multiple needs before the page uses it. Peers with a missing or meaningless
 # multiple (no P/E, or a negative EBITDA) are left out of that one multiple, and with fewer than
 # this many left, the middle of what remains is not a real peer median. Chosen with Haavard on
@@ -263,6 +280,9 @@ CANNOT_VALUE_PRICE_MULTIPLE = 10
 # company outgrows the whole economy forever.
 FED_LONG_RUN_REAL_GDP_GROWTH = 0.02
 FED_LONG_RUN_INFLATION = 0.02
+
+# The size speed limit's average growth in dollars: 15% real plus the Fed's long-run inflation (about 17.3%).
+SIZE_LIMIT_AVERAGE_GROWTH = (1 + SIZE_LIMIT_REAL_GROWTH) * (1 + FED_LONG_RUN_INFLATION) - 1
 
 
 # ---------------------------------------------------------------------------

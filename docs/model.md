@@ -562,6 +562,26 @@ Adobe that grew faster than the threshold last year:
 - AMD test case: growth 34.34%, 31.15%, 27.97% … 2.50% (row 101); margin 10.66%, 13.53%, 16.40%, 19.27%, 22.13%,
   then 25.00% from year 5 (row 102, with a typed peer median of 25%).
 
+### Fast growers meet competition and their size (option 2)
+
+(workbook: `starting point` rows 148-160, Nvidia FY2026.) Nvidia grew 65.5% last year at a 60.4% margin. Fading that
+growth over ten years and holding the margin ("raise only") gave year-10 revenue of $2.88 trillion, more than the whole
+world chip market, and a price of $353 against about $126. Two rules, picked by Haavard on 9 Dec 2026, fix it:
+
+- **Competition.** When the company's own industry has a Damodaran margin, the target margin =
+  MIN(peers' median margin, industry margin), and the margin moves there in equal steps by the last forecast year,
+  down as well as up (`valuation.competitive_margin_target`, C152). Nvidia: MIN(63.1%, 35.33%) = 35.33%, reached in
+  year 10. With no peer median, the industry margin is the target. A company whose industry has no figure keeps the
+  "raise only" rule above.
+- **Size speed limit.** A fast grower with revenue of $25bn or more (`SIZE_LIMIT_REVENUE`, C155) starts its growth fade
+  no higher than the rate whose straight-line fade averages 17.3% a year (`SIZE_LIMIT_AVERAGE_GROWTH`, C156). Source:
+  Mauboussin, Callahan and Majd, "The Base Rate Book" (Credit Suisse, 26 Sep 2016), Exhibit 4: of companies with sales
+  above $25bn, 1.3% grew 15-20% a year after inflation over ten years and 0.2% grew faster. 15% real with the Fed's 2%
+  inflation is (1.15 × 1.02) − 1 = 17.3%. A straight fade from s to terminal growth g over n years averages
+  s × (1 − k) + g × k, with k = (n + 1) ÷ (2n), so the ceiling = (17.3% − k × g) ÷ (1 − k)
+  (`valuation.size_growth_ceiling`, C158). Ten years, g 2.5%: (17.3% − 0.55 × 2.5%) ÷ 0.45 = 35.39%. Nvidia starts at
+  35.39% instead of 65.5%.
+
 ### Cyclical companies: no boom year projected forward
 
 (workbook: `starting point` rows 104-120, Micron FY2026.) Micron's revenue rose 256% to $133,188m in the year to
@@ -882,6 +902,27 @@ year grew 45% at Slack (652.0 vs 448.5), 15% at Tableau and 13% at Splunk, again
 It does not explain all of it: Ansys grew 7% (1,464.8 vs 1,371.4) and still sold for 16.2x, because a buyer also pays for
 what it expects to gain by combining the two companies. A small sample (five deals), deals from different years and
 interest-rate conditions, and Figma's run-rate revenue all hold the result down.
+
+## The stable stage after the forecast (fix B)
+
+(workbook: `checks` rows 43-55, Adobe.) Terminal value is 70-80% of a steady company's price, and it had two faults: the
+cost of equity uses Damodaran's implied equity risk premium (4.41% on a 5.29% risk-free rate), which assumes the whole
+market grows at the risk-free rate forever, while the model gave every company 2.5%; and a beta above or below 1 was kept
+forever. Fix B (Haavard, 9 Dec 2026) treats every company as a mature, average-risk one once the forecast ends
+(Damodaran, "Closure in Valuation: Estimating Terminal Value": stable growth no higher than the risk-free rate, and a
+beta close to 1):
+
+- Stable beta = 1 (`STABLE_BETA`, C44). Stable cost of equity = risk-free + 1 × ERP = 5.29% + 4.41% = 9.70% (C45).
+- Stable WACC = today's weights × (stable cost of equity, today's after-tax cost of debt) (C46). Adobe: 9.35%, against
+  10.93% for the forecast years.
+- Stable growth = the risk-free rate, 5.29% (C47).
+- Return on new money = MAX(industry return on capital, stable WACC) (C48), reinvestment = growth ÷ that (C49).
+  Adobe: 5.29% ÷ 29.32% = 18.0%.
+- Terminal value = year-5 NOPAT × (1 + g) × (1 − reinvestment) ÷ (stable WACC − g) (C50:C52), brought back to today at
+  the forecast years' WACC (C53). Adobe: 11,812.6 × 0.820 ÷ (9.35% − 5.29%) = 238,728; price $436.42 (C55), against
+  $272.22 with the old terminal value (C39). The forecast years are unchanged.
+- A WACC typed by the reader moves the stable WACC by the same amount (`valuation.stable_wacc_after_override`).
+- The forecast's growth still fades to 2.5% (`TERMINAL_GROWTH_RATE`); only the years after it grow at the risk-free rate.
 
 ## Does it hold up? (sanity checks)
 
