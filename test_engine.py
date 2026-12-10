@@ -382,3 +382,80 @@ def test_a_share_counts_as_stopped_only_after_more_than_seven_days():
     assert engine.has_stopped_trading([("2026-12-07", 1.0)], fund) is False      # exactly 7 days
     assert engine.has_stopped_trading([("2026-12-04", 1.0)], fund) is True
     assert engine.has_stopped_trading([], fund) is False
+
+
+# ---------------------------------------------------------------------------
+# Fresh prices: the 9 Dec 2026 run published 8 Dec's return gaps (lessons.md, 10 Dec 2026)
+# ---------------------------------------------------------------------------
+
+# Adobe's and XLK's dividend-adjusted closes from 6 Nov to 9 Dec 2026 (Yahoo Finance, fetched 10 Dec 2026), 23 trading
+# days, so both a 21-day return ending 8 Dec and one ending 9 Dec can be worked out.
+ADBE_CLOSES = [239.30, 237.32, 236.70, 237.60, 238.54, 243.08, 246.00, 235.55, 226.20, 221.68, 217.71, 223.98,
+               232.08, 232.83, 234.79, 226.43, 223.14, 222.81, 217.81, 218.60, 214.91, 220.58, 208.10]
+XLK_CLOSES = [164.74, 170.88, 168.91, 174.36, 173.77, 170.28, 164.76, 163.26, 163.81, 160.69, 149.01, 162.38,
+              157.09, 155.79, 160.15, 161.85, 165.54, 164.07, 167.09, 160.81, 157.23, 159.55, 160.87]
+
+
+def screen_universe_on(day):
+    """A small US and Oslo list whose live quotes are all from `day`."""
+    return [{"ticker": "ADBE", "market": "US", "quote_date": day}, {"ticker": "BKNG", "market": "US", "quote_date": day},
+            {"ticker": "EQNR.OL", "market": "Oslo", "quote_date": day}]
+
+
+def all_closes_through(day):
+    """Every fund's and stock's last close on `day`."""
+    tickers = list(assumptions.SCREEN_SECTOR_FUNDS.values()) + [assumptions.SCREEN_OSLO_BENCHMARK, "ADBE", "BKNG", "EQNR.OL"]
+    return dict.fromkeys(tickers, day)
+
+
+def test_a_one_day_old_history_changes_adobes_return_gap():
+    # Why this matters: the 9 Dec file showed Adobe 4.7 points behind tech over a month; it was really 6.5 behind.
+    month = assumptions.SCREEN_TIMING_TRADING_DAYS
+    stale = valuation.period_return(ADBE_CLOSES[:-1], month) - valuation.period_return(XLK_CLOSES[:-1], month)
+    fresh = valuation.period_return(ADBE_CLOSES, month) - valuation.period_return(XLK_CLOSES, month)
+    assert stale == pytest.approx(-0.046724, abs=1e-6)          # what the 9 Dec 2026 file says (and the 8 Dec one)
+    assert fresh == pytest.approx(-0.064546, abs=1e-6)          # what the 10 Dec morning report worked out by hand
+
+
+def test_history_ending_the_day_before_the_quotes_is_caught():
+    # The 9 Dec 2026 run: live quotes from 9 Dec, every close ending 8 Dec.
+    stale = engine.stale_prices(screen_universe_on("2026-12-09"), all_closes_through("2026-12-08"))
+    assert set(stale["funds"]) == set(assumptions.SCREEN_SECTOR_FUNDS.values()) | {assumptions.SCREEN_OSLO_BENCHMARK}
+    assert stale["stocks"] == ["ADBE", "BKNG", "EQNR.OL"]
+    assert engine.prices_are_fresh(stale, 3) is False
+
+
+def test_history_that_reaches_the_quote_day_is_fresh():
+    stale = engine.stale_prices(screen_universe_on("2026-12-09"), all_closes_through("2026-12-09"))
+    assert stale == {"funds": [], "stocks": []}
+    assert engine.prices_are_fresh(stale, 3) is True
+
+
+def test_one_odd_stock_does_not_stop_the_job_but_one_stale_fund_does():
+    universe = [{"ticker": f"S{i}", "market": "US", "quote_date": "2026-12-09"} for i in range(100)]
+    last = all_closes_through("2026-12-09") | {f"S{i}": "2026-12-09" for i in range(100)} | {"S7": "2026-12-08"}
+    stale = engine.stale_prices(universe, last)
+    assert stale == {"funds": [], "stocks": ["S7"]}
+    assert engine.prices_are_fresh(stale, 100) is True              # 1 of 100 is under the 2% limit
+    stale = engine.stale_prices(universe, last | {"XLK": "2026-12-08"})
+    assert engine.prices_are_fresh(stale, 100) is False             # every tech gap would be off
+
+
+def test_the_nightly_job_waits_for_fresh_prices_and_stops_if_they_never_come(monkeypatch):
+    import run_screen
+
+    universe = screen_universe_on("2026-12-09")
+    tickers = list(all_closes_through("2026-12-09"))
+    waits = []
+    monkeypatch.setattr(run_screen.time, "sleep", waits.append)
+    replies = iter([all_closes_through("2026-12-08"), all_closes_through("2026-12-09")])
+    monkeypatch.setattr(run_screen, "fetch_closes", lambda tickers: ({}, next(replies)))
+    closes, last_dates, stale = run_screen.fresh_closes(universe, tickers)
+    assert waits == [assumptions.SCREEN_FRESH_PRICE_WAIT_SECONDS]   # behind once, waited, then fresh
+    assert last_dates["XLK"] == "2026-12-09"
+
+    waits.clear()
+    monkeypatch.setattr(run_screen, "fetch_closes", lambda tickers: ({}, all_closes_through("2026-12-08")))
+    with pytest.raises(SystemExit):
+        run_screen.fresh_closes(universe, tickers)                  # never fresh: stop, save nothing
+    assert len(waits) == assumptions.SCREEN_FRESH_PRICE_TRIES - 1

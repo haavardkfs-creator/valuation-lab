@@ -589,6 +589,37 @@ def gap_or_none(stock_return, fund_return):
     return None if stock_return is None or fund_return is None else stock_return - fund_return
 
 
+def latest_quote_day(universe, market):
+    """The day most of a market's live quotes are from ("US" or "Oslo"), as "2026-12-09", or None with no quotes. The
+    most common day, not the latest, so one odd quote cannot make every fund look out of date."""
+    days = [stock.get("quote_date") for stock in universe if stock["market"] == market and stock.get("quote_date")]
+    return max(sorted(set(days)), key=days.count) if days else None
+
+
+def stale_prices(universe, last_close_dates):
+    """Find the shares whose price history stops before their live quote: a stock whose last close is older than its
+    own quote's day, and a fund whose last close is older than its market's quote day (the SPDR funds follow the US,
+    OBX follows Oslo). Their 1- and 3-month returns would be yesterday's. Returns {"funds": [...], "stocks": [...]}.
+    Dates are "2026-12-09", so comparing the text compares the days. A share with no prices at all is not counted here:
+    it already gets "data missing".
+    """
+    def behind(ticker, day):
+        last = last_close_dates.get(ticker)
+        return last is not None and day is not None and last < day
+
+    us_day, oslo_day = latest_quote_day(universe, "US"), latest_quote_day(universe, "Oslo")
+    funds = [fund for fund in assumptions.SCREEN_SECTOR_FUNDS.values() if behind(fund, us_day)]
+    funds += [assumptions.SCREEN_OSLO_BENCHMARK] if behind(assumptions.SCREEN_OSLO_BENCHMARK, oslo_day) else []
+    stocks = [stock["ticker"] for stock in universe if behind(stock["ticker"], stock.get("quote_date"))]
+    return {"funds": funds, "stocks": stocks}
+
+
+def prices_are_fresh(stale, stock_count):
+    """Say whether the price history is up to date enough to publish return gaps: no sector fund behind, and no more
+    than assumptions.SCREEN_MAX_STALE_STOCK_SHARE of the stocks behind (a few odd listings, not a whole-market lag)."""
+    return not stale["funds"] and len(stale["stocks"]) <= assumptions.SCREEN_MAX_STALE_STOCK_SHARE * stock_count
+
+
 def screen_stock(stock, closes, fetch_statements, nok_per_usd):
     """Run one stock through the screen: the price test against its fund, and, if it passes, the five health checks,
     the verdict and the F-score from its statements. Returns one row of results, or None when the price test fails.
