@@ -1031,14 +1031,17 @@ def methods_above_price(rows, share_price):
     return sum(1 for middle in middles if middle > share_price), len(middles)
 
 
-def verdict(upside, threshold):
+def verdict(upside, threshold, cannot_value=False):
     """Say in one word what the DCF price says about the market price: "undervalued" when the DCF price is
     more than `threshold` above it (an upside of 0.15 or more than 15%), "overvalued" when it is more than
-    `threshold` below it, and "fair" in between, limits included. A missing upside gives None (no verdict).
+    `threshold` below it, and "fair" in between, limits included. A missing upside gives None (no verdict), and a
+    DCF price the backstop rejects (`cannot_value`, see model_cannot_value) gives "cannot_value" instead of a verdict.
     This is a screening rule, not a cell in the workbook: it only names a number the page already shows.
     """
     if upside is None:
         return None
+    if cannot_value:
+        return "cannot_value"
     if upside > threshold:
         return "undervalued"
     if upside < -threshold:

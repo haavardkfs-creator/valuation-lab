@@ -880,6 +880,12 @@ absurd result is caught whatever caused it:
   checks pass". With a usable price nothing is added.
 - Known examples: Micron before cyclical mode, $447,722.96 against $673.08 (665 times): red. Intel on 7 Dec 2026,
   −$3.20: red. Micron with cyclical mode ($544.97 against $672.08) and Adobe ($305.60 against $251.47): no row.
+- The header agrees with the row (analyst review fix, 10 Dec 2026): when the backstop trips, the verdict badge says a
+  grey "Can't value with a DCF" instead of undervalued, fair or overvalued, the upside card says "Not meaningful", the
+  DCF price stays but is greyed out, the line under the name says why and points to "Does it hold up?", and there is
+  no "the model says one share is worth" sentence or DCF line on the price chart. The Compare table follows the same
+  rule. Example: Aker BP on 9 Dec 2026, −$15.25 against $32.37, showed a red OVERVALUED badge before this fix.
+  `engine.backstop` is the one place both the header and the checks tab ask.
 
 ## Industry (bottom-up) beta
 

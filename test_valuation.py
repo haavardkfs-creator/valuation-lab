@@ -2183,6 +2183,16 @@ def test_the_verdict_names_what_the_upside_says(upside, expected):
     assert v.verdict(upside, VERDICT_THRESHOLD) == expected
 
 
+@pytest.mark.parametrize("upside", [-1.46, 0.0, 12.5])
+def test_a_price_the_backstop_rejects_gets_no_verdict_whatever_its_upside(upside):
+    # Aker BP, 9 Dec 2026: a DCF of -$15.25 against $32.37 is -147%, which is not "overvalued", it is unusable.
+    assert v.verdict(upside, VERDICT_THRESHOLD, cannot_value=True) == "cannot_value"
+
+
+def test_without_a_dcf_there_is_still_no_verdict_even_if_the_backstop_is_set():
+    assert v.verdict(None, VERDICT_THRESHOLD, cannot_value=True) is None
+
+
 def test_the_verdict_follows_the_limit_it_is_given():
     assert v.verdict(0.10, 0.05) == "undervalued" and v.verdict(0.10, 0.25) == "fair"
 

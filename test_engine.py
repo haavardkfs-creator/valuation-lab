@@ -177,6 +177,14 @@ def test_the_checks_carry_the_backstop_and_adobe_passes_it():
     assert backstop["limit"] == assumptions.CANNOT_VALUE_PRICE_MULTIPLE
 
 
+def test_the_backstop_rejects_a_price_far_above_the_market_and_has_nothing_to_say_without_a_dcf():
+    company = {"share_price": 20.0}
+    assert engine.backstop(company, None) is None
+    assert engine.backstop(company, {"implied_share_price": 272.22})["reason"] == "too_high"     # 13.6 times
+    assert engine.backstop(company, {"implied_share_price": -15.25})["reason"] == "below_zero"
+    assert engine.backstop(company, {"implied_share_price": 25.0})["reason"] is None
+
+
 # ---------------------------------------------------------------------------
 # The nightly screen (screener step 4). Made-up prices; Adobe's statements are its 10-K figures (f-score sheet).
 # ---------------------------------------------------------------------------

@@ -304,6 +304,7 @@ def test_text_that_came_from_outside_is_escaped_in_every_card_and_badge():
     ("undervalued", "▲ UNDERVALUED", "vl-badge-up"),
     ("fair", "● FAIRLY VALUED", None),
     ("overvalued", "▼ OVERVALUED", "vl-badge-down"),
+    ("cannot_value", "CAN&#x27;T VALUE WITH A DCF", None),     # grey, like no verdict
     (None, "NO VERDICT", None),
 ])
 def test_each_verdict_badge_says_it_in_words_and_only_up_and_down_carry_a_colour(verdict, words, colour_class):

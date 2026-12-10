@@ -723,8 +723,13 @@
   - The snapshot stores debt and cash as finished totals because `data.py` cannot add.
     A live source reading the 10-K's separate lines would need a small adding function in
     `valuation.py`.
-- Done (this pull request): new home screen examples (9 Dec 2026). Aker BP's DCF came out at -$15.25 against a $32.17
+- Done: new home screen examples (9 Dec 2026). Aker BP's DCF came out at -$15.25 against a $32.17
   price, so the four "Try one" buttons were re-checked through the engine (industry beta, live Yahoo figures, 9 Dec 2026).
   Now ADBE ($282 vs $221, 5 green checks), GOOGL ($297 vs $285), BKNG ($142 vs $151) and ORK.OL (Orkla, $10.16 vs $11.16,
   converted from kroner). Dropped: AKRBP.OL (below zero) and AMD ($115 vs $419). Nvidia was tried ($354 vs $130, 2.7x).
   1 new test.
+- Done (this pull request): no verdict when the model can't value a company (analyst review fix, PR 7 of the plan,
+  10 Dec 2026). When the backstop trips, the header badge says a grey "Can't value with a DCF", the upside card says
+  "Not meaningful", and the line under the name points to "Does it hold up?". Same in the Compare table. 9 new tests.
+- Next: WACC input limits (tax ceiling first, Excel rows from Haavard), then the cost of debt floor and beta range, then
+  a Checks tab line for every limited input.
