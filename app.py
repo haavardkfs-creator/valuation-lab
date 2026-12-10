@@ -34,6 +34,7 @@ from engine import (
     build_dcf_inputs,
     company_overview,
     cost_of_debt,
+    damodaran_industry,
     fast_grower_plan,
     forecast_assumptions,
     industry_cost_of_capital,
@@ -1185,7 +1186,7 @@ def wacc_sources(company, source_used):
             if company.get("risk_free_is_live") else f"{data.MARKET_FIGURES_SOURCE} (typed in by hand)"
         ),
         "beta": (
-            f"{DAMODARAN_BETA_SOURCE}, {plain_text_for_markdown(company['industry'])}, relevered for this company's debt: "
+            f"{DAMODARAN_BETA_SOURCE}, {industry_label(company['industry'])}, relevered for this company's debt: "
             "industry beta × (1 + (1 − tax) × debt ÷ equity)"
         ) if company.get("industry_unlevered_beta") is not None else (
             f"{provider}, 5-year monthly" if live else f"{snapshot_note} (Yahoo Finance, 5-year monthly)"
@@ -1590,6 +1591,17 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
 
 
 CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked", "red": "Don't use this price"}
+def industry_label(industry):
+    """Name an industry the way the page shows it: Damodaran's row with Yahoo's name after it, for example
+    "Restaurant/Dining, which Yahoo calls Restaurants", so a reader can find the row on his page. Just Yahoo's name when the map
+    does not know it, or when both names are the same.
+    """
+    row = damodaran_industry(industry)
+    if row is None or row == industry:
+        return plain_text_for_markdown(industry)
+    return plain_text_for_markdown(f"{row}, which Yahoo calls {industry}")
+
+
 DAMODARAN_BETA_SOURCE = "Damodaran, Betas by Sector (US), unlevered beta corrected for cash, January 2026"
 DAMODARAN_WACC_SOURCE = "Damodaran, Cost of Equity and Capital (US), data as of January 2026"
 DAMODARAN_ROC_SOURCE = "Damodaran, Economic Value Added (EVA) by Sector (US), return on capital, January 2026"
@@ -1630,7 +1642,7 @@ def check_rows(checks, industry, terminal_cautions):
         new_return = reinvest["terminal_return_on_new_capital"]
         wacc_used = checks["wacc_vs_industry"]["wacc"]
         if new_return > wacc_used:
-            earns = f"{percent(new_return)}, the industry's return on capital"
+            earns = f"{percent(new_return)}, the industry's return on capital ({industry_label(industry)})"
             reinvest_source = DAMODARAN_ROC_SOURCE + "."
         else:
             earns = f"{precise_percent(new_return)}, the WACC (there is no higher industry figure to use)"
@@ -1657,14 +1669,19 @@ def check_rows(checks, industry, terminal_cautions):
         )
 
     wacc_check = checks["wacc_vs_industry"]
-    if wacc_check["industry"] is None:
+    if wacc_check["industry"] is None and damodaran_industry(industry) in assumptions.DAMODARAN_FINANCIAL_INDUSTRIES:
+        wacc_sentence = (
+            f"Damodaran's figures for banks, brokers and insurers ({industry_label(industry)}) are not used: their debt is "
+            "raw material, not a way of paying for the business, so this check is left out."
+        )
+    elif wacc_check["industry"] is None:
         name = plain_text_for_markdown(industry) if industry else "this company's industry"
         wacc_sentence = f"There is no industry figure for {name} yet, so this check is left out."
     else:
         direction = "above" if wacc_check["gap"] >= 0 else "below"
         wacc_sentence = (
             f"Our WACC of {precise_percent(wacc_check['wacc'])} is {abs(wacc_check['gap']) * 100:.1f} points {direction} the "
-            f"industry's {precise_percent(wacc_check['industry'])} ({plain_text_for_markdown(industry)})."
+            f"industry's {precise_percent(wacc_check['industry'])} ({industry_label(industry)})."
         )
 
     growth = checks["terminal_growth"]
