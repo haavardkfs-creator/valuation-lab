@@ -3502,10 +3502,18 @@ def dollar_text_for_markdown(text):
     return text.replace("$", "\\$")
 
 
-def verdict_basis_text(verdict):
-    """Say, under the company name, what the verdict badge rests on, so nobody reads it as more than it is."""
+def verdict_basis_text(verdict, cannot=None):
+    """Say, under the company name, what the verdict badge rests on, so nobody reads it as more than it is. When the
+    backstop rejected the DCF price (`cannot`, from engine.backstop), say why in one line and point to the checks tab.
+    """
     if verdict is None:
         return "No DCF could be built for this company, so there is no verdict. The cards show what can be said."
+    if verdict == "cannot_value":
+        if cannot["reason"] == "below_zero":
+            why = "The DCF price is below zero"
+        else:
+            why = f"The DCF price is {cannot['times_market']:,.0f} times the market price"
+        return f"{why}, so this model can't value this company. See why in {TAB_LABELS['Checks']}"
     limit = f"{assumptions.VERDICT_THRESHOLD:.0%}"
     return f"The model's DCF price against today's market price, with {limit} either way. The model's output, not investment advice."
 
@@ -3617,17 +3625,21 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None)
     numbers strip once the overview is ready.
     """
     upside = None if dcf is None else dcf["upside"]
-    verdict = valuation.verdict(upside, assumptions.VERDICT_THRESHOLD)
+    cannot = engine.backstop(company, dcf)
+    rejected = rejected_by_backstop(cannot)
+    verdict = valuation.verdict(upside, assumptions.VERDICT_THRESHOLD, rejected)
     middle = None if multiples is None else multiples["median_price"]
     hero_cards = [
         theme.kpi_card_html(
             "DCF value per share", NOT_AVAILABLE if dcf is None else dollars(dcf["implied_share_price"]),
-            "Discounted cash flow", muted=dcf is None, help=explanations.help_text("implied_share_price"), size="hero",
+            "Discounted cash flow", muted=dcf is None or rejected, help=explanations.help_text("implied_share_price"),
+            size="hero",
         ),
         theme.kpi_card_html(
-            "Upside / downside", NOT_AVAILABLE if upside is None else theme.change_text(upside),
-            "DCF value against the market price", tone=None if upside is None else theme.tone_of(upside),
-            muted=upside is None, help=explanations.help_text("upside_vs_market"), size="change",
+            "Upside / downside", upside_text(upside, rejected),
+            "Not meaningful when the model can't value the company" if rejected else "DCF value against the market price",
+            tone=None if upside is None or rejected else theme.tone_of(upside),
+            muted=upside is None or rejected, help=explanations.help_text("upside_vs_market"), size="change",
         ),
     ]
     side_cards = [
@@ -3642,11 +3654,11 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None)
         ),
     ]
     st.html(theme.header_html(
-        company["company_name"], company["ticker"], verdict, hero_cards, verdict_basis_text(verdict),
+        company["company_name"], company["ticker"], verdict, hero_cards, verdict_basis_text(verdict, cannot),
         verdict_help=explanations.help_text("verdict"), side_cards=side_cards,
     ))
     strip_slot = st.empty()                 # the key numbers strip goes here once the overview is ready (see key_numbers)
-    if dcf is not None and dcf_inputs is not None:
+    if dcf is not None and dcf_inputs is not None and not rejected:   # no "the model says one share is worth" sentence
         story = price_story(
             company["company_name"], valuation.average_rate(dcf_inputs["growth_rates"]),
             valuation.average_rate(dcf_inputs["operating_margins"]), dcf["implied_share_price"], upside,
@@ -3656,8 +3668,24 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None)
             st.markdown(dollar_text_for_markdown(story))
     if prices is not None:
         target = None if not analysts or not analysts.get("targets") else analysts["targets"]["mean"]
-        draw_price_chart(prices, None if dcf is None else dcf["implied_share_price"], target)
+        draw_price_chart(prices, None if dcf is None or rejected else dcf["implied_share_price"], target)
     return strip_slot
+
+
+def rejected_by_backstop(cannot):
+    """Say whether the backstop (engine.backstop) rejected the DCF price, so the page shows no verdict or upside for it."""
+    return cannot is not None and cannot["reason"] is not None
+
+
+def upside_text(upside, rejected):
+    """Write the upside or downside for a card or table: "Not available" without a DCF, "Not meaningful" when the backstop
+    rejected the DCF price (a downside from a price below zero says nothing), otherwise the change with its arrow.
+    """
+    if upside is None:
+        return NOT_AVAILABLE
+    if rejected:
+        return NOT_MEANINGFUL
+    return theme.change_text(upside)
 
 
 @st.fragment
@@ -3752,12 +3780,13 @@ def compare_column(valued):
     price = company["share_price"]
     middle = None if multiples is None else multiples["median_price"]
     upside = None if dcf is None else dcf["upside"]
+    rejected = rejected_by_backstop(engine.backstop(company, dcf))
     share = None if dcf is None else valuation.terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
     return {
         "Current price": dollars(price),
         "DCF value per share": NOT_AVAILABLE if dcf is None else dollars(dcf["implied_share_price"]),
-        "DCF upside / downside": NOT_AVAILABLE if upside is None else theme.change_text(upside),
-        "Verdict": theme.VERDICT_LOOKS[valuation.verdict(upside, assumptions.VERDICT_THRESHOLD)][0],
+        "DCF upside / downside": upside_text(upside, rejected),
+        "Verdict": theme.VERDICT_LOOKS[valuation.verdict(upside, assumptions.VERDICT_THRESHOLD, rejected)][0],
         "Multiples value": NOT_AVAILABLE if middle is None else dollars(middle),
         "Multiples upside / downside": NOT_AVAILABLE if middle is None else theme.change_text(valuation.upside(middle, price)),
         "WACC": NOT_AVAILABLE if dcf is None else precise_percent(dcf["wacc"]),

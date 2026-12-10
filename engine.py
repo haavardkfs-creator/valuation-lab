@@ -473,10 +473,20 @@ def run_checks(company, dcf, dcf_inputs, multiples, terminal_growth_rate, profil
         assumptions.WACC_INDUSTRY_GAP_WARNING,
         wacc_gap_floor=assumptions.WACC_GAP_WARNING,
     )
-    checks["cannot_value"] = valuation.model_cannot_value(
+    checks["cannot_value"] = backstop(company, dcf)
+    return checks, industry
+
+
+def backstop(company, dcf):
+    """Say whether the DCF price is too far off to use (below zero, or more than the limit times today's market price),
+    with the limit from assumptions.py, so the header badge and the "Does it hold up?" tab always agree. A missing DCF
+    gives None.
+    """
+    if dcf is None:
+        return None
+    return valuation.model_cannot_value(
         dcf["implied_share_price"], company["share_price"], assumptions.CANNOT_VALUE_PRICE_MULTIPLE,
     )
-    return checks, industry
 
 
 def value_dcf(company, growth_shift=0.0, margin_shift=0.0, terminal_growth_rate=assumptions.TERMINAL_GROWTH_RATE,

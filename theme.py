@@ -556,12 +556,14 @@ VERDICT_LOOKS = {
     "undervalued": ("▲ UNDERVALUED", "up"),
     "fair": ("● FAIRLY VALUED", None),
     "overvalued": ("▼ OVERVALUED", "down"),
+    "cannot_value": ("CAN'T VALUE WITH A DCF", None),
     None: ("NO VERDICT", None),
 }
 
 
 def verdict_badge_html(verdict, help=None):
-    """Write the verdict badge for "undervalued", "fair", "overvalued" or None (no verdict could be made). With
+    """Write the verdict badge for "undervalued", "fair", "overvalued", "cannot_value" (the backstop rejected the DCF
+    price) or None (no verdict could be made). With
     `help` the badge shows it as a tooltip when hovered.
     """
     words, tone = VERDICT_LOOKS[verdict]

@@ -2931,6 +2931,36 @@ def test_a_price_close_to_the_dcf_value_is_fairly_valued_with_no_colour_on_the_u
     assert 'class="vl-badge"' in header                           # grey: neither the up nor the down class
 
 
+def test_a_dcf_the_backstop_rejects_gets_a_grey_cant_value_badge_and_no_upside(monkeypatch):
+    # A market price of $20 puts Adobe's DCF price well past 10 times the market, the backstop's limit.
+    page = run_page(monkeypatch, yahoo=fake_statements_ticker(info=dict(ADOBE_YAHOO_INFO, currentPrice=20.0)))
+    assert_footer_and_no_crash(page)
+    header = header_of(page)
+    cards = card_values(header)
+    assert "CAN&#x27;T VALUE WITH A DCF" in header
+    assert "UNDERVALUED" not in header and "vl-badge-up" not in header and "vl-badge-down" not in header
+    assert cards["Upside / downside"] == "Not meaningful"
+    assert cards["DCF value per share"].startswith("$")                   # the price is still shown, greyed out
+    line = header.split('class="vl-basis">')[1].split("</div>")[0]
+    times = float(cards["DCF value per share"].lstrip("$").replace(",", "")) / 20.0
+    assert times > assumptions.CANNOT_VALUE_PRICE_MULTIPLE
+    assert line == (f"The DCF price is {times:,.0f} times the market price, so this model can&#x27;t value this company. "
+                    "See why in Does it hold up?")
+    assert not [text for text in texts(page.markdown) if "the model says one share is worth" in text]
+
+
+def test_the_cant_value_line_says_when_the_dcf_price_is_below_zero():
+    line = app.verdict_basis_text("cannot_value", {"reason": "below_zero", "times_market": -0.47, "limit": 10})
+    assert line == "The DCF price is below zero, so this model can't value this company. See why in Does it hold up?"
+
+
+def test_the_compare_table_shows_the_same_cant_value_verdict_as_the_header():
+    company = {"share_price": 20.0, "ticker": "X", "company_name": "X"}
+    assert app.upside_text(12.6, True) == "Not meaningful" and app.upside_text(None, True) == app.NOT_AVAILABLE
+    assert app.rejected_by_backstop(engine.backstop(company, {"implied_share_price": 272.22}))
+    assert not app.rejected_by_backstop(None)
+
+
 def test_the_header_says_what_the_verdict_rests_on_and_that_it_is_not_advice(monkeypatch):
     header = header_of(run_page(monkeypatch))
     assert "with 15% either way" in header and "not investment advice" in header
