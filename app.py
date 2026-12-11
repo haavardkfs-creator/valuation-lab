@@ -183,6 +183,14 @@ DRAW_EVERY_TAB_KEY = "draw_every_tab"
 SOURCE_NOTE_KEY = "source_note"        # the box under the header that says where the figures came from (CSS class st-key-source_note)
 ABOUT_KEY = "about_company"          # the closed "About" box under the header (see draw_company_profile)
 STORY_KEY = "price_story"            # the box under the headline cards with the plain sentence (see price_story)
+MARKET_GAP_KEY = "market_gap"      # the "market vs model" line under that sentence (see market_gap_sentence)
+# The hover note on that line. Written here, not in explanations.py, which holds only Haavard's own glossary wording.
+MARKET_GAP_HELP = (
+    "Shown when the DCF price is below 0.7 or above 1.3 times the market price. It runs the DCF backwards (the reverse "
+    "DCF on the DCF tab): the average revenue growth a year, with the margin as modelled, at which the DCF equals "
+    "today's price. The analysts' mean price target is from Yahoo Finance and is their opinion about the next twelve "
+    "months, not a fact. A wide gap is a question to look into, not a buy or sell signal."
+)
 STRIP_KEY = "assumption_strip"          # the bordered strip of sliders under the header (its CSS class is st-key-assumption_strip)
 SEARCH_BAR_KEY = theme.SEARCH_BAR_KEY   # the app's name, the ticker box and the name search, side by side at the top
 PRESETS_KEY = "strip_presets"           # the "Try this" row of buttons under the tools (see draw_presets)
@@ -3626,6 +3634,35 @@ def price_story(company_name, average_growth, average_margin, dcf_price, upside,
     )
 
 
+def market_gap_sentence(market_price, times, growth_answer, years, analysts):
+    """Explain a wide gap between the model and the market in plain words, for example "Market vs model: the model's
+    price is 2.17 times the market's. For today's price of $206.53 to be right, revenue would have to shrink by 9.2% a
+    year for the next five years, with the margin as modelled, against growth of 8.1% in the model." Then the analysts'
+    mean price target, when Yahoo has one, said to be an opinion. `times` is from valuation.market_gap and
+    `growth_answer` is the reverse DCF's growth answer (None when no growth within the search range reaches the price).
+    """
+    sentence = f"Market vs model: the model's price is {times:.2f} times the market's."
+    if growth_answer is None:
+        sentence += (
+            f" No revenue growth within {assumptions.REVERSE_DCF_SEARCH_RANGE * 100:.0f} points of the model's gets the "
+            f"DCF to today's price of {dollars(market_price)}."
+        )
+    else:
+        implied = growth_answer["implied_average"]
+        change = f"shrink by {percent(-implied)}" if implied < 0 else f"grow by {percent(implied)}"
+        sentence += (
+            f" For today's price of {dollars(market_price)} to be right, revenue would have to {change} a year for the next "
+            f"{number_word(years)} years, with the margin as modelled, against growth of {percent(growth_answer['model_average'])} "
+            f"in the model."
+        )
+    targets = None if not analysts else analysts.get("targets")
+    if targets and targets.get("mean"):
+        count = analysts.get("analysts")
+        who = f"{count} analysts on Yahoo Finance" if count else "Yahoo Finance"
+        sentence += f" Analysts' mean price target is {dollars(targets['mean'])} ({who}), an opinion, not a fact."
+    return sentence + " A gap this wide means the market expects something the company's past figures don't show, or the model misses something."
+
+
 # The share price chart's range buttons and how many days back each reaches (None: everything Yahoo gave, five years).
 # A month is taken as 31 days and a year as 366, so a range always holds the whole period it names.
 PRICE_RANGES = {"1M": 31, "6M": 183, "1Y": 366, "5Y": None}
@@ -3701,12 +3738,15 @@ def analyst_view_or_none(company):
         return None
 
 
-def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None):
+def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None, terminal_growth_rate=assumptions.STABLE_GROWTH_RATE,
+                wacc_override=None):
     """Draw the top of the page, the answer first: the company's name and ticker, a verdict badge, one large number
     (the DCF value per share) with the upside or downside beside it, two quieter numbers to the right (the market price
     and the middle of the multiples prices), one plain sentence saying what the model assumes and gets (see price_story),
     and the share price chart with its range buttons and the DCF line (see draw_price_chart). When no DCF could be built (`dcf` is None)
-    the badge says so, the cards that need it say "Not available" and there is no sentence. `prices` is the year of share
+    the badge says so, the cards that need it say "Not available" and there is no sentence. When the DCF price is outside
+    0.7-1.3 times the market price, a "market vs model" line follows the sentence (see market_gap_sentence), using the
+    page's terminal growth and WACC (`terminal_growth_rate`, `wacc_override`). `prices` is the year of share
     prices, or None, and then the chart is left out. Returns the empty slot under the name where the page puts the key
     numbers strip once the overview is ready.
     """
@@ -3752,6 +3792,17 @@ def draw_header(company, dcf, multiples, prices, dcf_inputs=None, analysts=None)
         )
         with st.container(key=STORY_KEY):
             st.markdown(dollar_text_for_markdown(story))
+        times = valuation.market_gap(
+            dcf["implied_share_price"], company["share_price"], assumptions.MARKET_GAP_LOW, assumptions.MARKET_GAP_HIGH,
+        )
+        if times is not None:
+            answers = valuation.reverse_dcf(
+                dcf_inputs, company["share_price"], terminal_growth_rate, wacc_override,
+                assumptions.REVERSE_DCF_SEARCH_RANGE, assumptions.REVERSE_DCF_TOLERANCE,
+            )
+            gap = market_gap_sentence(company["share_price"], times, answers["growth"], len(dcf_inputs["growth_rates"]), analysts)
+            with st.container(key=MARKET_GAP_KEY):
+                st.caption(gap.replace("$", "\\$"), help=MARKET_GAP_HELP)
     if prices is not None:
         target = None if not analysts or not analysts.get("targets") else analysts["targets"]["mean"]
         draw_price_chart(prices, None if dcf is None or rejected else dcf["implied_share_price"], target)
@@ -4274,7 +4325,7 @@ def draw_page():
     st.session_state[LAST_TICKER_KEY] = ticker
     placeholder.empty()                                 # the real header takes the placeholder's place
     with header_area:
-        strip_slot = draw_header(company, dcf, multiples, prices, dcf_inputs, analysts)
+        strip_slot = draw_header(company, dcf, multiples, prices, dcf_inputs, analysts, terminal_growth_rate, wacc_override)
         with st.container(key=SOURCE_NOTE_KEY):            # styled as small quiet notes under the header (see theme.py)
             draw_source_note(company, source_used)
         draw_company_profile(company)

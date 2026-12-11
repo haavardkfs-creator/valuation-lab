@@ -1373,3 +1373,12 @@ to shrink about 9% a year, Alphabet's to grow about 1%, while analysts expect ab
 pulls them down also pulls Coca-Cola and McDonald's away from their market prices. So the home screen, which should
 show believable examples, offers Nvidia and Meta instead (both checked live, all checks green, within 5% of market),
 and the next pull request explains such gaps on the company's own page. Haavard picked this, 11 Dec 2026. No new files.
+
+**11 Dec 2026 — A "market vs model" line when the DCF is far from the market price (overshoot plan, option A)**
+
+Some gaps between the model and the market are not errors to fix but disagreements to explain: Adobe's DCF is 2.2 times
+its market price because the market fears AI will shrink it, not because a formula is wrong. Instead of bending the model,
+the header now says, for any DCF outside 0.7-1.3 times the market price, what revenue growth today's price implies (the
+reverse DCF the DCF tab already had) and where analysts' mean price target sits. The band is the "within about 30%" rule
+already used for the home examples. The analyst target is labelled an opinion. The hover note sits in `app.py`, not
+`explanations.py`, because every explanation there must match Haavard's own glossary wording. No new files.

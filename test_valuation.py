@@ -3268,3 +3268,35 @@ def test_stable_stage_and_size_limit_constants_match_their_sources():
     assert a.STABLE_BETA == 1.0                                       # checks C44
     assert a.SIZE_LIMIT_REVENUE == 25000                              # starting point C155: $25bn (Base Rate Book bucket)
     assert a.SIZE_LIMIT_AVERAGE_GROWTH == close(0.173)                # C156: 15% real x Fed 2% inflation
+
+
+# ---------------------------------------------------------------------------
+# Market vs model: when the DCF price is far from the market price (11 Dec 2026)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("dcf_price, market_price, expected", [
+    (448.49, 206.53, 448.49 / 206.53),     # Adobe, live Yahoo 11 Dec 2026: 2.17 times
+    (477.17, 267.92, 477.17 / 267.92),     # Alphabet, live Yahoo 11 Dec 2026: 1.78 times
+    (50.0, 95.0, 50.0 / 95.0),             # below the band: 0.53 times
+    (661.24, 686.93, None),                # Meta, 0.96 times: inside the band
+    (130.0, 100.0, None),                  # exactly 1.3: the limits count as inside
+    (70.0, 100.0, None),                   # exactly 0.7
+    (100.0, 0.0, None),                    # no market price
+    (None, 100.0, None),                   # no DCF price
+])
+def test_the_market_gap_is_given_only_outside_the_band(dcf_price, market_price, expected):
+    answer = v.market_gap(dcf_price, market_price, 0.7, 1.3)
+    assert answer == (None if expected is None else pytest.approx(expected))
+
+
+def test_adobe_at_its_11_dec_price_needs_revenue_to_shrink_about_nine_percent_a_year():
+    # The Excel model's Adobe (snapshot, industry beta, stable stage) at Yahoo's 11 Dec 2026 price of $206.53. Live Yahoo
+    # figures that day gave -9.17% a year (the overshoot plan's "about -9%"); the snapshot's slightly different inputs give -8.87%.
+    import data, engine
+    company = engine.apply_beta_choice(data.snapshot_source("ADBE"), use_yahoo_beta=False)
+    inputs = engine.value_dcf(company)["dcf_inputs"]
+    growth = v.reverse_dcf(
+        inputs, 206.53, a.STABLE_GROWTH_RATE, None, a.REVERSE_DCF_SEARCH_RANGE, a.REVERSE_DCF_TOLERANCE,
+    )["growth"]
+    assert growth["model_average"] == pytest.approx(0.081)
+    assert growth["implied_average"] == pytest.approx(-0.0887, abs=0.0005)

@@ -780,4 +780,10 @@
   (1.05x), Meta $661.24 vs $686.93 (0.96x), Booking $197.62 vs $157.72 (1.25x), all checks green; Orkla $11.84 vs
   $10.91 (1.09x) with two yellow checks (exit multiple and terminal-value share). Adobe ($448 vs $207) and Alphabet
   ($477 vs $268) were dropped. Adobe stays the home screen's sample, from the Excel model.
-- Next: the "market vs model" line under any DCF outside 0.7-1.3 times the market price (pull request 2 of 2).
+- Done (this pull request): the "market vs model" line (11 Dec 2026, pull request 2 of 2 of option A). When the DCF price
+  is below 0.7 or above 1.3 times the market price (`MARKET_GAP_LOW`, `MARKET_GAP_HIGH`), a quiet line under the header's
+  sentence gives the revenue growth the market price implies (the reverse DCF, at the page's settings) and the analysts'
+  mean target from Yahoo, called an opinion. Live, 11 Dec 2026: Adobe 2.17x, revenue would have to shrink 9.2% a year
+  (model +8.1%), analysts $233.03; Alphabet 1.78x, +0.9% a year over ten years (model +8.2%), analysts $392.16. Meta,
+  Nvidia, Booking and Orkla show no line. 15 new tests.
+- Open: Haavard could add a glossary entry for "Market vs model"; until then its hover note lives in `app.py`.
