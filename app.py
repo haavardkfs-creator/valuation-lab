@@ -4167,12 +4167,14 @@ PAGE_TABS = list(TAB_LABELS.values())
 TAB_LINK_NAMES = {name.lower(): label for name, label in TAB_LABELS.items()}
 
 
-# The tickers offered on the home screen, re-picked 9 Dec 2026 so that each gives a believable DCF: positive, no red
-# "can't value" row, no yellow check, and within about 30% of the market price when checked through the engine. Adobe (the
-# Excel model), Alphabet (a fast grower on the ten-year forecast), Booking (a company from the stock screen) and Orkla (a
-# Norwegian company whose figures are converted from kroner). Aker BP (DCF below zero) and AMD (about a quarter of the
-# market price) were dropped; Nvidia was tried and left out at about 2.7 times its market price.
-HOME_EXAMPLES = ["ADBE", "GOOGL", "BKNG", "ORK.OL"]
+# The tickers offered on the home screen. Each must give a believable DCF when checked live through the engine: positive,
+# no red "can't value" row, no yellow check (Orkla's yellows are accepted, see lessons.md), and within about 30% of the
+# market price. Re-picked 11 Dec 2026 (Chicago), DCF / market price: Nvidia 1.05 (a fast grower on the ten-year
+# forecast), Meta 0.96, Booking 1.25 (a company from the stock screen) and Orkla 1.09 (a Norwegian company whose figures
+# are converted from kroner). Adobe (2.17) and Alphabet (1.78) were dropped: the market prices both at about 12 times
+# earnings, a fear of AI the model cannot see (the "market vs model" line explains the gap on their own pages). Adobe
+# stays the home screen's sample, from the Excel model.
+HOME_EXAMPLES = ["NVDA", "META", "BKNG", "ORK.OL"]
 
 
 def home_sample():

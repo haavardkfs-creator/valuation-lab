@@ -775,3 +775,9 @@
 - Open: ADBE and GOOGL sit about 75% above their market prices, and Adobe's terminal-value check turns yellow (79%).
   The live risk-free tick box changes the rate but not the terminal growth slider, so ticking it makes terminal growth
   sit above the risk-free rate (the check says so). WMT, COST, V and JNJ stay 45-65% below the market.
+- Done (this pull request): the home screen's examples are now NVDA, META, BKNG and ORK.OL (11 Dec 2026, Haavard's
+  pick A of the overshoot plan). Live Yahoo through the engine, 11 Dec 2026 (DCF vs market): Nvidia $134.40 vs $128.19
+  (1.05x), Meta $661.24 vs $686.93 (0.96x), Booking $197.62 vs $157.72 (1.25x), all checks green; Orkla $11.84 vs
+  $10.91 (1.09x) with two yellow checks (exit multiple and terminal-value share). Adobe ($448 vs $207) and Alphabet
+  ($477 vs $268) were dropped. Adobe stays the home screen's sample, from the Excel model.
+- Next: the "market vs model" line under any DCF outside 0.7-1.3 times the market price (pull request 2 of 2).

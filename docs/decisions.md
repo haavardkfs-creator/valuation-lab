@@ -1364,3 +1364,12 @@ Computers/Peripherals, where they put Apple; Travel Services to Hotel/Gaming; Oi
 Oil/Gas (Integrated); Financial Data & Stock Exchanges to Information Services. The "highest industry margin" a fast
 grower with no industry gets is now Tobacco's 43.54%, by the same rule (Haavard, 4 Dec 2026). No new files.
 
+
+**11 Dec 2026 — Nvidia and Meta replace Adobe and Alphabet as home screen examples (overshoot plan, option A)**
+
+After the stable stage (#138) Adobe came out at about 2.2 times its market price and Alphabet at 1.8. The plan found no
+fault in the model: the market prices both at about 12 times earnings, and a reverse DCF says Adobe's price needs revenue
+to shrink about 9% a year, Alphabet's to grow about 1%, while analysts expect about +5% and +24%. Any global change that
+pulls them down also pulls Coca-Cola and McDonald's away from their market prices. So the home screen, which should
+show believable examples, offers Nvidia and Meta instead (both checked live, all checks green, within 5% of market),
+and the next pull request explains such gaps on the company's own page. Haavard picked this, 11 Dec 2026. No new files.

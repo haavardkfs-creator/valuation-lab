@@ -5441,8 +5441,9 @@ def test_a_first_visit_lands_on_the_home_screen_with_examples_a_sample_and_three
 
 
 def test_the_home_examples_are_four_different_companies_with_one_from_oslo():
-    # Re-picked 9 Dec 2026 after Aker BP showed a DCF below zero: each was checked live through the engine first.
-    assert app.HOME_EXAMPLES == ["ADBE", "GOOGL", "BKNG", "ORK.OL"]
+    # Re-picked 9 Dec 2026 after Aker BP showed a DCF below zero, and 11 Dec 2026 when Adobe and Alphabet ended up about
+    # twice their market prices: each was checked live through the engine first.
+    assert app.HOME_EXAMPLES == ["NVDA", "META", "BKNG", "ORK.OL"]
     assert len(set(app.HOME_EXAMPLES)) == 4
     assert [ticker for ticker in app.HOME_EXAMPLES if ticker.endswith(".OL")] == ["ORK.OL"]   # one shows the kroner conversion
 
@@ -5457,10 +5458,11 @@ def test_the_home_sample_is_adobe_from_the_engine_at_the_industry_beta():
 
 def test_clicking_an_example_opens_that_company(monkeypatch):
     page = run_home(monkeypatch)
-    page.button(key="home_ADBE").click().run()
+    monkeypatch.setattr("yfinance.Ticker", other_company())      # Yahoo's reply stands in for Meta's
+    page.button(key="home_META").click().run()
     assert_footer_and_no_crash(page)
     header = header_of(page)
-    assert "<h1>Adobe Inc.</h1>" in header and ">ADBE</span>" in header
+    assert "<h1>Example Corp</h1>" in header and ">META</span>" in header
     assert page.tabs and page.slider
 
 
