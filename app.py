@@ -284,7 +284,7 @@ def link_from_state(state):
     for name, key in (("growth", GROWTH_KEY), ("margin", MARGIN_KEY)):
         if state.get(key, 0.0) != 0.0:
             params[name] = number(state[key])
-    if state.get(TERMINAL_GROWTH_KEY, assumptions.TERMINAL_GROWTH_RATE) != assumptions.TERMINAL_GROWTH_RATE:
+    if state.get(TERMINAL_GROWTH_KEY, assumptions.STABLE_GROWTH_RATE) != assumptions.STABLE_GROWTH_RATE:
         params["terminal_growth"] = number(round(state[TERMINAL_GROWTH_KEY] * 100, 4))
     if state.get(WACC_TICK_KEY) and WACC_KEY in state:
         params["wacc"] = number(round(state[WACC_KEY] * 100, 4))
@@ -397,7 +397,7 @@ PRESETS = {
         "growth": assumptions.SCENARIO_BULL_GROWTH_POINTS, "margin": assumptions.SCENARIO_BULL_MARGIN_POINTS,
     }),
     "base": ("Back to base", {
-        "growth": 0.0, "margin": 0.0, "terminal_growth": assumptions.TERMINAL_GROWTH_RATE, "wacc_tick": False,
+        "growth": 0.0, "margin": 0.0, "terminal_growth": assumptions.STABLE_GROWTH_RATE, "wacc_tick": False,
     }),
 }
 PRESET_KEYS = {"growth": GROWTH_KEY, "margin": MARGIN_KEY, "terminal_growth": TERMINAL_GROWTH_KEY, "wacc_tick": WACC_TICK_KEY}
@@ -456,11 +456,11 @@ def draw_sliders():
         "Terminal growth",
         min_value=assumptions.TERMINAL_GROWTH_MIN,
         max_value=assumptions.TERMINAL_GROWTH_MAX,
-        value=assumptions.TERMINAL_GROWTH_RATE,
+        value=assumptions.STABLE_GROWTH_RATE,
         step=assumptions.TERMINAL_GROWTH_STEP,
         key=TERMINAL_GROWTH_KEY,
         format="percent",
-        help="How fast cash flow is assumed to grow forever after the last forecast year (year 5, or year 10 for a fast grower). The base case is 2.5%.",
+        help="How fast cash flow is assumed to grow forever after the last forecast year (year 5, or year 10 for a fast grower). The base case is the risk-free rate, 5.29%, because a mature company is assumed to grow with the whole market.",
     )
     hint_boxes = {
         "growth_rates": growth_column.empty(),
@@ -588,7 +588,7 @@ def draw_dcf(company, dcf, wacc_is_set_by_user, terminal_growth_rate):
         help=explanations.help_text("wacc"),
     )
     growth_column.metric(
-        "Terminal growth", percent(terminal_growth_rate), help=explanations.help_text("terminal_growth_rate")
+        "Terminal growth", precise_percent(terminal_growth_rate), help=explanations.help_text("terminal_growth_rate")
     )
 
 
@@ -1580,15 +1580,20 @@ def terminal_value_cautions(dcf, terminal_growth_rate):
             "The more a price rests on the far future, the less it can be trusted: small changes "
             "in the assumptions can move it a lot."
         )
-    gap = valuation.wacc_minus_terminal_growth(dcf["wacc"], terminal_growth_rate)
+    terminal_wacc = dcf.get("terminal_wacc", dcf["wacc"])
+    gap = valuation.wacc_minus_terminal_growth(terminal_wacc, terminal_growth_rate)
     if gap < assumptions.WACC_GAP_WARNING:
         cautions.append(
-            f"The WACC ({precise_percent(dcf['wacc'])}) is only {gap * 100:.1f} points above "
+            f"The WACC after the forecast ({precise_percent(terminal_wacc)}) is only {gap * 100:.1f} points above "
             f"terminal growth ({precise_percent(terminal_growth_rate)}). With a gap this small the "
             "terminal value is very sensitive: a small change in either number can move the price a lot."
         )
     return cautions
 
+
+FED_ECONOMY_GROWTH = valuation.long_run_nominal_growth(
+    assumptions.FED_LONG_RUN_REAL_GDP_GROWTH, assumptions.FED_LONG_RUN_INFLATION
+)
 
 CHECK_STATUS_WORDS = {"green": "Passes", "yellow": "Worth a second look", "none": "Not checked", "red": "Don't use this price"}
 def industry_label(industry):
@@ -1640,15 +1645,17 @@ def check_rows(checks, industry, terminal_cautions):
     reinvest_source = "From the model's own forecast."
     if reinvest["terminal_reinvestment_rate"] is not None:
         new_return = reinvest["terminal_return_on_new_capital"]
-        wacc_used = checks["wacc_vs_industry"]["wacc"]
-        if new_return > wacc_used:
+        wacc_used = reinvest.get("terminal_wacc", checks["wacc_vs_industry"]["wacc"])
+        if new_return > wacc_used + 1e-12:
             earns = f"{percent(new_return)}, the industry's return on capital ({industry_label(industry)})"
             reinvest_source = DAMODARAN_ROC_SOURCE + "."
         else:
-            earns = f"{precise_percent(new_return)}, the WACC (there is no higher industry figure to use)"
+            earns = (
+                f"{precise_percent(new_return)}, the WACC after the forecast (there is no higher industry figure to use)"
+            )
         reinvest_sentence = (
             f"Yes. After year {years}, the model puts back {reinvest['terminal_reinvestment_rate']:.1%} of profit every year "
-            f"to grow {percent(checks['terminal_growth']['terminal_growth'])} a year forever, because new money is "
+            f"to grow {precise_percent(checks['terminal_growth']['terminal_growth'])} a year forever, because new money is "
             f"assumed to earn {earns}."
         )
         if reinvest["reinvestment_rate"] <= 0:
@@ -1658,7 +1665,7 @@ def check_rows(checks, industry, terminal_cautions):
     elif reinvest["status"] == "yellow":
         reinvest_sentence = (
             f"Growth for free: in year {years} the company puts nothing back into the business ({money}), yet the model "
-            f"grows it {percent(checks['terminal_growth']['terminal_growth'])} a year forever. If new money earned only the "
+            f"grows it {precise_percent(checks['terminal_growth']['terminal_growth'])} a year forever. If new money earned only the "
             f"WACC, it would need to put back {reinvest['rate_needed_at_wacc']:.0%} of its profit."
         )
     else:
@@ -1686,12 +1693,12 @@ def check_rows(checks, industry, terminal_cautions):
 
     growth = checks["terminal_growth"]
     growth_sentence = (
-        f"Terminal growth of {percent(growth['terminal_growth'])} against about {percent(growth['economy'])} a year for the "
-        f"whole economy in dollars ({percent(assumptions.FED_LONG_RUN_REAL_GDP_GROWTH)} real growth plus "
-        f"{percent(assumptions.FED_LONG_RUN_INFLATION)} inflation)."
+        f"Terminal growth of {precise_percent(growth['terminal_growth'])} against the risk-free rate of "
+        f"{precise_percent(growth['economy'])}, the growth our equity risk premium assumes for the whole market forever "
+        f"(Damodaran). The Fed's long-run view is about {percent(FED_ECONOMY_GROWTH)} a year in dollars."
     )
     if growth["status"] == "yellow":
-        growth_sentence += " No company can outgrow the economy forever."
+        growth_sentence += " No company can outgrow the market forever."
 
     share = checks["terminal_value_share"]
     if share["status"] == "yellow":
@@ -1730,7 +1737,7 @@ def check_rows(checks, industry, terminal_cautions):
         {"key": "wacc", "status": wacc_check["status"], "title": "WACC against the industry",
          "sentence": wacc_sentence, "help": explanations.help_text("check_wacc_industry"),
          "source": DAMODARAN_WACC_SOURCE + "."},
-        {"key": "growth", "status": growth["status"], "title": "Terminal growth against the economy",
+        {"key": "growth", "status": growth["status"], "title": "Terminal growth against the risk-free rate",
          "sentence": growth_sentence, "help": explanations.help_text("check_terminal_growth"),
          "source": FED_SOURCE + "."},
         {"key": "share", "status": share["status"], "title": "How much rests on the far future",
@@ -2236,7 +2243,7 @@ def draw_heatmap(company, dcf_inputs, base_wacc):
     column_labels = [percent(rate) for rate in table["terminal_growth_rates"]]
     base_cell = (
         assumptions.HEATMAP_WACC_OFFSETS.index(0.0),
-        assumptions.HEATMAP_TERMINAL_GROWTH_RATES.index(assumptions.TERMINAL_GROWTH_RATE),
+        assumptions.HEATMAP_TERMINAL_GROWTH_RATES.index(assumptions.STABLE_GROWTH_RATE),
     )
     st.markdown(
         f"**{sensitivity_headline(table['prices'], company['share_price'])}**", help=explanations.help_text("heatmap_wacc")
@@ -3285,7 +3292,14 @@ def starting_point_note(company):
             f"{percent(plan['last_margin'])} to its industry's {percent(plan['target_margin'])} by year "
             f"{assumptions.YEARS_TO_TARGET_MARGIN} (Damodaran, January 2026). {caveat}"
         )
-    if plan["target_margin"] > plan["last_margin"]:
+    if plan["cap_is_own_industry"] and plan["target_margin"] != plan["last_margin"]:
+        direction = "falls" if plan["target_margin"] < plan["last_margin"] else "rises"
+        margin = (
+            f"its operating margin {direction} from {percent(plan['last_margin'])} to its industry's "
+            f"{percent(plan['target_margin'])} by year "
+            f"{plan['years_to_target']} as competition catches up (Damodaran, January 2026)"
+        )
+    elif plan["target_margin"] > plan["last_margin"]:
         cap = percent(plan["industry_margin_cap"])
         whose = "its industry's" if plan["cap_is_own_industry"] else "the highest industry margin we have,"
         if plan["target_margin"] == plan["industry_margin_cap"]:
@@ -3302,9 +3316,17 @@ def starting_point_note(company):
         margin = f"its operating margin stays at {percent(plan['last_margin'])}, because there are too few peers to compare with"
     else:
         margin = f"its operating margin stays at {percent(plan['last_margin'])}, already at or above its peers'"
+    if plan["size_limited"]:
+        growth = (
+            f"its growth starts at {percent(plan['starting_growth'])}, because companies with over $25bn of sales almost "
+            f"never grow faster than 15% a year after inflation for ten years (Mauboussin, The Base Rate Book, 2016), "
+            f"and fades to {percent(assumptions.TERMINAL_GROWTH_RATE)} over {years} years"
+        )
+    else:
+        growth = f"its growth fades to {percent(assumptions.TERMINAL_GROWTH_RATE)} over {years} years instead of five"
     return (
-        f"Starting point, not a forecast: {name} grew {percent(plan['growth'])} last year, so its growth fades to "
-        f"{percent(assumptions.TERMINAL_GROWTH_RATE)} over {years} years instead of five, and {margin}. {caveat}"
+        f"Starting point, not a forecast: {name} grew {percent(plan['growth'])} last year, so {growth}, and {margin}. "
+        f"{caveat}"
     )
 
 

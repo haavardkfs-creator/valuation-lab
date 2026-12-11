@@ -88,9 +88,14 @@ def test_every_slider_has_a_positive_step_smaller_than_its_range():
         assert 0 < step < high - low
 
 
-def test_terminal_growth_slider_stays_well_below_the_wacc():
-    wacc_excel = 0.10926631869756551        # WACC, exact value from the Excel model
-    assert a.TERMINAL_GROWTH_MAX < wacc_excel / 2
+def test_terminal_growth_slider_stays_well_below_the_stable_wacc():
+    stable_wacc_excel = 0.0934538071363916   # checks C46: Adobe's WACC after the forecast, beta 1
+    assert a.TERMINAL_GROWTH_MAX < stable_wacc_excel - 0.03
+    assert a.TERMINAL_GROWTH_MIN <= a.STABLE_GROWTH_RATE <= a.TERMINAL_GROWTH_MAX
+
+
+def test_stable_growth_is_the_risk_free_rate():
+    assert a.STABLE_GROWTH_RATE == data.RISK_FREE_RATE                 # checks C47 = WACC C8
 
 
 def test_the_most_extreme_sliders_still_give_a_price():
@@ -248,7 +253,9 @@ def test_the_sector_top_up_looks_at_thirty_companies():
 def test_the_football_field_dcf_bar_uses_the_workbooks_wacc_rows():
     # valuation C37:C41 are 9.93%, 10.43%, 10.93%, 11.43% and 11.93%: the model's WACC and 0.5 and 1 point either side.
     assert a.FOOTBALL_FIELD_WACC_OFFSETS == [-0.01, -0.005, 0.0, 0.005, 0.01]
-    assert a.HEATMAP_TERMINAL_GROWTH_RATES == [0.015, 0.02, 0.025, 0.03, 0.035]      # valuation D36:H36
+    # The workbook's columns (valuation D36:H36) are 1.5% to 3.5% around its 2.5%; the page's are the same steps around
+    # its own base case, the risk-free rate (fix B, 10 Dec 2026).
+    assert a.HEATMAP_TERMINAL_GROWTH_RATES == [0.0429, 0.0479, 0.0529, 0.0579, 0.0629]
 
 
 def test_the_heatmap_is_wider_than_the_football_field_but_has_the_same_base_row():

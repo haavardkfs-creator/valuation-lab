@@ -360,7 +360,9 @@ def sanity_checks(
     """Run the five "Does it hold up?" checks on a finished DCF and mark each one "green" or "yellow" ("none" when
     the comparison figure is missing). It reads the last forecast year, whether the forecast has five years or ten.
     Give wacc_gap_floor to make the terminal value check also turn yellow when WACC sits less than that above
-    terminal growth (the second reason a price can rest too much on the far future).
+    terminal growth (the second reason a price can rest too much on the far future); with a stable stage that is the
+    stable WACC, the rate the terminal value itself uses. long_run_growth is the most terminal growth may be: the page
+    gives the risk-free rate (fix B), the workbook's checks C24 the Fed's long-run growth.
     """
     final_revenue = dcf["revenues"][-1]
     final_margin = operating_margins[-1]
@@ -386,7 +388,7 @@ def sanity_checks(
         wacc_status = "yellow" if abs(wacc_gap) > wacc_gap_limit else "green"
 
     share = terminal_value_share(dcf["pv_of_terminal_value"], dcf["enterprise_value"])
-    gap_to_growth = wacc_minus_terminal_growth(dcf["wacc"], terminal_growth_rate)
+    gap_to_growth = wacc_minus_terminal_growth(dcf.get("terminal_wacc", dcf["wacc"]), terminal_growth_rate)
     too_close = wacc_gap_floor is not None and gap_to_growth < wacc_gap_floor
 
     return {
@@ -405,6 +407,7 @@ def sanity_checks(
             "status": "green" if dcf.get("terminal_reinvestment_rate") is not None or rate > 0 else "yellow",
             "terminal_reinvestment_rate": dcf.get("terminal_reinvestment_rate"),
             "terminal_return_on_new_capital": dcf.get("return_on_new_capital"),
+            "terminal_wacc": dcf.get("terminal_wacc", dcf["wacc"]),
             "nopat": final_nopat,
             "free_cash_flow": final_cash_flow,
             "net_reinvestment": final_nopat - final_cash_flow,
@@ -1652,16 +1655,6 @@ def fade_margins(last_year_margin, target, years_to_target, years):
         last_year_margin + step * year if year < years_to_target else target
         for year in range(1, years + 1)
     ]
-
-
-def competitive_margin_target(peer_median_margin, industry_margin):
-    """Pick the operating margin a fast grower drifts to by the end of its forecast once competition catches up: its
-    peers' median margin, but never above its own industry's margin, and it can go down as well as up (Haavard's pick,
-    option 2, 9 Dec 2026; workbook: `starting point` C152). With no peer median the industry's margin is used.
-    """
-    if peer_median_margin is None:
-        return industry_margin
-    return min(peer_median_margin, industry_margin)
 
 
 def size_growth_ceiling(average_growth_limit, terminal_growth_rate, years):

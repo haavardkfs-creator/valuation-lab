@@ -758,8 +758,20 @@
   figures are not used. Excel steps for the industry map: project files, industry-map/excel-steps.md. 2 new tests.
 - Done (this pull request): steady-company fix B and fast-grower option 2, step 1 of 2, the maths (10 Dec 2026).
   `run_full_dcf(stable_beta=...)` gives the years after the forecast their own WACC (beta 1, `STABLE_BETA`), floors the
-  return on new money at it, and a typed-in WACC moves it by the same amount. `competitive_margin_target` (MIN of peers'
-  median and industry margin, down as well as up) and `size_growth_ceiling` (a $25bn+ fast grower's growth fade averages
+  return on new money at it, and a typed-in WACC moves it by the same amount. `competitive_margin_target` and `size_growth_ceiling` (a $25bn+ fast grower's growth fade averages
   at most 17.3%, Mauboussin's Base Rate Book). Adobe's Excel base with a 5.29% stable growth: $436.42 (checks C55).
   The page does not use any of it yet. Excel steps: project files, steady-caps/excel-steps.md. 21 new tests.
 - Next: step 2, the page (terminal growth slider default = the risk-free rate, max 6%; checks row; fast-grower note).
+- Done (this pull request): steady-company fix B and fast-grower option 2, step 2 of 2, the page (10 Dec 2026). Every
+  price now uses the stable stage (beta 1, growth at the 5.29% risk-free rate after the forecast); the terminal growth
+  slider starts at 5.29% (top 6%), the WACC slider at 7%, the heatmap's columns are 4.29-6.29%. A fast grower whose
+  industry has a Damodaran margin moves to that margin by year 10, up or down (the industry margin alone: peers' medians
+  were too noisy, Microsoft 25%, Oracle 14%), and one with $25bn+ revenue starts growth at no more than 35.39%. The
+  checks compare terminal growth with the risk-free rate. Live Yahoo, 10 Dec 2026 (before → after, market): NVDA $353 →
+  $134 ($126), KO $41 → $50 ($95), MCD $156 → $222 ($283), PEP $118 → $165 ($134), AMD $115 → $247 ($407), ORCL $33 →
+  $126 ($97), MSFT $293 → $304 ($442), MU $516 → $787 ($710), ADBE $282 → $442 ($251), GOOGL $364 → $477 ($272),
+  BKNG $161 → $198 ($152), ORK.OL $11.77 → $11.89 ($10.86). Median gap to market over 17 companies −34% → +6%.
+  `competitive_margin_target` from step 1 is removed (unused).
+- Open: ADBE and GOOGL sit about 75% above their market prices, and Adobe's terminal-value check turns yellow (79%).
+  The live risk-free tick box changes the rate but not the terminal growth slider, so ticking it makes terminal growth
+  sit above the risk-free rate (the check says so). WMT, COST, V and JNJ stay 45-65% below the market.

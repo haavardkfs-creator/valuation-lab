@@ -103,7 +103,7 @@ def test_the_models_fixed_limits_in_the_help_texts_come_from_assumptions_py():
     assert f"{assumptions.VERDICT_THRESHOLD:.0%}" in e.help_text("verdict")
     assert f"{assumptions.TERMINAL_VALUE_SHARE_WARNING:.0%}" in e.help_text("terminal_value_ring")
     football = e.help_text("football_field")
-    assert "1 point either way" in football and "1.5% to 3.5%" in football
+    assert "1 point either way" in football and "4.29% to 6.29%" in football
 
 
 def test_every_help_key_the_app_asks_for_exists():
