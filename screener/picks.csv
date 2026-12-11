@@ -3,3 +3,11 @@ pick_date,ticker,news_class,benchmark,price_date,price_then,currency,source
 2026-12-07,AKRBP.OL,MIXED,OBX.OL,2026-11-27,310.50,NOK,https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK
 2026-12-07,BKNG,MIXED,XLY,2026-12-04,150.50,USD,https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK
 2026-12-07,CPRT,MIXED,XLI,2026-12-04,28.38,USD,https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK
+2026-12-08,TSM,NOISE,XLK,2026-12-07,340.80,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-08,EXPE,MIXED,XLY,2026-12-07,254.49,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-08,BIRK,MIXED,XLY,2026-12-07,32.66,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-08,APP,MIXED,XLC,2026-12-07,389.04,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-09,MRVL,MIXED,XLK,2026-12-08,146.79,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-09,CRS,MIXED,XLI,2026-12-08,292.80,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-09,STX,MIXED,XLK,2026-12-08,513.79,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
+2026-12-11,GTX,NOISE,XLY,2026-12-10,21.49,USD,https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr
