@@ -787,3 +787,6 @@
   (model +8.1%), analysts $233.03; Alphabet 1.78x, +0.9% a year over ten years (model +8.2%), analysts $392.16. Meta,
   Nvidia, Booking and Orkla show no line. 15 new tests.
 - Open: Haavard could add a glossary entry for "Market vs model"; until then its hover note lives in `app.py`.
+- Done (this pull request): the Oslo home example is now Veidekke (VEI.OL), not Orkla (Haavard's pick, 11 Dec 2026).
+  Live Yahoo through the engine, 11 Dec 2026: Veidekke $25.34 vs $23.92 (1.06x), every check green; Orkla $11.85 vs
+  $10.91 (1.09x) with two yellow checks. Logged in `lessons.md`.
