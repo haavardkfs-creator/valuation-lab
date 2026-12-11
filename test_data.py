@@ -2937,7 +2937,10 @@ def test_screen_results_are_read_with_numbers_answers_and_blanks():
 
 def test_the_picks_log_is_in_the_repo_with_the_first_four_picks():
     picks = data.read_picks()
-    assert [pick["ticker"] for pick in picks] == ["ADBE", "AKRBP.OL", "BKNG", "CPRT"]
+    # The log grows every Friday, so pin the first four rows and check every row after them.
+    assert [pick["ticker"] for pick in picks[:4]] == ["ADBE", "AKRBP.OL", "BKNG", "CPRT"]
+    assert len({(pick["pick_date"], pick["ticker"]) for pick in picks}) == len(picks)
+    assert all(pick["price_date"] < pick["pick_date"] and pick["price_then"] > 0 for pick in picks)
     assert picks[1] == {"pick_date": "2026-12-07", "ticker": "AKRBP.OL", "news_class": "MIXED", "benchmark": "OBX.OL",
                         "price_date": "2026-11-27", "price_then": 310.5, "currency": "NOK",
                         "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK"}
