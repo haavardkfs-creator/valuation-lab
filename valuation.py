@@ -1084,6 +1084,17 @@ def verdict(upside, threshold, cannot_value=False):
     return "fair"
 
 
+def market_gap(dcf_price, market_price, low, high):
+    """Say how many times the market price the DCF price is (2.0 is twice the market price), but only when that is
+    below `low` or above `high`; inside that band, or without a positive market price, the answer is None. A screening
+    rule for the "market vs model" line, not a cell in the workbook.
+    """
+    if dcf_price is None or not market_price or market_price <= 0:
+        return None
+    times = dcf_price / market_price
+    return times if times < low or times > high else None
+
+
 def dcf_vs_multiples(dcf_price, multiples_price):
     """Say how far the DCF price is above (positive) or below (negative) the price the
     multiples give, as a decimal.

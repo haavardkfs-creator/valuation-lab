@@ -385,3 +385,9 @@ def test_the_close_calls_in_the_map_are_the_ones_written_down():
     assert a.YAHOO_TO_DAMODARAN["Travel Services"] == "Hotel/Gaming"                          # Booking
     assert a.YAHOO_TO_DAMODARAN["Packaged Foods"] == "Food Processing"                        # Orkla
     assert a.YAHOO_TO_DAMODARAN["Credit Services"] in a.DAMODARAN_FINANCIAL_INDUSTRIES        # Visa keeps its own beta
+
+
+def test_the_market_gap_band_is_the_home_examples_thirty_percent_rule():
+    # Haavard's option A of the overshoot plan, 11 Dec 2026: the "market vs model" line shows outside 0.7-1.3 times.
+    assert a.MARKET_GAP_LOW == 0.7
+    assert a.MARKET_GAP_HIGH == 1.3

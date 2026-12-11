@@ -400,6 +400,13 @@ OFFICERS_SHOWN = 5
 # for a margin of safety, not a result from the model. Chosen with Haavard on 20 Nov 2026.
 VERDICT_THRESHOLD = 0.15
 
+# When the DCF price is below MARKET_GAP_LOW or above MARKET_GAP_HIGH times the market price, the header adds a "market
+# vs model" line: what growth the market price implies (the reverse DCF) and the analysts' mean target. 0.7 and 1.3 are
+# the "within about 30% of the market price" rule used to pick the home examples (lessons.md, 9 Dec 2026), chosen by
+# Haavard as option A of the overshoot plan on 11 Dec 2026. A judgement, not a figure from a source.
+MARKET_GAP_LOW = 0.7
+MARKET_GAP_HIGH = 1.3
+
 
 # ---------------------------------------------------------------------------
 # Searching for a company by name

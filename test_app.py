@@ -5794,3 +5794,54 @@ def test_growth_paid_for_at_the_wacc_says_so_when_there_is_no_higher_industry_fi
     assert row["status"] == "green"
     assert "the WACC after the forecast (there is no higher industry figure to use)" in row["sentence"]
     assert row["source"] == "From the model's own forecast."
+
+
+# ---------------------------------------------------------------------------
+# Market vs model: a line under the price sentence when the DCF is far from the market price (11 Dec 2026)
+# ---------------------------------------------------------------------------
+
+ADOBE_11_DEC_GROWTH = {"shift": -0.1727, "model_average": 0.081, "implied_average": -0.0917}      # live Yahoo, 11 Dec 2026
+ALPHABET_11_DEC_GROWTH = {"shift": -0.0727, "model_average": 0.0817, "implied_average": 0.0090}   # ten-year forecast
+
+
+def test_the_market_gap_sentence_for_adobe_says_revenue_would_have_to_shrink():
+    sentence = app.market_gap_sentence(206.53, 448.49 / 206.53, ADOBE_11_DEC_GROWTH, 5, {"analysts": 33, "targets": {"mean": 233.03}})
+    assert sentence.startswith("Market vs model: the model's price is 2.17 times the market's.")
+    assert "For today's price of $206.53 to be right, revenue would have to shrink by 9.2% a year for the next five years" in sentence
+    assert "against growth of 8.1% in the model" in sentence
+    assert "Analysts' mean price target is $233.03 (33 analysts on Yahoo Finance), an opinion, not a fact." in sentence
+
+
+def test_the_market_gap_sentence_for_alphabet_says_revenue_would_have_to_grow_about_one_percent():
+    sentence = app.market_gap_sentence(267.92, 477.17 / 267.92, ALPHABET_11_DEC_GROWTH, 10, {"analysts": 55, "targets": {"mean": 392.16}})
+    assert "the model's price is 1.78 times the market's" in sentence
+    assert "revenue would have to grow by 0.9% a year for the next ten years" in sentence
+    assert "$392.16 (55 analysts on Yahoo Finance)" in sentence
+
+
+def test_the_market_gap_sentence_without_analysts_or_a_growth_answer_still_reads():
+    sentence = app.market_gap_sentence(95.0, 50.0 / 95.0, None, 5, None)
+    assert "the model's price is 0.53 times the market's" in sentence
+    assert "No revenue growth within 50 points of the model's gets the DCF to today's price of $95.00." in sentence
+    assert "Analysts" not in sentence
+
+
+def market_gap_lines(page):
+    return [caption.value for caption in page.caption if caption.value.startswith("Market vs model")]
+
+
+def test_a_dcf_far_above_the_market_gets_the_market_vs_model_line_with_the_reverse_dcf_growth(monkeypatch):
+    page = run_page(monkeypatch, yahoo=yahoo_with_analysts())           # Adobe-like figures at $240.74: well outside 1.3 times
+    assert_footer_and_no_crash(page)
+    [line] = market_gap_lines(page)
+    implied_growth = metrics(page)["Revenue growth it implies"]          # the DCF tab's reverse DCF, same settings
+    assert f"would have to shrink by {implied_growth.lstrip('−')} a year" in line.replace("\\$", "$")
+    assert "Analysts' mean price target is \\$266.91 (33 analysts on Yahoo Finance)" in line
+    assert line.count("\\$") == line.count("$")                          # every dollar escaped, so no maths formula
+
+
+def test_a_dcf_near_the_market_has_no_market_vs_model_line(monkeypatch):
+    near = yahoo_with_analysts(extra_info={"currentPrice": 400.0})
+    page = run_page(monkeypatch, yahoo=near)
+    assert_footer_and_no_crash(page)
+    assert market_gap_lines(page) == []
