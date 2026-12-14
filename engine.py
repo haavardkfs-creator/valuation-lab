@@ -654,10 +654,10 @@ def stale_prices(universe, last_close_dates):
     return {"funds": funds, "stocks": stocks}
 
 
-def prices_are_fresh(stale, stock_count):
-    """Say whether the price history is up to date enough to publish return gaps: no sector fund behind, and no more
-    than assumptions.SCREEN_MAX_STALE_STOCK_SHARE of the stocks behind (a few odd listings, not a whole-market lag)."""
-    return not stale["funds"] and len(stale["stocks"]) <= assumptions.SCREEN_MAX_STALE_STOCK_SHARE * stock_count
+def prices_are_fresh(stale):
+    """Say whether the price history is up to date enough to publish return gaps: no sector fund behind. A fund behind
+    would throw off every gap in its sector; a stock behind only affects itself, so it is blanked, not a reason to stop."""
+    return not stale["funds"]
 
 
 def screen_stock(stock, closes, fetch_statements, nok_per_usd):

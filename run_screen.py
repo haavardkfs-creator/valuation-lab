@@ -53,16 +53,19 @@ def fetch_closes(tickers):
 
 def fresh_closes(universe, tickers):
     """Fetch the closes and check they reach the day of each live quote. If Yahoo's history is behind (as on 9 Dec 2026,
-    when it still ended on 8 Dec), wait and ask again; after SCREEN_FRESH_PRICE_TRIES tries stop the job without saving,
-    so the morning report never reads old return gaps as new. Returns the closes, last dates and the stocks still behind.
+    when it still ended on 8 Dec), and a sector fund is behind, wait and ask again; after SCREEN_FRESH_PRICE_TRIES tries stop
+    the job without saving, so the morning report never reads old return gaps as new. Stocks behind are only listed. Returns the closes, last dates and the stocks still behind.
     """
     for attempt in range(1, assumptions.SCREEN_FRESH_PRICE_TRIES + 1):
         closes, last_dates = fetch_closes(tickers)
         stale = engine.stale_prices(universe, last_dates)
-        if engine.prices_are_fresh(stale, len(universe)):
+        if engine.prices_are_fresh(stale):
+            if stale["stocks"]:
+                print(f"Blank returns for {len(stale['stocks'])} stocks whose price history is behind their live "
+                      f"quote: {', '.join(stale['stocks'])}")
             return closes, last_dates, stale
         print(f"Try {attempt}: Yahoo's price history is behind the live quotes for funds {stale['funds']} and "
-              f"{len(stale['stocks'])} stocks.")
+              f"{len(stale['stocks'])} stocks: {', '.join(stale['stocks'])}")
         if attempt < assumptions.SCREEN_FRESH_PRICE_TRIES:
             time.sleep(assumptions.SCREEN_FRESH_PRICE_WAIT_SECONDS)
     raise SystemExit("Stopped without saving: the price history is still behind the live quotes, so the 1- and "
@@ -99,6 +102,7 @@ def run(out_folder, limit=None):
         "prices_through": {"US": min(us_days) if us_days else None,
                            "Oslo": last_dates.get(assumptions.SCREEN_OSLO_BENCHMARK)},
         "stocks_with_stale_prices": len(stale["stocks"]),
+        "stale_price_tickers": stale["stocks"],             # their returns are blank (Haavard's pick, 14 Dec 2026)
     }
     os.makedirs(os.path.join(out_folder, "history"), exist_ok=True)
     text = export.screen_results_csv(rows)

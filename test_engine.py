@@ -463,23 +463,26 @@ def test_history_ending_the_day_before_the_quotes_is_caught():
     stale = engine.stale_prices(screen_universe_on("2026-12-09"), all_closes_through("2026-12-08"))
     assert set(stale["funds"]) == set(assumptions.SCREEN_SECTOR_FUNDS.values()) | {assumptions.SCREEN_OSLO_BENCHMARK}
     assert stale["stocks"] == ["ADBE", "BKNG", "EQNR.OL"]
-    assert engine.prices_are_fresh(stale, 3) is False
+    assert engine.prices_are_fresh(stale) is False
 
 
 def test_history_that_reaches_the_quote_day_is_fresh():
     stale = engine.stale_prices(screen_universe_on("2026-12-09"), all_closes_through("2026-12-09"))
     assert stale == {"funds": [], "stocks": []}
-    assert engine.prices_are_fresh(stale, 3) is True
+    assert engine.prices_are_fresh(stale) is True
 
 
-def test_one_odd_stock_does_not_stop_the_job_but_one_stale_fund_does():
-    universe = [{"ticker": f"S{i}", "market": "US", "quote_date": "2026-12-09"} for i in range(100)]
-    last = all_closes_through("2026-12-09") | {f"S{i}": "2026-12-09" for i in range(100)} | {"S7": "2026-12-08"}
+def test_lagging_stocks_never_stop_the_job_but_one_stale_fund_does():
+    # The runs of 11 and 12 Dec 2026: 42 of about 1,982 stocks behind, every fund on time, and the old 2% limit stopped
+    # both runs. Now only a fund behind stops the job; lagging stocks are blanked and the rest saved.
+    universe = [{"ticker": f"S{i}", "market": "US", "quote_date": "2026-12-11"} for i in range(1982)]
+    last = all_closes_through("2026-12-11") | {f"S{i}": "2026-12-11" for i in range(1982)}
+    last |= {f"S{i}": "2026-12-10" for i in range(42)}
     stale = engine.stale_prices(universe, last)
-    assert stale == {"funds": [], "stocks": ["S7"]}
-    assert engine.prices_are_fresh(stale, 100) is True              # 1 of 100 is under the 2% limit
-    stale = engine.stale_prices(universe, last | {"XLK": "2026-12-08"})
-    assert engine.prices_are_fresh(stale, 100) is False             # every tech gap would be off
+    assert stale["funds"] == [] and len(stale["stocks"]) == 42
+    assert engine.prices_are_fresh(stale) is True                   # save the other 1,940
+    stale = engine.stale_prices(universe, last | {"XLK": "2026-12-10"})
+    assert engine.prices_are_fresh(stale) is False                  # every tech gap would be off
 
 
 def test_the_nightly_job_waits_for_fresh_prices_and_stops_if_they_never_come(monkeypatch):
@@ -500,3 +503,28 @@ def test_the_nightly_job_waits_for_fresh_prices_and_stops_if_they_never_come(mon
     with pytest.raises(SystemExit):
         run_screen.fresh_closes(universe, tickers)                  # never fresh: stop, save nothing
     assert len(waits) == assumptions.SCREEN_FRESH_PRICE_TRIES - 1
+
+
+def test_the_nightly_job_saves_with_lagging_stocks_blanked(monkeypatch, tmp_path):
+    import run_screen
+
+    universe = [{"ticker": "ADBE", "market": "US", "quote_date": "2026-12-11", "sector": "Technology", "price": 208.10,
+                 "high_52_weeks": 400.0, "currency": "USD"},
+                {"ticker": "BKNG", "market": "US", "quote_date": "2026-12-11", "sector": "Technology", "price": 155.42,
+                 "high_52_weeks": 400.0, "currency": "USD"}]
+    last = all_closes_through("2026-12-11") | {"ADBE": "2026-12-11", "BKNG": "2026-12-10"}
+    closes = {ticker: XLK_CLOSES for ticker in last} | {"ADBE": ADBE_CLOSES, "BKNG": ADBE_CLOSES}
+    monkeypatch.setattr(run_screen, "fetch_closes", lambda tickers: (dict(closes), last))
+    monkeypatch.setattr(run_screen.time, "sleep", lambda seconds: pytest.fail("no wait when only a stock lags"))
+    monkeypatch.setattr(run_screen.data, "fetch_norges_bank_usd_nok", lambda: {"nok_per_usd": 9.84, "date": "2026-12-11"})
+    monkeypatch.setattr(run_screen.data, "screen_universe", lambda *args: universe)
+    monkeypatch.setattr(run_screen.data, "screen_statements", lambda ticker: (_ for _ in ()).throw(RuntimeError()))
+    monkeypatch.setattr(run_screen, "score_picks", lambda: {"picks": [], "hit_rate": {}})
+    summary = run_screen.run(str(tmp_path))
+    assert summary["stale_price_tickers"] == ["BKNG"] and summary["stocks_with_stale_prices"] == 1
+    rows = (tmp_path / "results.csv").read_text().splitlines()
+    adbe = next(row for row in rows if row.startswith("ADBE,"))
+    bkng = next(row for row in rows if row.startswith("BKNG,"))
+    assert "-0.123" in adbe                                          # Adobe's fresh 1-month return is there
+    header = rows[0].split(",")
+    assert bkng.split(",")[header.index("return_1m")] == ""          # BKNG's is blank, not yesterday's
