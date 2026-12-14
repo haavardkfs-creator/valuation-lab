@@ -740,7 +740,7 @@
   option 2, then the bank page (PRs 8-9).
 - Open: the full Damodaran tax method (move every company to its marginal rate over the forecast, marginal rate in
   the terminal value). Not planned.
-- Done (this pull request): fresh prices for the nightly screen (10 Dec 2026). On 9 Dec Yahoo's price history still
+- Done: fresh prices for the nightly screen (10 Dec 2026). On 9 Dec Yahoo's price history still
   ended on 8 Dec when the job ran, so all 1- and 3-month return gaps were copied from the day before (98% identical;
   Adobe's 1-month gap showed -4.7 points instead of -6.5). The job now checks each share's last close against the day
   of its live quote, waits and asks again up to 3 times (10 minutes apart), and stops without saving if a sector fund
@@ -790,3 +790,7 @@
 - Done (this pull request): the Oslo home example is now Veidekke (VEI.OL), not Orkla (Haavard's pick, 11 Dec 2026).
   Live Yahoo through the engine, 11 Dec 2026: Veidekke $25.34 vs $23.92 (1.06x), every check green; Orkla $11.85 vs
   $10.91 (1.09x) with two yellow checks. Logged in `lessons.md`.
+- Done (this pull request): the nightly screen saves again (14 Dec 2026). The 2% limit on stocks with day-old prices
+  stopped the runs of 11 and 12 Dec over 42 stocks out of about 1,982, with every fund on time. Now only a sector fund
+  behind stops the job; lagging stocks get blank returns, are printed in the log and listed in `summary.json` as
+  `stale_price_tickers`, and the rest are saved (Haavard's pick). 2 new tests.

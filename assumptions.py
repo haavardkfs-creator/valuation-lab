@@ -482,11 +482,11 @@ SCREEN_TIMING_TRADING_DAYS = 21
 
 # Fresh prices (lessons.md, 10 Dec 2026). On 9 Dec 2026 Yahoo's price history still ended on 8 Dec when the nightly job
 # ran, so every 1- and 3-month return gap was yesterday's. Now the job compares each share's last close with the date of
-# its live quote. If any sector fund is behind, or more than 2% of the stocks are, it waits 10 minutes and asks again,
-# 3 times in all, and then stops without saving rather than publish old gaps (Claude's pick, 10 Dec 2026: 2% lets a
-# handful of odd listings through, a whole-market lag never; three 10-minute waits fit easily in the 90-minute job).
-# A stock that is still behind gets blank returns, never yesterday's.
-SCREEN_MAX_STALE_STOCK_SHARE = 0.02
+# its live quote. If any sector fund is behind, it waits 10 minutes and asks again, 3 times in all, and then stops
+# without saving rather than publish old gaps for a whole sector (three 10-minute waits fit easily in the 90-minute job).
+# A stock that is behind only affects itself: it gets blank returns, never yesterday's, is listed by ticker in
+# summary.json, and the rest are saved (Haavard's pick, 14 Dec 2026, after a 2% limit on lagging stocks stopped the
+# runs of 11 and 12 Dec over 42 stocks).
 SCREEN_FRESH_PRICE_TRIES = 3
 SCREEN_FRESH_PRICE_WAIT_SECONDS = 600
 
