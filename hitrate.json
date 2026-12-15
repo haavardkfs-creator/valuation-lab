@@ -10,13 +10,13 @@
       "currency": "USD",
       "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
       "stopped_trading": false,
-      "trading_days_so_far": 2,
+      "trading_days_so_far": 6,
       "excess": {
         "1 month": null,
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.01689291930983816
+      "excess_so_far": -0.015149285699002313
     },
     {
       "pick_date": "2026-12-07",
@@ -28,13 +28,13 @@
       "currency": "NOK",
       "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
       "stopped_trading": false,
-      "trading_days_so_far": 7,
+      "trading_days_so_far": 12,
       "excess": {
         "1 month": null,
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.01091967685349382
+      "excess_so_far": -0.05386980974718136
     },
     {
       "pick_date": "2026-12-07",
@@ -46,13 +46,13 @@
       "currency": "USD",
       "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
       "stopped_trading": false,
-      "trading_days_so_far": 2,
+      "trading_days_so_far": 6,
       "excess": {
         "1 month": null,
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.028458095767305625
+      "excess_so_far": 0.04645749442812663
     },
     {
       "pick_date": "2026-12-07",
@@ -64,13 +64,157 @@
       "currency": "USD",
       "source": "https://claude.ai/artifact/SEGMuoj4Mo4aBkaLLbC6DK",
       "stopped_trading": false,
+      "trading_days_so_far": 6,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.20273422538686936
+    },
+    {
+      "pick_date": "2026-12-08",
+      "ticker": "TSM",
+      "news_class": "NOISE",
+      "benchmark": "XLK",
+      "price_date": "2026-12-07",
+      "price_then": 340.8,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 5,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.022994893731222876
+    },
+    {
+      "pick_date": "2026-12-08",
+      "ticker": "EXPE",
+      "news_class": "MIXED",
+      "benchmark": "XLY",
+      "price_date": "2026-12-07",
+      "price_then": 254.49,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 5,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.037835972099862114
+    },
+    {
+      "pick_date": "2026-12-08",
+      "ticker": "BIRK",
+      "news_class": "MIXED",
+      "benchmark": "XLY",
+      "price_date": "2026-12-07",
+      "price_then": 32.66,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 5,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.22722339376260248
+    },
+    {
+      "pick_date": "2026-12-08",
+      "ticker": "APP",
+      "news_class": "MIXED",
+      "benchmark": "XLC",
+      "price_date": "2026-12-07",
+      "price_then": 389.04,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 5,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.1198899911453758
+    },
+    {
+      "pick_date": "2026-12-09",
+      "ticker": "MRVL",
+      "news_class": "MIXED",
+      "benchmark": "XLK",
+      "price_date": "2026-12-08",
+      "price_then": 146.79,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 4,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.04476709007222124
+    },
+    {
+      "pick_date": "2026-12-09",
+      "ticker": "CRS",
+      "news_class": "MIXED",
+      "benchmark": "XLI",
+      "price_date": "2026-12-08",
+      "price_then": 292.8,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 4,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.10591335491220333
+    },
+    {
+      "pick_date": "2026-12-09",
+      "ticker": "STX",
+      "news_class": "MIXED",
+      "benchmark": "XLK",
+      "price_date": "2026-12-08",
+      "price_then": 513.79,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 4,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.06306234191245164
+    },
+    {
+      "pick_date": "2026-12-11",
+      "ticker": "GTX",
+      "news_class": "NOISE",
+      "benchmark": "XLY",
+      "price_date": "2026-12-10",
+      "price_then": 21.49,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
       "trading_days_so_far": 2,
       "excess": {
         "1 month": null,
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.06854348333225624
+      "excess_so_far": 0.0069339480943007015
     }
   ],
   "hit_rate": {
@@ -93,5 +237,5 @@
       "average_excess": null
     }
   },
-  "scored_at_chicago": "2026-12-09 19:30 CST"
+  "scored_at_chicago": "2026-12-15 02:38 CST"
 }
