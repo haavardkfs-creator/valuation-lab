@@ -1,16 +1,16 @@
 {
-  "run_at_utc": "2026-12-15T08:38:42+00:00",
-  "run_at_chicago": "2026-12-15 02:38 CST",
-  "screened": 1978,
-  "price_passed": 1097,
-  "quality_passed": 443,
-  "nok_per_usd": 10.0144,
-  "rate_date": "2026-12-14",
+  "run_at_utc": "2026-12-16T20:16:28+00:00",
+  "run_at_chicago": "2026-12-16 14:16 CST",
+  "screened": 1979,
+  "price_passed": 1128,
+  "quality_passed": 457,
+  "nok_per_usd": 10.1238,
+  "rate_date": "2026-12-16",
   "rate_source": "Norges Bank",
   "limit": null,
   "prices_through": {
-    "US": "2026-12-14",
-    "Oslo": "2026-12-15"
+    "US": "2026-12-16",
+    "Oslo": "2026-12-16"
   },
   "stocks_with_stale_prices": 0,
   "stale_price_tickers": []
