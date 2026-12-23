@@ -16,7 +16,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.08546247342653723
+      "excess_so_far": -0.09891046776817836
     },
     {
       "pick_date": "2026-12-07",
@@ -34,7 +34,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.02375680554740245
+      "excess_so_far": -0.029327464197962172
     },
     {
       "pick_date": "2026-12-07",
@@ -52,7 +52,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.03375763648663055
+      "excess_so_far": 0.026581254451612635
     },
     {
       "pick_date": "2026-12-07",
@@ -70,7 +70,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.2126158103190534
+      "excess_so_far": 0.2096106312887468
     },
     {
       "pick_date": "2026-12-08",
@@ -88,7 +88,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.034210718044112465
+      "excess_so_far": -0.03655193254669875
     },
     {
       "pick_date": "2026-12-08",
@@ -106,7 +106,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.07222917772487247
+      "excess_so_far": -0.08832815049518705
     },
     {
       "pick_date": "2026-12-08",
@@ -124,7 +124,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.17118799430584686
+      "excess_so_far": -0.17653099484402301
     },
     {
       "pick_date": "2026-12-08",
@@ -142,7 +142,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.21481153470948278
+      "excess_so_far": 0.21242394297962552
     },
     {
       "pick_date": "2026-12-09",
@@ -160,7 +160,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.052902523781487965
+      "excess_so_far": 0.05786938278867959
     },
     {
       "pick_date": "2026-12-09",
@@ -178,7 +178,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.06648414317648932
+      "excess_so_far": 0.08436261234864495
     },
     {
       "pick_date": "2026-12-09",
@@ -196,7 +196,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.10704527755074311
+      "excess_so_far": 0.12355303575676846
     },
     {
       "pick_date": "2026-12-11",
@@ -214,7 +214,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.004882073010931576
+      "excess_so_far": -0.007635324377157415
     },
     {
       "pick_date": "2026-12-14",
@@ -232,7 +232,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.12736987142208278
+      "excess_so_far": 0.11643465143560494
     },
     {
       "pick_date": "2026-12-15",
@@ -250,7 +250,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.0626629712407698
+      "excess_so_far": -0.06263099925010707
     },
     {
       "pick_date": "2026-12-17",
@@ -268,7 +268,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.05355307917463148
+      "excess_so_far": 0.05366042303780505
     },
     {
       "pick_date": "2026-12-18",
@@ -286,7 +286,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.024093523596549593
+      "excess_so_far": -0.03810171087763892
     }
   ],
   "hit_rate": {
@@ -309,5 +309,5 @@
       "average_excess": null
     }
   },
-  "scored_at_chicago": "2026-12-22 11:58 CST"
+  "scored_at_chicago": "2026-12-23 11:54 CST"
 }
