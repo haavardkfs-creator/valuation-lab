@@ -1,8 +1,8 @@
 {
-  "run_at_utc": "2026-12-24T17:42:43+00:00",
-  "run_at_chicago": "2026-12-24 11:42 CST",
-  "screened": 1999,
-  "price_passed": 1032,
+  "run_at_utc": "2026-12-25T17:42:48+00:00",
+  "run_at_chicago": "2026-12-25 11:42 CST",
+  "screened": 1996,
+  "price_passed": 1036,
   "quality_passed": 411,
   "nok_per_usd": 9.9504,
   "rate_date": "2026-12-23",

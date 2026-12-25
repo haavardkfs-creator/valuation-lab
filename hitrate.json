@@ -16,7 +16,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.08475384541013664
+      "excess_so_far": -0.08610607052934549
     },
     {
       "pick_date": "2026-12-07",
@@ -52,7 +52,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.02408956845642385
+      "excess_so_far": 0.024973793746846717
     },
     {
       "pick_date": "2026-12-07",
@@ -70,7 +70,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.20372456849598408
+      "excess_so_far": 0.20548590666348676
     },
     {
       "pick_date": "2026-12-08",
@@ -88,7 +88,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.04093298557228331
+      "excess_so_far": -0.04269309931025966
     },
     {
       "pick_date": "2026-12-08",
@@ -106,7 +106,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.09247201131544702
+      "excess_so_far": -0.08979527906943408
     },
     {
       "pick_date": "2026-12-08",
@@ -124,7 +124,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.15028618882165634
+      "excess_so_far": -0.14924670824378594
     },
     {
       "pick_date": "2026-12-08",
@@ -142,7 +142,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.22456387885900542
+      "excess_so_far": 0.22237165377059864
     },
     {
       "pick_date": "2026-12-09",
@@ -160,7 +160,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.04737869870318989
+      "excess_so_far": 0.042344296894891276
     },
     {
       "pick_date": "2026-12-09",
@@ -178,7 +178,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.10256282955375284
+      "excess_so_far": 0.10394371879069908
     },
     {
       "pick_date": "2026-12-09",
@@ -196,7 +196,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.123618587102299
+      "excess_so_far": 0.11950477155122674
     },
     {
       "pick_date": "2026-12-11",
@@ -214,7 +214,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.008619006959122766
+      "excess_so_far": 0.007893610886581026
     },
     {
       "pick_date": "2026-12-14",
@@ -232,7 +232,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.12864552541000052
+      "excess_so_far": 0.12781760235653916
     },
     {
       "pick_date": "2026-12-15",
@@ -250,7 +250,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.06957496058638357
+      "excess_so_far": -0.07108142625753411
     },
     {
       "pick_date": "2026-12-17",
@@ -268,7 +268,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.07521280750726889
+      "excess_so_far": 0.07155253309336973
     },
     {
       "pick_date": "2026-12-18",
@@ -286,7 +286,61 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.03460791216438597
+      "excess_so_far": -0.03703440683417991
+    },
+    {
+      "pick_date": "2026-12-21",
+      "ticker": "MWH",
+      "news_class": "MIXED",
+      "benchmark": "XLU",
+      "price_date": "2026-12-18",
+      "price_then": 29.14,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 4,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.01446714072709998
+    },
+    {
+      "pick_date": "2026-12-21",
+      "ticker": "LDOS",
+      "news_class": "MIXED",
+      "benchmark": "XLK",
+      "price_date": "2026-12-18",
+      "price_then": 139.03,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 4,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.007017874501404009
+    },
+    {
+      "pick_date": "2026-12-24",
+      "ticker": "SKHY",
+      "news_class": "MIXED",
+      "benchmark": "XLK",
+      "price_date": "2026-12-23",
+      "price_then": 127.49,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 1,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.0284979971441236
     }
   ],
   "hit_rate": {
@@ -309,5 +363,5 @@
       "average_excess": null
     }
   },
-  "scored_at_chicago": "2026-12-24 11:42 CST"
+  "scored_at_chicago": "2026-12-25 11:42 CST"
 }
