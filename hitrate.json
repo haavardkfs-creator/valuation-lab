@@ -16,7 +16,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.09087868510069708
+      "excess_so_far": -0.09012363047328387
     },
     {
       "pick_date": "2026-12-07",
@@ -52,7 +52,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.007165544380475675
+      "excess_so_far": -0.00791490196425948
     },
     {
       "pick_date": "2026-12-07",
@@ -70,7 +70,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.21755563314182114
+      "excess_so_far": 0.22319079326037972
     },
     {
       "pick_date": "2026-12-08",
@@ -88,7 +88,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.040731113296239796
+      "excess_so_far": -0.040132693877486525
     },
     {
       "pick_date": "2026-12-08",
@@ -106,7 +106,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.11437850838762376
+      "excess_so_far": -0.11380646713388798
     },
     {
       "pick_date": "2026-12-08",
@@ -124,7 +124,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.20878025045560633
+      "excess_so_far": -0.21482444277217472
     },
     {
       "pick_date": "2026-12-08",
@@ -142,7 +142,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.22625818657024732
+      "excess_so_far": 0.22798828932484771
     },
     {
       "pick_date": "2026-12-09",
@@ -160,7 +160,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.03301015499151094
+      "excess_so_far": 0.03649175961132434
     },
     {
       "pick_date": "2026-12-09",
@@ -178,7 +178,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.08467653276866327
+      "excess_so_far": 0.09291773541708381
     },
     {
       "pick_date": "2026-12-09",
@@ -196,7 +196,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.1409001484727448
+      "excess_so_far": 0.146047632915963
     },
     {
       "pick_date": "2026-12-11",
@@ -214,7 +214,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.015215882500259514
+      "excess_so_far": -0.0032532586403370978
     },
     {
       "pick_date": "2026-12-14",
@@ -232,7 +232,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.16117415512676136
+      "excess_so_far": 0.16645152332655022
     },
     {
       "pick_date": "2026-12-15",
@@ -250,7 +250,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.07723511311554132
+      "excess_so_far": -0.07342847798014462
     },
     {
       "pick_date": "2026-12-17",
@@ -268,7 +268,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.08595430895879375
+      "excess_so_far": 0.08781913794829266
     },
     {
       "pick_date": "2026-12-18",
@@ -286,7 +286,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.05498722351495766
+      "excess_so_far": -0.05489518970994289
     },
     {
       "pick_date": "2026-12-21",
@@ -304,7 +304,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.041623390930245696
+      "excess_so_far": -0.041180379977825754
     },
     {
       "pick_date": "2026-12-21",
@@ -322,7 +322,7 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": 0.029743170474496483
+      "excess_so_far": 0.037023085928882815
     },
     {
       "pick_date": "2026-12-24",
@@ -340,7 +340,61 @@
         "3 months": null,
         "6 months": null
       },
-      "excess_so_far": -0.07713275939034114
+      "excess_so_far": -0.07318571063117119
+    },
+    {
+      "pick_date": "2026-12-28",
+      "ticker": "BDC",
+      "news_class": "MIXED",
+      "benchmark": "XLK",
+      "price_date": "2026-12-24",
+      "price_then": 103.9,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 4,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.007567453968925664
+    },
+    {
+      "pick_date": "2026-12-30",
+      "ticker": "CW",
+      "news_class": "MIXED",
+      "benchmark": "XLI",
+      "price_date": "2026-12-29",
+      "price_then": 505.66,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 2,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": -0.0015786310537904136
+    },
+    {
+      "pick_date": "2026-12-31",
+      "ticker": "ILMN",
+      "news_class": "MIXED",
+      "benchmark": "XLV",
+      "price_date": "2026-12-30",
+      "price_then": 233.26,
+      "currency": "USD",
+      "source": "https://claude.ai/artifact/HMXj3Z3dBNkWWSPnoD7oKr",
+      "stopped_trading": false,
+      "trading_days_so_far": 1,
+      "excess": {
+        "1 month": null,
+        "3 months": null,
+        "6 months": null
+      },
+      "excess_so_far": 0.002582974797529225
     }
   ],
   "hit_rate": {
@@ -363,5 +417,5 @@
       "average_excess": null
     }
   },
-  "scored_at_chicago": "2026-12-31 12:42 CST"
+  "scored_at_chicago": "2027-01-01 12:51 CST"
 }
